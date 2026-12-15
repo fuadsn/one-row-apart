@@ -1,0 +1,8 @@
+{
+  "title": "Filtering a nullable blocklist",
+  "schema": "CREATE TABLE candidates (id INTEGER PRIMARY KEY);\nCREATE TABLE blocked (candidate_id INTEGER);\n",
+  "queries": {
+    "a": "SELECT id FROM candidates\nWHERE id NOT IN (SELECT candidate_id FROM blocked);\n",
+    "b": "SELECT c.id FROM candidates AS c\nWHERE NOT EXISTS (SELECT 1 FROM blocked AS b WHERE b.candidate_id = c.id);\n"
+  }
+}

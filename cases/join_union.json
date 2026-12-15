@@ -1,0 +1,8 @@
+{
+  "title": "Combining two order reports",
+  "schema": "CREATE TABLE customers (id INTEGER PRIMARY KEY);\nCREATE TABLE orders (\n    id INTEGER PRIMARY KEY,\n    customer_id INTEGER NOT NULL REFERENCES customers(id),\n    amount INTEGER NOT NULL,\n    status TEXT NOT NULL\n);\n",
+  "queries": {
+    "a": "SELECT c.id FROM customers AS c\nJOIN orders AS o ON o.customer_id = c.id\nWHERE o.status = 'open'\nUNION\nSELECT c.id FROM customers AS c\nJOIN orders AS o ON o.customer_id = c.id\nWHERE o.amount >= 100;\n",
+    "b": "SELECT c.id FROM customers AS c\nJOIN orders AS o ON o.customer_id = c.id\nWHERE o.status = 'open'\nUNION ALL\nSELECT c.id FROM customers AS c\nJOIN orders AS o ON o.customer_id = c.id\nWHERE o.amount >= 100;\n"
+  }
+}

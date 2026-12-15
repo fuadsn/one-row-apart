@@ -1,0 +1,8 @@
+{
+  "title": "Counting repeated readings",
+  "schema": "CREATE TABLE readings (value INTEGER NOT NULL);\n",
+  "queries": {
+    "a": "SELECT COUNT(value) FROM readings;\n",
+    "b": "SELECT COUNT(DISTINCT value) FROM readings;\n"
+  }
+}

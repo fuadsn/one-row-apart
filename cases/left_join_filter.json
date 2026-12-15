@@ -1,0 +1,8 @@
+{
+  "title": "Moving an outer-join predicate",
+  "schema": "CREATE TABLE customers (id INTEGER PRIMARY KEY);\nCREATE TABLE orders (\n    id INTEGER PRIMARY KEY,\n    customer_id INTEGER NOT NULL REFERENCES customers(id),\n    amount INTEGER NOT NULL,\n    status TEXT NOT NULL\n);\n",
+  "queries": {
+    "a": "SELECT c.id, o.id FROM customers AS c\nLEFT JOIN orders AS o ON o.customer_id = c.id AND o.status = 'open';\n",
+    "b": "SELECT c.id, o.id FROM customers AS c\nLEFT JOIN orders AS o ON o.customer_id = c.id\nWHERE o.status = 'open';\n"
+  }
+}

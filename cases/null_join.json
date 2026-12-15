@@ -1,0 +1,8 @@
+{
+  "title": "Joining nullable group keys",
+  "schema": "CREATE TABLE members (group_id INTEGER);\nCREATE TABLE groups (id INTEGER);\n",
+  "queries": {
+    "a": "SELECT m.group_id FROM members AS m JOIN groups AS g ON m.group_id = g.id;\n",
+    "b": "SELECT m.group_id FROM members AS m JOIN groups AS g ON m.group_id IS g.id;\n"
+  }
+}
