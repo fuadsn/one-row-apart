@@ -4,6 +4,8 @@ import shutil
 import subprocess
 import sys
 from datetime import date
+from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -67,7 +69,8 @@ def test_request_has_tracked_context_log_tails_and_prior_proposals(tmp_path, cap
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
     for name, content in {
         "src/pkg/check.py": "tracked source", "tests/test_check.py": "tracked test",
-        "README.md": "overview", "ROADMAP.md": "roadmap", "CHANGELOG.md": "old\nnew",
+        "README.md": "overview", "VISION.md": "who reviews SQL", "ROADMAP.md": "roadmap",
+        "CHANGELOG.md": "old\nnew",
         "DAILY_LOG.md": "old miss\nobserved miss", "tests/local.py": "untracked",
         ".env": "private local settings",
     }.items():
@@ -90,7 +93,7 @@ def test_request_has_tracked_context_log_tails_and_prior_proposals(tmp_path, cap
     repo = json.loads(payload["messages"][1]["content"])
     assert repo["files"] == {
         "src/pkg/check.py": "tracked source", "tests/test_check.py": "tracked test",
-        "README.md": "overview", "ROADMAP.md": "roadmap",
+        "README.md": "overview", "VISION.md": "who reviews SQL", "ROADMAP.md": "roadmap",
         "CHANGELOG.md": "new", "DAILY_LOG.md": "observed miss",
     }
     assert repo["previous_proposals"] == [{
@@ -118,3 +121,88 @@ def test_repeated_proposal_and_missing_key(tmp_path, capsys):
     assert daily.main(["--repo", str(tmp_path), "--mock-response", str(previous)]) == 2
     assert "repeats prior.json" in capsys.readouterr().err
     assert not previous.with_name("latest.json").exists()
+
+
+@pytest.fixture
+def codex_run(monkeypatch):
+    # Keep the Git file listing separate from the planner subprocess under test.
+    monkeypatch.setattr(daily, "source_paths", lambda root: [])
+    run = Mock()
+    monkeypatch.setattr(daily.subprocess, "run", run)
+    return run
+
+
+def test_codex_planner_receives_context_and_saves_only_the_final_message(tmp_path, codex_run, monkeypatch):
+    (tmp_path / "VISION.md").write_text("Give SQL reviewers a portable witness.")
+    monkeypatch.setenv("ONE_ROW_APART_MODEL", "grok-override")
+
+    def reply(command, **kwargs):
+        assert command[:6] == ["codex", "exec", "-m", "gpt-6.2-astra", "-c", 'model_reasoning_effort="max"']
+        assert command[-1] == "-"
+        assert command[command.index("--sandbox") + 1] == "read-only"
+        assert kwargs["cwd"] == tmp_path and kwargs["check"] is True
+        assert "Give SQL reviewers a portable witness." in kwargs["input"]
+        schema = Path(command[command.index("--output-schema") + 1])
+        assert json.loads(schema.read_text()) == daily.SCHEMA
+        final = Path(command[command.index("--output-last-message") + 1])
+        final.write_text(json.dumps(PROPOSAL))
+        return subprocess.CompletedProcess(command, 0, stdout="CLI progress", stderr="more progress")
+
+    codex_run.side_effect = reply
+    args = ["--planner", "codex", "--repo", str(tmp_path)]
+    assert daily.main(args) == 0
+    dated = tmp_path / "proposals" / f"{date.today().isoformat()}.json"
+    latest = dated.with_name("latest.json")
+    assert json.loads(dated.read_text()) == PROPOSAL
+    latest.unlink()
+    assert daily.main(args) == 0
+    assert latest.read_bytes() == dated.read_bytes()
+    codex_run.assert_called_once()
+
+
+def test_codex_dry_run_and_mock_response_bypass_process(tmp_path, codex_run, capsys):
+    args = ["--planner", "codex", "--repo", str(tmp_path)]
+    assert daily.main([*args, "--model", "preview-model", "--dry-run"]) == 0
+    preview = json.loads(capsys.readouterr().out)
+    assert preview["command"][:4] == ["codex", "exec", "-m", "preview-model"]
+    assert preview["output_schema"] == daily.SCHEMA
+    assert not (tmp_path / "proposals").exists()
+    fixture = tmp_path / "mock.json"
+    fixture.write_text(json.dumps(PROPOSAL))
+    assert daily.main([*args, "--mock-response", str(fixture)]) == 0
+    assert json.loads((tmp_path / "proposals/latest.json").read_text()) == PROPOSAL
+    codex_run.assert_not_called()
+
+
+@pytest.mark.parametrize("failure,diagnostic", [
+    (FileNotFoundError(), "codex executable"),
+    (subprocess.CalledProcessError(5, ["codex"]), "status 5"),
+    (subprocess.TimeoutExpired(["codex"], 600), "timed out"),
+])
+def test_codex_subprocess_failure_leaves_proposals_untouched(tmp_path, codex_run, capsys, failure, diagnostic):
+    proposals = tmp_path / "proposals"
+    proposals.mkdir()
+    latest = proposals / "latest.json"
+    latest.write_text(json.dumps(PROPOSAL))
+    codex_run.side_effect = failure
+    assert daily.main(["--repo", str(tmp_path), "--planner", "codex"]) == 2
+    assert diagnostic in capsys.readouterr().err
+    assert list(proposals.iterdir()) == [latest]
+    assert json.loads(latest.read_text()) == PROPOSAL
+
+
+@pytest.mark.parametrize("response,error", [
+    (None, "final proposal"),
+    ("not JSON", "invalid proposal JSON"),
+    (json.dumps({**PROPOSAL, "est_minutes": 0}), "est_minutes"),
+])
+def test_codex_validates_final_output_before_saving(tmp_path, codex_run, capsys, response, error):
+    def reply(command, **kwargs):
+        if response is not None:
+            Path(command[command.index("--output-last-message") + 1]).write_text(response)
+        return subprocess.CompletedProcess(command, 0)
+
+    codex_run.side_effect = reply
+    assert daily.main(["--repo", str(tmp_path), "--planner", "codex"]) == 2
+    assert error in capsys.readouterr().err
+    assert not (tmp_path / "proposals").exists()

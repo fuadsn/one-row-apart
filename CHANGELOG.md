@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.0 · 2026-12-15
+
+- Added `find --offline` to search a user's own SQL with deterministic fixtures and save a locally verified replay bundle.
+- Added `bench --offline` to measure the same search against the six public cases.
+- Added `--planner codex` to the daily proposal script. Codex and Grok use the product vision, repository evidence and the same local proposal validation.
+
 ## v0.1.0 · 2026-12-15
 
 - Added a bounded Grok tool-call search over locally verified SQLite fixtures.

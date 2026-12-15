@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import api
 from .engine import Problem, evaluate
+from .offline import MAX_FIXTURES, search_offline
 from .reader import InputError, replay
 from .search import DEFAULT_TOKENS, MAX_ATTEMPTS, MAX_TOKENS, MISS, search, search_request
 
@@ -31,7 +32,7 @@ def load_case(path) -> Problem:
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(prog="one-row-apart", description=__doc__)
     commands = root.add_subparsers(dest="command", required=True)
-    find = commands.add_parser("find", help="search for a counterexample with Grok")
+    find = commands.add_parser("find", help="search for a counterexample with Grok or local fixtures")
     find.add_argument("--schema", type=Path, help="SQLite DDL file")
     find.add_argument("--query-a", "--a", type=Path, help="first SELECT file")
     find.add_argument("--query-b", "--b", type=Path, help="second SELECT file")
@@ -43,13 +44,22 @@ def parser() -> argparse.ArgumentParser:
     bench = commands.add_parser("bench", help="search each of the six known differences")
     bench.add_argument("--out", type=Path, default=Path("bench-results"))
     for command in (find, bench):
-        command.add_argument("--dry-run", action="store_true", help="print request JSON offline")
-        command.add_argument("--model", default=api.model_name(), help="override ONE_ROW_APART_MODEL")
-        command.add_argument("--attempts", type=int, choices=range(1, MAX_ATTEMPTS + 1),
-                             default=MAX_ATTEMPTS, help="call and candidate cap per query pair")
+        mode = command.add_mutually_exclusive_group()
+        mode.add_argument("--offline", action="store_true", help="search using deterministic local fixtures")
+        mode.add_argument("--dry-run", action="store_true", help="print the Grok request JSON offline")
+        command.add_argument("--model", default=api.model_name(), help="override the Grok model")
+        command.add_argument("--attempts", type=int, metavar="N",
+                             help=f"cap per query pair (Grok 1–{MAX_ATTEMPTS}, offline 1–{MAX_FIXTURES})")
         command.add_argument("--max-tokens", type=int, default=DEFAULT_TOKENS,
                              help=f"max_tokens per API call (1–{MAX_TOKENS})")
     return root
+
+
+def run_search(problem, opts, directory, transport):
+    if opts.offline:
+        return search_offline(problem, attempts=opts.attempts, directory=directory)
+    return search(problem, model=opts.model, attempts=opts.attempts, tokens=opts.max_tokens,
+                  directory=directory, transport=transport)
 
 
 def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
@@ -67,6 +77,11 @@ def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
             outputs, path = evaluate(problem, DEMO_ROWS, opts.out)
             print(f"One customer, zero orders.\n{outputs.display()}\nSaved {path}")
             return 0
+        cap = MAX_FIXTURES if opts.offline else MAX_ATTEMPTS
+        if opts.attempts is None:
+            opts.attempts = cap
+        elif not 1 <= opts.attempts <= cap:
+            raise InputError(f"--attempts must be between 1 and {cap}")
         if opts.command == "bench":
             paths = sorted((p for p in case_files().iterdir() if p.name.endswith(".json")),
                            key=lambda p: p.name)
@@ -78,8 +93,7 @@ def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
                 if opts.dry_run:
                     requests[name] = search_request(problem, opts.model, opts.max_tokens)
                     continue
-                result = search(problem, model=opts.model, attempts=opts.attempts,
-                                tokens=opts.max_tokens, directory=opts.out / name, transport=transport)
+                result = run_search(problem, opts, opts.out / name, transport)
                 if result.outputs is not None:
                     caught += 1
                     print(f"{name}  CAUGHT  {result.bundle}")
@@ -98,8 +112,7 @@ def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
         if opts.dry_run:
             print(json.dumps(search_request(problem, opts.model, opts.max_tokens), indent=2))
             return 0
-        result = search(problem, model=opts.model, attempts=opts.attempts,
-                        tokens=opts.max_tokens, directory=opts.out, transport=transport)
+        result = run_search(problem, opts, opts.out, transport)
         if result.outputs is None:
             print(MISS)
             return 1

@@ -1,9 +1,8 @@
 # One Row Apart
 
-Give Grok two SQLite queries and a schema. It proposes a tiny database where the queries might disagree.
-SQLite checks the rows locally and saves any difference so a reviewer can replay it offline.
+Give One Row Apart two SQLite queries and a schema. It searches for a tiny database where the queries return different rows. Try deterministic fixtures on your machine or have Grok propose candidates. SQLite checks the results and saves each counterexample for offline replay.
 
-A SQL refactor can pass a test suite simply because the fixtures lack one customer with zero orders. A replayable counterexample gives both authors of a review a specific row to discuss.
+A SQL refactor can pass a test suite simply because the fixtures lack one customer with zero orders. A replayable counterexample gives both authors of a review a specific row to discuss. [Product vision](VISION.md)
 
 ## Install
 
@@ -23,8 +22,6 @@ pipx install 'git+https://github.com/fuadsn/one-row-apart.git'
 
 Customer 1 has no orders. A `LEFT JOIN` still produces one joined row. Its order ID is NULL, so `COUNT(o.id)` gives zero and `COUNT(*)` gives one. The demo supplies the rows and works offline.
 
-**Example output (illustrative until a real run is recorded)**
-
 ```text
 $ one-row-apart demo --out counterexample
 One customer, zero orders.
@@ -41,15 +38,19 @@ Send the whole bundle to a reviewer. From any directory, they can run `python3 p
 
 ## Usage
 
-With `XAI_API_KEY` set in your environment, search a query pair from three SQL files.
+Search your own SQL locally with `find --offline`. This example checks what happens when a blocklist contains NULL.
 
 ```sh
-case_dir=examples/left_join_count
-one-row-apart find --schema "$case_dir/schema.sql" \
+case_dir=examples/not_in_null
+one-row-apart find --offline --schema "$case_dir/schema.sql" \
   --query-a "$case_dir/a.sql" --query-b "$case_dir/b.sql" --out counterexample
 ```
 
-Add `--dry-run` to print the exact initial request and its tool schema offline. Run `one-row-apart --dry-run` on its own to preview the demo request. Set `ONE_ROW_APART_MODEL` or pass `--model` to choose a model. The default is `grok-4.7`. [xAI model card](https://docs.x.ai/developers/models/grok-4.7)
+The saved diff is `B only (1x)  [1]`. With a single NULL on the blocklist, `NOT EXISTS` returns candidate 1 and `NOT IN` returns no rows. Run `one-row-apart replay counterexample` to reproduce it, using the printed path if the directory already existed.
+
+Offline search starts with empty tables, then tries defaults, NULLs, repeated and distinct values, and fixtures spanning both tables. It generates at most two rows per table and samples a few integer and quoted text literals from the queries. Each distinct fixture counts toward the budget, including ones SQLite rejects. The default cap is 64 fixtures per pair. Use `--attempts N` to lower it.
+
+For Grok search, set `XAI_API_KEY` and run `one-row-apart find` with the same three SQL files. Add `--dry-run` to print the initial Grok request and its tool schema offline. Run `one-row-apart --dry-run` on its own to preview the demo request. Set `ONE_ROW_APART_MODEL` or pass `--model` to choose a model. The default is `grok-4.7`. [xAI model card](https://docs.x.ai/developers/models/grok-4.7)
 
 | Example directory | Query change |
 | --- | --- |
@@ -57,11 +58,13 @@ Add `--dry-run` to print the exact initial request and its tool schema offline. 
 | `examples/not_in_null` | Exclude a nullable blocklist with `NOT IN` or `NOT EXISTS` |
 | `examples/join_union` | Combine overlapping order reports with `UNION` or `UNION ALL` |
 
-`one-row-apart bench` runs a fresh Grok search for each of the six fixed cases in `cases/*.json`. It prints each catch or miss, a total, and saves caught cases under `bench-results/`. `one-row-apart bench --attempts 1` uses at most six calls. Preview all six requests with `one-row-apart bench --dry-run`.
+`one-row-apart bench --offline` runs the local search on the six fixed cases in `cases/*.json`. On December 15, 2026 it found a replayable difference in all six. Each benchmark run prints catches, misses and the total, and saves caught cases under `bench-results/`.
+
+`one-row-apart bench` runs a fresh Grok search over the same cases. `one-row-apart bench --attempts 1` uses at most six API calls. Preview all six requests with `one-row-apart bench --dry-run`.
 
 Successful searches and demos print the bundle path. An occupied output directory gets a numbered sibling so earlier evidence stays available. For `find` and `replay`, exit code 0 means a difference, 1 means a search miss or a matching replay, and 2 means an error. A completed benchmark exits 0 and reports its catch count.
 
-## How the search works
+## How Grok search works
 
 1. SQLite builds the DDL and compiles both SELECTs before the first API call. The CLI sends the schema, queries and a table-specific `try_rows` function definition to `https://api.x.ai/v1/chat/completions`. [Chat Completions reference](https://docs.x.ai/developers/rest-api-reference/inference/chat-completions)
 2. Grok calls `try_rows` with JSON objects keyed by table name. The CLI binds values into a fresh in-memory database. SQLite checks primary keys, uniqueness, foreign keys, `NOT NULL` and `CHECK` constraints. Foreign keys are checked after both tables have been populated.
@@ -70,7 +73,7 @@ Successful searches and demos print the bundle path. An occupied output director
 
 ## Daily improvement loop
 
-Run `python scripts/daily_improve.py` to request one small change with a concrete acceptance test. It writes a dated proposal and `proposals/latest.json`. Codex implements the proposal and test, runs pytest, and the maintainer commits on the day it passes. Preview the repository context with `--dry-run`. [Daily loop](docs/DAILY_LOOP.md)
+Run `python scripts/daily_improve.py --planner codex` to request one small change through the signed-in Codex CLI. It uses `gpt-6.2-astra` at maximum reasoning effort by default. The Grok planner is the default for `python scripts/daily_improve.py` and uses `XAI_API_KEY`. Both planners read the vision and repository context, then save a validated proposal to a dated file and `proposals/latest.json`. Add `--dry-run` to preview either request locally. [Daily loop](docs/DAILY_LOOP.md)
 
 ## Limits
 
@@ -86,7 +89,7 @@ pip install -e '.[test]'
 python -m pytest -q
 ```
 
-The tests inject a fake HTTP transport. The sample GitHub Actions workflow runs the tests and uploads an offline demo bundle on pull requests. It lives outside the active workflows directory. [Sample workflow](examples/one-row-apart-pr.yml)
+The tests run SQLite locally and mock both the HTTP transport and the Codex planner subprocess. The sample GitHub Actions workflow runs the tests and uploads an offline demo bundle on pull requests. It lives outside the active workflows directory. [Sample workflow](examples/one-row-apart-pr.yml)
 
 ## License
 

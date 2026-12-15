@@ -56,6 +56,11 @@ def database(schema: str):
         yield db
 
 
+def writable_columns(db: sqlite3.Connection, table: str) -> list[tuple]:
+    return [column for column in db.execute(f"PRAGMA main.table_xinfo({identifier(table)})")
+            if column[6] == 0]  # omit generated columns from INSERTs
+
+
 @dataclass
 class Problem:
     schema: str
@@ -67,9 +72,7 @@ class Problem:
     def prepare(cls, schema: str, a: str, b: str) -> Problem:
         with database(schema) as db:
             tables = {
-                table: tuple(row[1] for row in db.execute(
-                    f"PRAGMA main.table_xinfo({identifier(table)})"
-                ) if row[6] == 0)  # omit generated columns from INSERTs
+                table: tuple(column[1] for column in writable_columns(db, table))
                 for table in reader.ordinary_tables(db)
             }
             reader.query_pair(db, a, b, explain=True)
