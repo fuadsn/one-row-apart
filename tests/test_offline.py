@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from conftest import ROOT
 from one_row_apart import api, offline
 from one_row_apart.cli import main
 from one_row_apart.engine import Problem
@@ -43,6 +44,55 @@ def test_offline_benchmark_finds_six_replayable_differences(tmp_path, capsys):
     bundles = list(tmp_path.glob("*/counterexample.json"))
     assert len(bundles) == 6
     assert all(replay(path.parent).different for path in bundles)
+
+
+def test_offline_replays_sale_credited_to_a_second_store(tmp_path, capsys):
+    example = ROOT / "examples" / "store_sales"
+    args = ["find", "--offline", "--schema", str(example / "schema.sql"),
+            "--a", str(example / "a.sql"), "--b", str(example / "b.sql")]
+    dest = tmp_path / "sales"
+    assert main([*args, "--out", str(dest)]) == 0
+    diff = "B only (1x)  [2, 1]"
+    assert diff in capsys.readouterr().out
+    assert replay(dest).display() == diff
+    manifest = json.loads((dest / "counterexample.json").read_text())
+    assert manifest["rows"] == {
+        "products": [{"store_id": 1, "sku": "x"}, {"store_id": 2, "sku": "x"}],
+        "sales": [{"store_id": 1, "sku": "x", "units": 1}],
+    }
+
+
+@pytest.mark.parametrize("omitted", ["region", "store", "sku"])
+def test_offline_can_omit_any_part_of_a_composite_unique_index(omitted):
+    schema = '''
+        CREATE TABLE items(id INTEGER PRIMARY KEY, region TEXT NOT NULL,
+                           store INTEGER NOT NULL, sku TEXT NOT NULL);
+        CREATE UNIQUE INDEX "catalog ""key""" ON items(region, store, sku);
+        CREATE TABLE lines(area TEXT NOT NULL, shop INTEGER NOT NULL, code TEXT NOT NULL,
+            FOREIGN KEY (area, shop, code) REFERENCES items(region, store, sku));
+    '''
+    parts = {"region": "i.region = l.area", "store": "i.store = l.shop", "sku": "i.sku = l.code"}
+    join = "SELECT COUNT(*) FROM items AS i JOIN lines AS l ON "
+    a = join + " AND ".join(parts.values())
+    b = join + " AND ".join(condition for name, condition in parts.items() if name != omitted)
+    result = offline.search_offline(Problem.prepare(schema, a, b))
+    assert result.outputs is not None
+    assert result.outputs.as_json() == {"a": [[1]], "b": [[2]]}
+
+
+def test_offline_can_overlap_keys_with_other_uniqueness_constraints():
+    schema = """
+        CREATE TABLE stock(id INTEGER PRIMARY KEY, warehouse INTEGER NOT NULL,
+                           slot INTEGER NOT NULL, barcode TEXT NOT NULL UNIQUE,
+                           doubled GENERATED ALWAYS AS (id * 2),
+                           UNIQUE(warehouse, slot), UNIQUE(doubled, slot));
+        CREATE UNIQUE INDEX by_expression ON stock(abs(id), warehouse);
+    """
+    problem = Problem.prepare(schema, "SELECT COUNT(*) FROM stock",
+                              "SELECT COUNT(DISTINCT warehouse) FROM stock")
+    result = offline.search_offline(problem)
+    assert result.outputs is not None
+    assert result.outputs.as_json() == {"a": [[2]], "b": [[1]]}
 
 
 @pytest.mark.parametrize("a,b", [

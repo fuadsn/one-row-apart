@@ -48,7 +48,7 @@ one-row-apart find --offline --schema "$case_dir/schema.sql" \
 
 The saved diff is `B only (1x)  [1]`. With a single NULL on the blocklist, `NOT EXISTS` returns candidate 1 and `NOT IN` returns no rows. Run `one-row-apart replay counterexample` to reproduce it, using the printed path if the directory already existed.
 
-Offline search starts with empty tables, then tries defaults, NULLs, repeated and distinct values, and fixtures spanning both tables. It generates at most two rows per table and samples a few integer and quoted text literals from the queries. Each distinct fixture counts toward the budget, including ones SQLite rejects. The default cap is 64 fixtures per pair. Use `--attempts N` to lower it.
+Offline search starts with empty tables, then tries defaults, NULLs, repeated and distinct values, and fixtures spanning both tables. For composite primary or unique keys made of writable columns, it also tries pairs of rows that share all but one key column. It generates at most two rows per table and samples a few integer and quoted text literals from the queries. Each distinct fixture counts toward the budget, including ones SQLite rejects. The default cap is 64 fixtures per pair. Use `--attempts N` to lower it.
 
 For Grok search, set `XAI_API_KEY` and run `one-row-apart find` with the same three SQL files. Add `--dry-run` to print the initial Grok request and its tool schema offline. Run `one-row-apart --dry-run` on its own to preview the demo request. Set `ONE_ROW_APART_MODEL` or pass `--model` to choose a model. The default is `grok-4.7`. [xAI model card](https://docs.x.ai/developers/models/grok-4.7)
 
@@ -57,6 +57,9 @@ For Grok search, set `XAI_API_KEY` and run `one-row-apart find` with the same th
 | `examples/left_join_count` | Count a nullable order ID or count every joined row |
 | `examples/not_in_null` | Exclude a nullable blocklist with `NOT IN` or `NOT EXISTS` |
 | `examples/join_union` | Combine overlapping order reports with `UNION` or `UNION ALL` |
+| `examples/store_sales` | Join sales to products by store and SKU or by SKU alone |
+
+Run the offline example above with `case_dir=examples/store_sales`. Both stores carry SKU `x`, and store 1 sells one unit. Joining on SKU alone produces `B only (1x)  [2, 1]`, crediting store 2 with the same sale.
 
 `one-row-apart bench --offline` runs the local search on the six fixed cases in `cases/*.json`. On December 15, 2026 it found a replayable difference in all six. Each benchmark run prints catches, misses and the total, and saves caught cases under `bench-results/`.
 

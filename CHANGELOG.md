@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Offline search now tries each component of a composite primary or unique key independently. The new store sales example shows how joining on SKU alone credits a sale to a second store.
+
 ## v0.2.0 · 2026-12-15
 
 - Added `find --offline` to search a user's own SQL with deterministic fixtures and save a locally verified replay bundle.

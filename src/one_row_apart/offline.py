@@ -5,7 +5,7 @@ import sqlite3
 from itertools import islice, product
 from pathlib import Path
 
-from .engine import Problem, database, evaluate, writable_columns
+from .engine import Problem, database, evaluate, identifier, writable_columns
 from .reader import InputError, statements
 from .search import SearchResult
 
@@ -61,7 +61,20 @@ def records(columns, number, word, *, with_nulls=False):
     return first, repeated, distinct
 
 
-def layouts(records_by_table):
+def composite_keys(db, tables):
+    """Read the columns of compound PRIMARY KEY and UNIQUE indexes we can populate."""
+    for table, writable in tables.items():
+        indexes = db.execute(f"PRAGMA main.index_list({identifier(table)})")
+        for _, index, unique, _, _ in indexes:
+            if not unique:
+                continue
+            info = db.execute(f"PRAGMA main.index_info({identifier(index)})")
+            parts = tuple(name for _, _, name in info)
+            if len(parts) > 1 and all(name in writable for name in parts):
+                yield table, parts
+
+
+def layouts(records_by_table, keys=()):
     singles = {table: [first] for table, (first, _, _) in records_by_table.items()}
     for table, rows in singles.items():
         yield {table: rows}
@@ -74,16 +87,29 @@ def layouts(records_by_table):
             yield {**singles, table: [first, repeated]}
             yield {**singles, table: [distinct]}
 
+    for table, key in keys:
+        first, repeated, distinct = records_by_table[table]
+        shared = {name: first[name] for name in key}
+        # Try matching payloads first, then change them for independent UNIQUE constraints.
+        for base in (repeated, distinct):
+            for name in key:
+                second = {**base, **shared, name: distinct[name]}
+                pair = {table: [first, second]}
+                yield pair
+                if len(singles) == 2:
+                    yield {**singles, **pair}
+
 
 def candidates(problem: Problem):
     yield {}
     with database(problem.schema) as db:
         columns = {table: writable_columns(db, table) for table in problem.tables}
+        keys = list(composite_keys(db, problem.tables))
     yield from layouts({table: ({}, {}, {}) for table in columns})
     yield from layouts({table: records(cols, 1, None, with_nulls=True)
                         for table, cols in columns.items()})
     for number, word in sample_values(problem):
-        yield from layouts({table: records(cols, number, word) for table, cols in columns.items()})
+        yield from layouts({table: records(cols, number, word) for table, cols in columns.items()}, keys)
 
 
 def unique_candidates(problem: Problem):
