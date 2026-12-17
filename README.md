@@ -1,8 +1,8 @@
 # One Row Apart
 
-Give One Row Apart two SQLite queries and a schema. It searches for a tiny database where the queries return different rows. Try deterministic fixtures on your machine or have Grok propose candidates. SQLite checks the results and saves each counterexample for offline replay.
+Review a Git branch for SQLite queries whose results changed. One Row Apart compares the branch with its merge base, searches for a tiny database that exposes each difference and writes a Markdown report with replayable evidence.
 
-A SQL refactor can pass a test suite simply because the fixtures lack one customer with zero orders. A replayable counterexample gives both authors of a review a specific row to discuss. [Product vision](VISION.md)
+A reviewer can see exactly which customer's total changed and rerun both queries with Python alone. You can also search two query files directly with deterministic fixtures or Grok. [Product vision](VISION.md)
 
 ## Install
 
@@ -17,6 +17,30 @@ To install from GitHub in an isolated environment, run
 ```sh
 pipx install 'git+https://github.com/fuadsn/one-row-apart.git'
 ```
+
+## Review a Git branch
+
+From a Git checkout containing a proposed SQL change, run
+
+```sh
+one-row-apart review --base main --schema db/schema.sql
+```
+
+The command reads committed files from the merge base and `HEAD`. To review another local branch without checking it out, add `--head feature/reporting`. The schema path is relative to the repository root and comes from the head commit. Both queries run against that same schema. Local edits stay outside the comparison. Git, Python and SQLite are sufficient.
+
+For a branch that replaces `COUNT(o.id)` with `COUNT(*)` in a customer report, the terminal shows
+
+```text
+Difference  'reports/customer orders.sql'
+1 difference, 0 without a witness, 0 skipped, 0 errors.
+Report sql-review/review.md
+```
+
+Open the report to see the fixture and the rows returned only by the merge-base query (A) or only by the branch query (B). In this example one customer has no orders. A returns `[1, 0]` and B returns `[1, 1]`. Send the entire `sql-review/` directory to a teammate. They can run the linked `replay.py` with Python 3.11+ in their own checkout or outside Git entirely.
+
+The review covers changed `.sql` files, including Git-detected renames. It lists additions, deletions, non-regular files and byte-identical renames or mode changes as skipped. An invalid query gets its own error entry so the other files can still be reviewed. Use `--attempts N` to set the offline fixture budget per pair (default 64) and `--out DIR` to choose the report directory. Repeated runs preserve earlier reports.
+
+For `review`, exit code 1 means at least one verified difference. Code 0 means the search found none in the compared files. Check the report for misses and skipped files. Code 2 means an input or comparison error and takes precedence over a difference.
 
 ## Demo
 

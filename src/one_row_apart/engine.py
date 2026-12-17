@@ -130,6 +130,20 @@ def populate(db: sqlite3.Connection, tables: dict, rows: dict) -> None:
         db.set_authorizer(None)
 
 
+def publish_directory(stage: Path, directory: Path) -> Path:
+    """Move a complete artifact into place, numbering siblings on collision."""
+    index = 1
+    while True:
+        dest = directory if index == 1 else directory.with_name(f"{directory.name}-{index}")
+        try:
+            stage.rename(dest)
+            return dest
+        except OSError as exc:
+            if exc.errno not in (errno.EEXIST, errno.ENOTEMPTY, errno.ENOTDIR):
+                raise
+            index += 1
+
+
 def save_bundle(directory: Path, db: sqlite3.Connection, manifest: dict) -> Path:
     if not directory.name:
         directory = directory / "counterexample"
@@ -150,16 +164,7 @@ def save_bundle(directory: Path, db: sqlite3.Connection, manifest: dict) -> Path
         script = stage / "replay.sh"
         script.write_text('#!/bin/sh\nexec python3 "$(dirname "$0")/replay.py"\n', encoding="utf-8")
         script.chmod(0o755)
-        index = 1
-        while True:
-            dest = directory if index == 1 else directory.with_name(f"{directory.name}-{index}")
-            try:
-                stage.rename(dest)
-                return dest
-            except OSError as exc:
-                if exc.errno not in (errno.EEXIST, errno.ENOTEMPTY, errno.ENOTDIR):
-                    raise
-                index += 1
+        return publish_directory(stage, directory)
 
 
 def evaluate(problem: Problem, rows: dict, directory: Path | None = None) -> tuple[Outputs, Path | None]:

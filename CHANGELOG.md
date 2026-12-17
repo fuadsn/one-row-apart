@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added `review --base REF --schema PATH` to check a Git branch's changed SQL files offline. The Markdown report includes witness rows, before-and-after result differences, links to standalone replay bundles and coverage for skipped files and search misses.
+
 - Offline search now tries each component of a composite primary or unique key independently. The new store sales example shows how joining on SKU alone credits a sale to a second store.
 
 ## v0.2.0 · 2026-12-15

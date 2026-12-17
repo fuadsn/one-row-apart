@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "one-row-apart"
 version = "0.2.0"
-description = "Find and replay tiny SQLite databases where two SELECT queries disagree."
+description = "Review SQL changes in Git with replayable SQLite counterexamples."
 readme = "README.md"
 requires-python = ">=3.11"
 license = {file = "LICENSE"}

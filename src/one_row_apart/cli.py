@@ -1,4 +1,4 @@
-"""Command-line entry points for search, offline replay and the fixed benchmark."""
+"""Review SQL changes in Git, search for counterexamples and replay the evidence."""
 
 import argparse
 import json
@@ -11,6 +11,7 @@ from . import api
 from .engine import Problem, evaluate
 from .offline import MAX_FIXTURES, search_offline
 from .reader import InputError, replay
+from .review import review_branch
 from .search import DEFAULT_TOKENS, MAX_ATTEMPTS, MAX_TOKENS, MISS, search, search_request
 
 DEMO_CASE = "left_join_count"
@@ -32,6 +33,13 @@ def load_case(path) -> Problem:
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(prog="one-row-apart", description=__doc__)
     commands = root.add_subparsers(dest="command", required=True)
+    review = commands.add_parser("review", help="compare a Git branch's changed SQL and write a review report")
+    review.add_argument("--base", required=True, help="target branch or commit used to find the merge base")
+    review.add_argument("--head", default="HEAD", help="branch or commit to review (default HEAD)")
+    review.add_argument("--schema", required=True, help="DDL file in the head commit, relative to the repository root")
+    review.add_argument("--out", type=Path, default=Path("sql-review"), help="report and replay bundle directory")
+    review.add_argument("--attempts", type=int, default=MAX_FIXTURES, metavar="N",
+                        help=f"offline fixture budget per query (1–{MAX_FIXTURES})")
     find = commands.add_parser("find", help="search for a counterexample with Grok or local fixtures")
     find.add_argument("--schema", type=Path, help="SQLite DDL file")
     find.add_argument("--query-a", "--a", type=Path, help="first SELECT file")
@@ -68,6 +76,10 @@ def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
         args.insert(0, "find")
     opts = parser().parse_args(args)
     try:
+        if opts.command == "review":
+            code, summary, path = review_branch(opts.base, opts.head, opts.schema, opts.attempts, opts.out)
+            print(f"{summary}\nReport {path}")
+            return code
         if opts.command == "replay":
             outputs = replay(opts.directory)
             print(outputs.display())

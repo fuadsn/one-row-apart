@@ -1,16 +1,17 @@
 # One Row Apart
 
-A reviewer looking at a change from `COUNT(order_id)` to `COUNT(*)` should be able to answer “Which customer's total changes?” before the refactor ships. Give them the two queries and the schema, and they should be able to hand back a tiny database, the two different answers and a test the author can keep.
+## By 31 December 2026
 
-Fuad Sanin is building One Row Apart for the analytics engineer maintaining a revenue report, the backend developer changing a query in a SQLite app and the teammate who has to reproduce the discrepancy. They often have the SQL in Git and no production rows they can share. An invented, constraint-valid fixture can travel with the pull request.
+One Row Apart will be a local SQL change reviewer for Git branches. An analytics engineer preparing a revenue-report change should be able to point it at the target branch and ask, “Which customer's total moves?” Their teammate should be able to reproduce the answer and record which result the team intends to keep.
 
-## The next two months
+Consider a pull request that renames a report and changes `COUNT(order_id)` to `COUNT(*)`. A reviewer usually sees a SQL diff. We want them to see the customer with no orders, the old total of zero, the proposed total of one and the database that produced both. The branch and a committed SQLite schema should supply everything the reviewer needs. Invented rows make the evidence shareable outside the production environment.
 
-| Target | What a reviewer should be able to do | How we'll tell it works |
-| --- | --- | --- |
-| Dec 15–28 | Run a first check on their own SQL with Python and SQLite alone. Bring in Grok when they want model-guided candidates. | Run the same offline command twice on a nullable join or duplicate-producing refactor. The saved rows and diff agree on both runs. Record catches and misses on the six public cases. |
-| Dec 29–Jan 11 | Read the smallest useful version of a noisy witness in a review. | Start with a fixture containing unrelated rows. Repeatedly remove a row if SQLite still accepts the fixture and the queries still differ. Verify the reduced bundle with the standalone replay script. |
-| Jan 12–25 | Turn an accepted witness into a regression test for the SQL file the team actually edits. | Export a test with the agreed expected rows. Show it passing on the accepted query and failing when the original regression is reintroduced. |
-| Jan 26–Feb 15 | Decide what to try after a miss and where another day of development would help. | Invite maintainers to contribute shareable query pairs. Record the search mode and budget for each run and a replay bundle for each catch. Use a reproducible miss to choose the next fixture pattern or Grok search improvement. |
+## From a branch to a regression test
 
-Longer term, opening a pull request that changes a reporting query should be enough to start the check. The reviewer sees which customer's total moved, opens the tiny database and records the intended output as a test. The next person to edit the query inherits both the test and the example that explains it. Grok can explore cases the local fixtures missed. SQLite decides whether each proposed fixture is valid and whether the outputs differ.
+- **December 17** — Compare changed SQL files from the branch point to the proposed commit. Put every verified difference, search miss and file that needs attention into one review report. Let a teammate replay each witness from a copy of the report directory.
+- **By December 24** — Help reviewers understand a noisy witness. Reduce it to a small set of rows that still satisfies the schema and reproduces the discrepancy.
+- **By December 31** — Let the team accept the old or proposed output for a reviewed query and save that decision as an executable regression test against the maintained SQL file.
+
+The year-end acceptance test starts with a fresh Git checkout and ends with a test that passes on the team's accepted query and fails when the other behavior returns. A bounded search can miss a difference. The report must make that uncertainty visible alongside its findings.
+
+The query-pair CLI and Grok search remain available for investigating an individual change. SQLite verifies every reported result.
