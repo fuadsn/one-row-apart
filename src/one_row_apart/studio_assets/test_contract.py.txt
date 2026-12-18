@@ -1,0 +1,48 @@
+"""Run with Python 3.11+ or pytest from your repo root. Pass a SQL path to override."""
+
+import json
+import runpy
+import sqlite3
+import sys
+from contextlib import closing
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+# Load this contract's own SQLite reader even under isolated Python or pytest imports.
+reader = runpy.run_path(str(HERE / "sqlite_reader.py"))
+
+
+def sqlite_value(value):
+    if isinstance(value, dict):
+        if "$blob" in value:
+            return bytes.fromhex(value["$blob"])
+        return float(value["$real"])
+    return value
+
+
+def check(query_file=None):
+    decision = json.loads((HERE / "decision.json").read_text(encoding="utf-8"))
+    sql = Path(query_file or decision["query_path"] or HERE / "approved.sql")
+    expected = [tuple(map(sqlite_value, row)) for row in decision["expected"]]
+    uri = (HERE / "fixture.sqlite").as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as db:
+        reader["limit_connection"](db)
+        (actual, _), = reader["query_results"](db, [sql.read_text(encoding="utf-8")])
+    result = reader["Outputs"](expected, actual)
+    if result.different:
+        detail = result.display(("Expected only", "Actual only"))
+        raise AssertionError(f"{decision['title']} ({sql})\n{decision['note']}\n{detail}")
+
+
+def test_approved_sql():
+    check()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 2:
+        sys.exit("Usage: python test_sql_contract.py [path/to/query.sql]")
+    try:
+        check(*sys.argv[1:])
+    except (AssertionError, OSError, ValueError, sqlite3.Error) as exc:
+        sys.exit(str(exc))
+    print("Approved result reproduced.")

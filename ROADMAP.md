@@ -1,17 +1,23 @@
 # Roadmap
 
-One Row Apart follows a SQL change from a Git branch to evidence a reviewer can replay and a regression test the team can keep. [Product vision](VISION.md)
+One Row Apart Studio follows a metric change from a reviewer's first question to an approved example the team can rerun. [Product vision](VISION.md)
 
 ## Shipped
 
-- **December 15** — Search a SQLite query pair locally with `find --offline`. Reproduce the deterministic baseline with `bench --offline`. The first run caught all six public cases.
-- **December 16** — Catch a missing join condition when two stores carry the same SKU. Offline search can now generate overlapping composite keys, and the sales example reproduces the extra store in three rows. [Store sales queries](examples/store_sales)
-- **December 17** — Review a Git branch with one command. `review` discovers changed SQL at the merge base and head, checks the pairs offline and writes one Markdown report with fixtures, result differences and standalone replay scripts.
+| Date | What a reviewer can do |
+| --- | --- |
+| Dec 15, 2026 | Search local SQLite queries with deterministic fixtures and replay the resulting database. |
+| Dec 16 | Expose a sale credited to a second store when the join uses an incomplete composite key. |
+| Dec 17 | Review committed SQL changes from a Git merge base and share one Markdown report with replay bundles. |
+| Dec 18 | Open a browser review desk, inspect an example or branch, edit SQL and fixture cells, reduce a witness and export the accepted result as a Python regression test for a maintained report. |
 
-## Next milestones
+## Next product leaps
 
-1. **By December 24** — Reduce a review witness by removing rows while SQLite still accepts the fixture and reproduces the discrepancy. Verify the reduced bundle with the standalone runner.
-2. **By December 31** — Let a reviewer record the accepted side of a difference and export a regression test for the SQL file the team maintains. Exercise the test against both the accepted query and the regression.
-3. **In January** — Collect shareable query pairs where the offline search missed a real difference. Track search mode, budget and replay evidence by case so the team can compare Grok with the local baseline.
+| Target | Workflow to deliver | Acceptance run |
+| --- | --- | --- |
+| Dec 24, 2026 | A portable review room that can be saved, reopened and handed to a teammate with its decisions and unresolved questions. | Reviewer two opens a saved two-report review, sees the first decision and completes the second investigation. |
+| Dec 31 | A metric owner can sign off in plain language and publish a suite bound to the team's live SQL. | In a fresh checkout, change a signed-off report and identify the affected metric, decision and input rows from the failed suite. |
+| January 2027 | A browsable team contract library with named metrics, owners and reusable scenarios. | Trace a proposed change across two reports and give each affected owner their examples to review. |
+| February 2027 | A release rehearsal that brings contract failures, owner decisions and reproducible evidence into one release history. | Follow a changed total from a release summary back to the decision and rerun its executable example. |
 
-Candidate cases include date predicates at month and leap-year boundaries. Ordered comparison with a caller-supplied unique sort key remains a later milestone.
+Each daily delivery should introduce a substantial workflow someone can use immediately.

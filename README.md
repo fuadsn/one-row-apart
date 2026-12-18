@@ -1,24 +1,59 @@
-# One Row Apart
+# One Row Apart Studio
 
-Review a Git branch for SQLite queries whose results changed. One Row Apart compares the branch with its merge base, searches for a tiny database that exposes each difference and writes a Markdown report with replayable evidence.
+One Row Apart Studio is a local browser workspace for deciding what a SQLite report should return. Open a Git branch or a worked example, edit the queries and their input rows side by side, then turn the result you approve into an executable regression test.
 
-A reviewer can see exactly which customer's total changed and rerun both queries with Python alone. You can also search two query files directly with deterministic fixtures or Grok. [Product vision](VISION.md)
+## Open Studio
 
-## Install
-
-Use Python 3.11 or newer. From this directory, run
+Use Python 3.11 or newer. From this checkout, run
 
 ```sh
 pip install -e .
+one-row-apart studio
 ```
 
-To install from GitHub in an isolated environment, run
+Studio opens your browser on an available loopback port. Python and SQLite run the whole review locally, including the search for example rows. The example library works outside Git and without an API key. To install directly from GitHub, use `pipx install 'git+https://github.com/fuadsn/one-row-apart.git'`.
+
+![Studio comparing a customer's baseline order count of zero with a proposed count of one](docs/studio.png)
+
+### Try one customer with zero orders
+
+1. Studio opens **Counting orders after a left join**. Ada has one customer row and zero orders. The baseline returns `[1, 0]` and the proposal returns `[1, 1]`. **Differences** shows extra copies on each side. **All rows** shows the full result, with identical rows grouped by multiplicity.
+2. Open **Fixture**, add a row to `orders`, and enter `1` for `customer_id`. Leave `id` blank for SQLite to assign. Both queries now count one order. Remove that row to bring the difference back.
+3. Edit either SQL query or the schema. Studio reruns after you pause typing. Use **Run comparison** or Ctrl/Command+Enter to run immediately. **New comparison** opens an editor for your own schema and queries.
+4. **Find witness** searches up to 64 deterministic fixtures. A hit loads the rows into the editor. A miss leaves your inputs in place and reports how many fixtures were tried. **Minimize rows** repeatedly removes a row when SQLite accepts the remaining fixture and the queries still differ. It stops when every further single-row deletion fails one of those checks.
+
+Fixture cells take JSON literals such as `7`, `"Ada"`, `null` and `{"$blob":"ff"}`. A blank cell uses the column default. Integer IDs retain their full SQLite precision in the editor and result tables. Drafts stay available when you switch comparisons in the same page. Reloading starts a fresh review.
+
+### Open a branch review
+
+Start Studio in the Git checkout you want to inspect. Click **Open branch**, enter the base, head and committed schema path, then **Open review**. Use the workspace selector to return to your previous draft. You can also open the branch directly from the terminal.
 
 ```sh
-pipx install 'git+https://github.com/fuadsn/one-row-apart.git'
+one-row-apart studio --base main --head feature/reporting --schema db/schema.sql
 ```
 
-## Review a Git branch
+The sidebar lists changed SQL files. Selecting a query opens the merge-base and head versions and searches for a fixture. Renames show the old path, and skipped files explain why they have no query pair. Expand the branch names to see both commit IDs and the schema path. Studio takes its snapshot from committed files when you open the review. Browser edits are drafts.
+
+Omit `--head` to use `HEAD`. Use `--no-browser` to print the URL for manual opening or `--port 8765` to choose a port. Ctrl+C stops the server.
+
+### Keep the behavior you approved
+
+Click **Approve & export** on a verified difference. Choose **Baseline** or **Proposed**, optionally record your reason, and download the ZIP. For a branch, Studio fills in the maintained SQL file's path at the head commit. For an example or custom comparison, you can enter a repository-relative path or leave it blank to use the included `approved.sql`.
+
+Unzip the download into a directory of its own. From the repository root, run
+
+```sh
+unzip sql-contract.zip -d tests/customer_orders
+python tests/customer_orders/test_sql_contract.py
+```
+
+The test runs the maintained SQL on the frozen SQLite fixture and compares it with the approved result, including duplicate counts. For the baseline in the Ada example, changing the report back to `COUNT(*)` exits 1 and prints `Expected only (1x)  [1, 0]` and `Actual only (1x)  [1, 1]`. A missing maintained file also fails. To test another copy explicitly, pass its SQL path as an argument.
+
+The archive includes the test, its standard-library SQLite reader, the materialized database, the approved SQL snapshot and `decision.json` with the note, both queries, input rows and expected output. Python alone runs it. Teams using pytest can also collect `test_sql_contract.py` directly.
+
+## Terminal tools
+
+### Write a Markdown branch review
 
 From a Git checkout containing a proposed SQL change, run
 
@@ -42,7 +77,7 @@ The review covers changed `.sql` files, including Git-detected renames. It lists
 
 For `review`, exit code 1 means at least one verified difference. Code 0 means the search found none in the compared files. Check the report for misses and skipped files. Code 2 means an input or comparison error and takes precedence over a difference.
 
-## Demo
+### Replayable demo
 
 Customer 1 has no orders. A `LEFT JOIN` still produces one joined row. Its order ID is NULL, so `COUNT(o.id)` gives zero and `COUNT(*)` gives one. The demo supplies the rows and works offline.
 
@@ -60,7 +95,7 @@ B only (1x)  [1, 1]
 
 Send the whole bundle to a reviewer. From any directory, they can run `python3 path/to/counterexample/replay.py` with Python 3.11+ alone, or use the included `replay.sh` wrapper. The script opens the saved database read-only and shows the rows whose counts differ. The JSON manifest includes the DDL, both queries, the proposed rows and both full outputs.
 
-## Usage
+### Search query files
 
 Search your own SQL locally with `find --offline`. This example checks what happens when a blocklist contains NULL.
 
@@ -100,7 +135,7 @@ Successful searches and demos print the bundle path. An occupied output director
 
 ## Daily improvement loop
 
-Run `python scripts/daily_improve.py --planner codex` to request one small change through the signed-in Codex CLI. It uses `gpt-6.2-astra` at maximum reasoning effort by default. The Grok planner is the default for `python scripts/daily_improve.py` and uses `XAI_API_KEY`. Both planners read the vision and repository context, then save a validated proposal to a dated file and `proposals/latest.json`. Add `--dry-run` to preview either request locally. [Daily loop](docs/DAILY_LOOP.md)
+Run `python scripts/daily_improve.py --planner codex` to propose one substantial user-visible workflow through the signed-in Codex CLI. It uses `gpt-6.2-astra` at maximum reasoning effort by default. The Grok planner is the default for `python scripts/daily_improve.py` and uses `XAI_API_KEY`. Both planners read the vision and repository context, then save a validated proposal to a dated file and `proposals/latest.json`. Add `--dry-run` to preview either request locally. [Daily loop](docs/DAILY_LOOP.md)
 
 ## Limits
 
@@ -116,7 +151,15 @@ pip install -e '.[test]'
 python -m pytest -q
 ```
 
-The tests run SQLite locally and mock both the HTTP transport and the Codex planner subprocess. The sample GitHub Actions workflow runs the tests and uploads an offline demo bundle on pull requests. It lives outside the active workflows directory. [Sample workflow](examples/one-row-apart-pr.yml)
+The suite exercises real Git histories, Studio's HTTP server, SQLite comparisons and exported tests. It mocks the external model transport and planner subprocess. For the browser acceptance tests, install the browser extra and a Chromium browser, then run the same suite.
+
+```sh
+pip install -e '.[browser-test]'
+python -m playwright install chromium
+python -m pytest -q
+```
+
+The browser tests can also use an installed `chromium` or `google-chrome`. The sample GitHub Actions workflow runs the tests and uploads an offline demo bundle on pull requests. It lives outside the active workflows directory. [Sample workflow](examples/one-row-apart-pr.yml)
 
 ## License
 

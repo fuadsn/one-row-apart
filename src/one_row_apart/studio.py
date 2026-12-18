@@ -1,0 +1,120 @@
+"""The loopback-only HTTP entry point for One Row Apart Studio."""
+
+import json
+import sqlite3
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.resources import files
+from threading import Thread
+
+from .contract import export_contract
+from .reader import InputError
+from .workspace import compare_draft, load_workspace, prepare_draft
+
+MAX_BODY = 1024 * 1024
+ASSETS = {"/": ("index.html", "text/html; charset=utf-8"),
+          "/studio.css": ("studio.css", "text/css; charset=utf-8"),
+          "/studio.js": ("studio.js", "text/javascript; charset=utf-8")}
+ACTIONS = {"/api/run", "/api/find", "/api/minimize", "/api/export", "/api/branch"}
+
+
+class StudioHandler(BaseHTTPRequestHandler):
+    server_version = "OneRowApartStudio"
+
+    def log_message(self, fmt, *args):
+        pass  # Keep the launch URL visible in the terminal.
+
+    def send(self, status, body, content_type, *, attachment=None):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; "
+                         "style-src 'self'; connect-src 'self'; frame-ancestors 'none'; "
+                         "base-uri 'none'; form-action 'none'")
+        if attachment:
+            self.send_header("Content-Disposition", f'attachment; filename="{attachment}"')
+        self.end_headers()
+        self.wfile.write(body)
+
+    def send_json(self, status, data):
+        self.send(status, json.dumps(data, allow_nan=False).encode(), "application/json")
+
+    def local_request(self):
+        port = self.server.server_port
+        hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+        if port == 80:
+            hosts.update(("127.0.0.1", "localhost"))
+        host = self.headers.get("Host")
+        origin = self.headers.get("Origin")
+        if host in hosts and (origin is None or origin == f"http://{host}"):
+            return True
+        self.send_json(403, {"error": "Use the Studio URL printed in the terminal."})
+        return False
+
+    def do_GET(self):
+        if not self.local_request():
+            return
+        if self.path == "/api/workspace":
+            self.send_json(200, self.server.workspace)
+        elif self.path in ASSETS:
+            name, mime = ASSETS[self.path]
+            self.send(200, files("one_row_apart").joinpath("studio_assets", name).read_bytes(), mime)
+        elif self.path == "/favicon.ico":
+            self.send(204, b"", "image/x-icon")
+        else:
+            self.send_json(404, {"error": "Unknown Studio resource."})
+
+    def do_POST(self):
+        if not self.local_request():
+            return
+        if self.path not in ACTIONS:
+            self.send_json(404, {"error": "Unknown Studio action."})
+            return
+        if self.headers.get_content_type() != "application/json":
+            self.send_json(415, {"error": "Send a JSON comparison."})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", ""))
+            if not 0 < length <= MAX_BODY:
+                self.send_json(413, {"error": "A comparison must fit in 1 MiB."})
+                return
+            data = json.loads(self.rfile.read(length).decode("utf-8"))
+            if self.path == "/api/branch":
+                if not isinstance(data, dict) or not all(
+                    isinstance(data.get(key), str) for key in ("base", "head", "schema")
+                ):
+                    raise InputError("Supply a base ref, head ref and committed schema path.")
+                self.send_json(200, load_workspace(data["base"], data["head"], data["schema"]))
+                return
+            problem = prepare_draft(data)
+            if self.path == "/api/export":
+                self.send(200, export_contract(problem, data), "application/zip",
+                          attachment="sql-contract.zip")
+            else:
+                reply = compare_draft(self.path.rsplit("/", 1)[1], problem, data)
+                self.send_json(200, reply)
+        except (ValueError, OSError, sqlite3.Error, RecursionError) as exc:
+            self.send_json(400, {"error": str(exc)})
+
+
+def studio_server(workspace, port=0):
+    if not 0 <= port <= 65535:
+        raise InputError("--port must be between 0 and 65535")
+    server = ThreadingHTTPServer(("127.0.0.1", port), StudioHandler)
+    server.workspace = workspace
+    return server
+
+
+def serve(base, head, schema, port, *, open_browser):
+    with studio_server(load_workspace(base, head, schema), port) as server:
+        url = f"http://127.0.0.1:{server.server_port}/"
+        print(f"One Row Apart Studio · {url}\nPress Ctrl+C to stop.", flush=True)
+        if open_browser:
+            Thread(target=webbrowser.open, args=(url,), daemon=True).start()
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+    return 0

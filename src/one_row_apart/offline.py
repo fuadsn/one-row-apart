@@ -132,5 +132,5 @@ def search_offline(problem: Problem, *, attempts: int = MAX_FIXTURES,
         except (InputError, sqlite3.Error):
             continue  # a constraint, query error or output limit can reject this fixture
         if outputs.different:
-            return SearchResult(0, tried, outputs, bundle)
+            return SearchResult(0, tried, outputs, bundle, rows)
     return SearchResult(0, tried)

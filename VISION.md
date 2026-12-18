@@ -1,17 +1,21 @@
-# One Row Apart
+# One Row Apart Studio
 
 ## By 31 December 2026
 
-One Row Apart will be a local SQL change reviewer for Git branches. An analytics engineer preparing a revenue-report change should be able to point it at the target branch and ask, “Which customer's total moves?” Their teammate should be able to reproduce the answer and record which result the team intends to keep.
+An analytics engineer and a report owner can decide together what a metric means. Their meeting starts in a local browser workspace with a proposed SQL change. It ends with a signed-off example in the repository that will fail the next time the metric breaks its promise.
 
-Consider a pull request that renames a report and changes `COUNT(order_id)` to `COUNT(*)`. A reviewer usually sees a SQL diff. We want them to see the customer with no orders, the old total of zero, the proposed total of one and the database that produced both. The branch and a committed SQLite schema should supply everything the reviewer needs. Invented rows make the evidence shareable outside the production environment.
+Take a customer who placed zero orders. The engineer opens the branch. The report owner sees the customer's input row and the two answers, zero and one. They can add an order, remove it again, and see exactly when those answers diverge. The report owner records “customers with no orders count as zero.” That decision becomes an executable test of the maintained report.
 
-## From a branch to a regression test
+The December product is a **metric contract studio**. SQLite supplies the evidence. The team supplies the intended behavior. A search miss stays visible alongside demonstrated differences.
 
-- **December 17** — Compare changed SQL files from the branch point to the proposed commit. Put every verified difference, search miss and file that needs attention into one review report. Let a teammate replay each witness from a copy of the report directory.
-- **By December 24** — Help reviewers understand a noisy witness. Reduce it to a small set of rows that still satisfies the schema and reproduces the discrepancy.
-- **By December 31** — Let the team accept the old or proposed output for a reviewed query and save that decision as an executable regression test against the maintained SQL file.
+- **December 18 · Investigation.** Open examples or a Git branch in the browser, edit a comparison, reduce the fixture and take an approved result away as a runnable test.
+- **By December 24 · Handoff.** Save and reopen a review room containing multiple decisions, open questions and their evidence. A second reviewer can continue where the first left off.
+- **By December 31 · Sign-off.** Give report owners a plain-language approval view and engineers a suite bound to the team's live SQL files. A fresh checkout must reproduce a signed-off decision and identify the exact contract broken by a later change.
 
-The year-end acceptance test starts with a fresh Git checkout and ends with a test that passes on the team's accepted query and fails when the other behavior returns. A bounded search can miss a difference. The report must make that uncertainty visible alongside its findings.
+## January and February 2027
 
-The query-pair CLI and Grok search remain available for investigating an individual change. SQLite verifies every reported result.
+In January, turn those rooms into a team contract library. A metric owner can browse definitions, build scenarios for a revenue or retention report, and see which existing promises a proposed change affects. The acceptance run follows one change across two reports and produces a review page with the affected owners, examples and decisions.
+
+In February, take the library into release work. A team can rehearse a reporting release against its contracts, resolve disagreements with the people who own the metrics, and publish a decision history with reproducible evidence. A release reader should be able to move from “this total changed” to the approved example and its executable check.
+
+Every daily step must give a user a substantial new capability or workflow they can try that day. Keep the product in this repository and keep the examples portable enough for a reviewer to run locally without production data.

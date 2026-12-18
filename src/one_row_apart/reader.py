@@ -10,7 +10,7 @@ import sys
 import time
 from collections import Counter
 from contextlib import closing
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 SQL_BYTES = 32_768
@@ -148,6 +148,8 @@ def json_row(row):
 class Outputs:
     a: list[tuple]
     b: list[tuple]
+    columns_a: tuple[str, ...] = field(default=(), compare=False)
+    columns_b: tuple[str, ...] = field(default=(), compare=False)
 
     @property
     def different(self) -> bool:
@@ -156,39 +158,49 @@ class Outputs:
     def as_json(self) -> dict:
         return {"a": [json_row(row) for row in self.a], "b": [json_row(row) for row in self.b]}
 
-    def display(self) -> str:
+    def differences(self) -> tuple[Counter, Counter]:
         a, b = Counter(self.a), Counter(self.b)
+        return a - b, b - a
+
+    def display(self, labels=("A only", "B only")) -> str:
         lines = []
-        for label, extra in (("A only", a - b), ("B only", b - a)):
+        for label, extra in zip(labels, self.differences()):
             for row, count in extra.items():
                 lines.append(f"{label} ({count}x)  {json.dumps(json_row(row))}")
         return "\n".join(lines) if lines else "The result multisets match."
 
 
-def query_pair(db: sqlite3.Connection, a: str, b: str, *, explain=False) -> Outputs:
+def query_results(db: sqlite3.Connection, queries, *, explain=False):
     tables, functions = ordinary_tables(db), safe_functions(db)
     db.execute("PRAGMA query_only = ON")
     db.set_authorizer(read_authorizer(tables, functions))
     outputs = []
     try:
-        for sql in (a, b):
+        for sql in queries:
             require_select(sql)
             reset_timer(db)
             if explain:
                 db.execute("EXPLAIN " + sql).close()  # compile without evaluating rows
-                outputs.append([])
+                outputs.append(([], ()))
                 continue
             rows = []
             size = 0
-            for row in db.execute(sql):
+            cursor = db.execute(sql)
+            columns = tuple(column[0] for column in cursor.description)
+            for row in cursor:
                 size += len(json.dumps(json_row(row))) + 2
                 if len(rows) >= RESULT_ROWS or size > RESULT_BYTES:
                     raise InputError("query output exceeds the row or byte limit")
                 rows.append(row)
-            outputs.append(rows)
+            outputs.append((rows, columns))
     finally:
         db.set_authorizer(None)
-    return Outputs(*outputs)
+    return outputs
+
+
+def query_pair(db: sqlite3.Connection, a: str, b: str, *, explain=False) -> Outputs:
+    (first, names_a), (second, names_b) = query_results(db, (a, b), explain=explain)
+    return Outputs(first, second, names_a, names_b)
 
 
 def replay(directory: Path) -> Outputs:

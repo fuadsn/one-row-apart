@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "one-row-apart"
-version = "0.2.0"
-description = "Review SQL changes in Git with replayable SQLite counterexamples."
+version = "0.3.0"
+description = "A local browser studio for reviewing SQL changes and approving executable metric contracts."
 readme = "README.md"
 requires-python = ">=3.11"
 license = {file = "LICENSE"}
@@ -14,6 +14,7 @@ dependencies = []
 
 [project.optional-dependencies]
 test = ["pytest>=7"]
+browser-test = ["pytest>=7", "playwright>=1.40"]
 
 [project.scripts]
 one-row-apart = "one_row_apart.cli:main"
@@ -23,6 +24,7 @@ package-dir = {"one_row_apart" = "src/one_row_apart", "one_row_apart.cases" = "c
 packages = ["one_row_apart", "one_row_apart.cases"]
 
 [tool.setuptools.package-data]
+"one_row_apart" = ["studio_assets/*"]
 "one_row_apart.cases" = ["*.json"]
 
 [tool.pytest.ini_options]

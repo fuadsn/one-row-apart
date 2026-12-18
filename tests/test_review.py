@@ -3,39 +3,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-
-from conftest import ROOT
+from conftest import EXAMPLE, QUERY, commit, git
 from one_row_apart.cli import main
-
-
-def git(*args):
-    return subprocess.run(["git", "-c", "user.name=Test Reviewer", "-c",
-                           "user.email=reviewer@example.invalid", "-c", "commit.gpgSign=false",
-                           *args], check=True, capture_output=True, text=True).stdout.strip()
-
-
-def commit(message):
-    git("add", "-A")
-    git("commit", "-qm", message)
-    return git("rev-parse", "HEAD")
-
-
-EXAMPLE = ROOT / "examples" / "left_join_count"
-QUERY = Path("reports/customer orders.sql")
-
-
-@pytest.fixture
-def repo(tmp_path, monkeypatch):
-    root = tmp_path / "repository"
-    root.mkdir()
-    monkeypatch.chdir(root)
-    git("init", "-q", "-b", "main")
-    Path("schema.sql").write_bytes((EXAMPLE / "schema.sql").read_bytes())
-    QUERY.parent.mkdir()
-    QUERY.write_bytes((EXAMPLE / "a.sql").read_bytes())
-    commit("Original report")
-    return root
+from one_row_apart.workspace import compare_draft, load_workspace, prepare_draft
 
 
 def review(dest, *args):
@@ -143,3 +113,24 @@ def test_review_empty_diff_and_invalid_inputs(repo, tmp_path, capsys):
         assert review(tmp_path / "invalid", *args) == 2
         assert capsys.readouterr().err
         assert not (tmp_path / "invalid").exists()
+
+
+def test_studio_loads_a_branch_queue_from_commits_and_keeps_unpaired_files_visible(repo, monkeypatch):
+    ancestor = git("rev-parse", "main")
+    git("switch", "-qc", "count-orders")
+    renamed = QUERY.with_name("customer counts.sql")
+    git("mv", str(QUERY), str(renamed))
+    renamed.write_bytes((EXAMPLE / "b.sql").read_bytes())
+    Path("added.sql").write_text("SELECT 1")
+    tip = commit("Rename the report and include customers without orders")
+    renamed.write_text("local edit")
+    Path("schema.sql").write_text("local edit")
+    monkeypatch.chdir(repo / "reports")
+    desk = load_workspace("main", "count-orders", "schema.sql")
+    assert (desk["ancestor"], desk["tip"]) == (ancestor, tip)
+    added, pair = desk["items"]
+    assert added["status"] == "Skipped" and "Added" in added["detail"]
+    assert (pair["old_path"], pair["path"]) == (str(QUERY), str(renamed))
+    assert pair["b"] == (EXAMPLE / "b.sql").read_text()
+    result = compare_draft("find", prepare_draft(pair), pair)
+    assert result["evidence"]["b"]["only"] == [{"values": ["1", "1"], "count": 1}]

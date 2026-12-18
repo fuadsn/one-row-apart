@@ -1,6 +1,6 @@
 # Daily improvement loop
 
-1. Run `one-row-apart bench --offline` for the deterministic baseline or `one-row-apart bench` with your xAI key for fresh Grok measurements. Add an observed miss and its date to `DAILY_LOG.md`. A gap you can demonstrate in the code or tests also works.
+1. Read the year-end destination in `VISION.md`, then try the current product as its intended user. Pick one substantial new capability, interface or workflow with an end-to-end acceptance run. Benchmarks and recorded misses can supply evidence for the choice.
 2. Add `--dry-run` to either planner command below to preview its input locally. The script collects tracked source and tests, example SQL, benchmark cases, the README, vision, roadmap and summaries of previous proposals. It includes the last 40 lines of both logs. Use `--tail-lines N` to change this. In a source archive without Git metadata, the script reads the same project source directories.
 3. Choose the planner for today's proposal.
 

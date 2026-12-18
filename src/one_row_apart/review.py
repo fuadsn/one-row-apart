@@ -83,16 +83,22 @@ def counted(number, noun):
     return f"{number} {noun}" + ("" if number == 1 else "s")
 
 
-def compare(repo, change, schema, attempts, directory):
+def skip_reason(change):
     if change.old_mode == "000000":
-        return "Skipped", "Added on the branch. There is no earlier query to compare."
+        return "Added on the branch. There is no earlier query to compare."
     if change.new_mode == "000000":
-        return "Skipped", "Deleted on the branch. There is no head query to compare."
+        return "Deleted on the branch. There is no head query to compare."
     if change.old_mode not in REGULAR_MODES or change.new_mode not in REGULAR_MODES:
-        return "Skipped", "Only regular files can be compared."
+        return "Only regular files can be compared."
     if change.old_oid == change.new_oid:
-        return "Skipped", "The SQL contents are identical in both commits."
+        return "The SQL contents are identical in both commits."
+    return None
 
+
+def compare(repo, change, schema, attempts, directory):
+    reason = skip_reason(change)
+    if reason:
+        return "Skipped", reason
     try:
         problem = Problem.prepare(schema, read_sql(repo, change.old_oid), read_sql(repo, change.new_oid))
         result = search_offline(problem, attempts=attempts, directory=directory)
@@ -113,9 +119,7 @@ def compare(repo, change, schema, attempts, directory):
     return "Difference", "\n\n".join(detail)
 
 
-def review_branch(base_ref, head_ref, schema_path, attempts, directory):
-    if not 1 <= attempts <= MAX_FIXTURES:
-        raise InputError(f"--attempts must be between 1 and {MAX_FIXTURES}")
+def branch_inputs(base_ref, head_ref, schema_path):
     path = PurePosixPath(schema_path)
     if path.is_absolute() or ".." in path.parts or not path.name:
         raise InputError("--schema must name a path relative to the repository root")
@@ -127,7 +131,13 @@ def review_branch(base_ref, head_ref, schema_path, attempts, directory):
     except InputError as exc:
         raise InputError(f"no merge base available locally for {base_ref!r} and {head_ref!r}") from exc
     schema = schema_at_head(repo, head, str(path))
-    changes = changed_queries(repo, base, head, str(path))
+    return repo, base, head, schema, changed_queries(repo, base, head, str(path))
+
+
+def review_branch(base_ref, head_ref, schema_path, attempts, directory):
+    if not 1 <= attempts <= MAX_FIXTURES:
+        raise InputError(f"--attempts must be between 1 and {MAX_FIXTURES}")
+    repo, base, head, schema, changes = branch_inputs(base_ref, head_ref, schema_path)
 
     if not directory.name:
         directory = directory / "sql-review"
@@ -153,7 +163,7 @@ def review_branch(base_ref, head_ref, schema_path, attempts, directory):
             "# SQL change review",
             f"A is the merge base with {code_label(base_ref)} at {code_label(base)}. "
             f"B is {code_label(head_ref)} at {code_label(head)}.",
-            f"Both queries use {code_label(str(path))} from the head commit. "
+            f"Both queries use {code_label(str(PurePosixPath(schema_path)))} from the head commit. "
             f"The offline search tries up to {counted(attempts, 'fixture')} per pair.",
             summary,
             *(sections or ["No changed SQL queries."]),

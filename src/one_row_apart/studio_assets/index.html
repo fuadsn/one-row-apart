@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>One Row Apart Studio</title>
+  <link rel="stylesheet" href="/studio.css">
+  <script src="/studio.js" defer></script>
+</head>
+<body>
+  <header class="app-bar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      One Row Apart <span class="brand-edition">Studio</span></div>
+    <div class="bar-actions"><span class="local"><i></i>Local SQLite</span>
+      <button id="new-case" disabled><span aria-hidden="true">＋</span> New comparison</button></div>
+  </header>
+  <div class="shell">
+    <aside aria-label="Review workspace">
+      <div class="workspace-head">
+        <div class="eyebrow">Workspace</div>
+        <h2 id="workspace-name">Opening workspace…</h2>
+        <select id="workspace-select" aria-label="Switch workspace" hidden></select>
+        <details id="branch-info" hidden><summary id="refs"></summary><dl id="revisions"></dl></details>
+        <button id="open-branch" disabled>Open branch…</button>
+      </div>
+      <div class="list-label"><span>Comparisons</span><span id="case-count"></span></div>
+      <nav id="case-list" aria-label="Comparisons"></nav>
+    </aside>
+    <main>
+      <div class="masthead">
+        <div><p class="eyebrow" id="source-label">Review desk</p><h1 id="case-title">Opening Studio…</h1></div>
+        <button id="find" class="action" hidden>Find witness</button>
+      </div>
+      <p id="unavailable" class="empty-message" role="status" hidden></p>
+      <div id="desk" hidden>
+        <section class="evidence" aria-label="Query results">
+          <div class="evidence-head">
+            <div class="verdict-group"><span id="verdict-icon" class="verdict-icon" aria-hidden="true">·</span>
+              <div role="status"><h2 id="verdict">Comparing…</h2><p id="run-note"></p></div></div>
+            <div class="switcher" role="group" aria-label="Result view">
+              <button id="diff-mode" aria-pressed="true">Differences</button>
+              <button id="all-mode" aria-pressed="false">All rows</button>
+            </div>
+          </div>
+          <div id="outputs" class="outputs"></div>
+          <div class="evidence-foot"><span id="fixture-summary"></span>
+            <button id="approve" class="primary" disabled>Approve &amp; export…</button></div>
+        </section>
+        <section class="workbench" aria-label="Comparison editors">
+          <div class="tools">
+            <div role="tablist" aria-label="Editors">
+              <button type="button" id="tab-queries" role="tab" aria-controls="panel-queries" aria-selected="true">Queries</button>
+              <button type="button" id="tab-fixture" role="tab" aria-controls="panel-fixture" aria-selected="false" tabindex="-1">Fixture</button>
+              <button type="button" id="tab-schema" role="tab" aria-controls="panel-schema" aria-selected="false" tabindex="-1">Schema</button>
+            </div>
+            <button id="run" title="Run comparison (Ctrl or Command + Enter)">Run comparison</button>
+          </div>
+          <div id="panel-queries" class="query-grid" role="tabpanel" aria-labelledby="tab-queries">
+            <div class="editor"><label for="sql-a"><span class="side a">A</span>Baseline SQL</label>
+              <textarea id="sql-a" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea></div>
+            <div class="editor"><label for="sql-b"><span class="side b">B</span>Proposed SQL</label>
+              <textarea id="sql-b" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea></div>
+          </div>
+          <div id="panel-fixture" role="tabpanel" aria-labelledby="tab-fixture" hidden>
+            <div class="fixture-tools"><p>Enter JSON values such as <code>1</code>, <code>"Ada"</code> or <code>null</code>. Blank cells use column defaults.</p>
+              <button id="clear-rows">Clear rows</button><button id="minimize" disabled>Minimize rows</button></div>
+            <div id="fixture-grid"></div>
+          </div>
+          <div id="panel-schema" role="tabpanel" aria-labelledby="tab-schema" hidden>
+            <div class="editor"><label for="ddl">SQLite schema</label>
+              <textarea id="ddl" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <dialog id="branch-dialog" aria-labelledby="branch-title">
+    <form id="branch-form">
+      <h2 id="branch-title">Open a Git branch</h2>
+      <p>Review committed SQL from the checkout where Studio is running.</p>
+      <label for="base-ref">Base branch or commit</label>
+      <input id="base-ref" type="text" value="main" required>
+      <label for="head-ref">Head branch or commit</label>
+      <input id="head-ref" type="text" value="HEAD" required>
+      <label for="schema-path">Schema file at head</label>
+      <input id="schema-path" type="text" placeholder="db/schema.sql" required>
+      <p class="hint">Use a path from the repository root.</p>
+      <p id="branch-error" class="error-text" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" id="cancel-branch">Cancel</button>
+        <button type="submit" id="load-branch" class="primary">Open review</button></div>
+    </form>
+  </dialog>
+  <dialog id="approval" aria-labelledby="approval-title">
+    <form id="export-form">
+      <div class="eyebrow">Regression test</div>
+      <h2 id="approval-title">Approve a result</h2>
+      <p>The test will run your SQL on this fixture and check it against the result you choose.</p>
+      <fieldset><legend>Expected behavior</legend><div class="choices">
+        <label><input type="radio" name="accepted" value="a" required> Baseline <span class="side a">A</span></label>
+        <label><input type="radio" name="accepted" value="b" required> Proposed <span class="side b">B</span></label>
+      </div></fieldset>
+      <label for="decision-note">Why keep this behavior? <small>Optional</small></label>
+      <textarea id="decision-note" rows="2" placeholder="Customers with no orders count as zero."></textarea>
+      <label for="query-path">Maintained SQL file <small>Optional</small></label>
+      <input id="query-path" type="text" placeholder="reports/customer_orders.sql">
+      <p class="hint">Use a path from the repository root. Leave it blank to test the SQL snapshot in the download.</p>
+      <p id="export-error" class="error-text" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" id="cancel">Cancel</button>
+        <button type="submit" id="download" class="primary">Download test (.zip)</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

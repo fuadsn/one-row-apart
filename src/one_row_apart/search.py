@@ -70,6 +70,7 @@ class SearchResult:
     attempts: int
     outputs: Outputs | None = None
     bundle: Path | None = None
+    rows: dict | None = None
 
 
 def search(problem: Problem, *, model: str, directory: Path | None = None,
@@ -115,7 +116,7 @@ def search(problem: Problem, *, model: str, directory: Path | None = None,
             history.append({"role": "tool", "tool_call_id": call["id"],
                             "content": json.dumps(feedback)})
             if outputs is not None and outputs.different:
-                return SearchResult(call_number, tried, outputs, bundle)
+                return SearchResult(call_number, tried, outputs, bundle, candidate["rows"])
             if tried >= attempts:
                 return SearchResult(call_number, tried)
     return SearchResult(attempts, tried)

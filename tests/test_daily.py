@@ -68,7 +68,8 @@ def test_request_has_tracked_context_log_tails_and_prior_proposals(tmp_path, cap
         pytest.skip("needs the Git index to check tracked-file selection")
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
     for name, content in {
-        "src/pkg/check.py": "tracked source", "tests/test_check.py": "tracked test",
+        "src/pkg/check.py": "tracked source", "src/pkg/studio.js": "tracked browser interface",
+        "tests/test_check.py": "tracked test",
         "README.md": "overview", "VISION.md": "who reviews SQL", "ROADMAP.md": "roadmap",
         "CHANGELOG.md": "old\nnew",
         "DAILY_LOG.md": "old miss\nobserved miss", "tests/local.py": "untracked",
@@ -92,7 +93,8 @@ def test_request_has_tracked_context_log_tails_and_prior_proposals(tmp_path, cap
     assert schema["additionalProperties"] is False
     repo = json.loads(payload["messages"][1]["content"])
     assert repo["files"] == {
-        "src/pkg/check.py": "tracked source", "tests/test_check.py": "tracked test",
+        "src/pkg/check.py": "tracked source", "src/pkg/studio.js": "tracked browser interface",
+        "tests/test_check.py": "tracked test",
         "README.md": "overview", "VISION.md": "who reviews SQL", "ROADMAP.md": "roadmap",
         "CHANGELOG.md": "new", "DAILY_LOG.md": "observed miss",
     }

@@ -1,1 +1,1 @@
-"""Find small, locally verified counterexamples to SQL query equivalence."""
+"""Review SQL behavior and approve executable examples in a local browser studio."""

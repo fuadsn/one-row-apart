@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## v0.3.0 · 2026-12-18
+
+- Open One Row Apart Studio with `one-row-apart studio`. The local browser app includes six examples, a custom SQL workspace and a review queue for a Git branch's committed changes.
+- Edit both queries, the SQLite schema and typed fixture cells. Results update as you edit, with separate views of full outputs and extra row counts. Search for a witness and reduce its fixture while the difference still reproduces.
+- Approve either result and download a portable regression test. It checks a maintained SQL file against the frozen result and SQLite database, and runs under Python alone or pytest.
 
 - Added `review --base REF --schema PATH` to check a Git branch's changed SQL files offline. The Markdown report includes witness rows, before-and-after result differences, links to standalone replay bundles and coverage for skipped files and search misses.
 

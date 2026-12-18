@@ -1,0 +1,168 @@
+"""Drive the installed browser interface, including its actual regression-test download."""
+
+import json
+import shutil
+import subprocess
+import sys
+from zipfile import ZipFile
+
+import pytest
+
+from conftest import EXAMPLE, QUERY, commit, git
+
+pw = pytest.importorskip("playwright.sync_api", reason="install the browser-test extra for browser tests")
+expect = pw.expect
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with pw.sync_playwright() as playwright:
+        executable = shutil.which("chromium") or shutil.which("google-chrome")
+        with playwright.chromium.launch(executable_path=executable) as browser:
+            yield browser
+
+
+@pytest.fixture
+def page(browser, studio_url):
+    context = browser.new_context()
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    try:
+        page.goto(studio_url)
+        expect(page.get_by_role("heading", name="Results differ")).to_be_visible()
+        yield page
+        assert errors == []
+    finally:
+        context.close()
+
+
+def test_reviewer_edits_a_customer_fixture_and_downloads_a_working_contract(page, tmp_path):
+    expect(page.get_by_role("navigation", name="Comparisons").get_by_role("button")).to_have_count(6)
+    assert page.locator("#outputs tbody tr").all_inner_texts() == ["×1\t1\t0", "×1\t1\t1"]
+    page.get_by_role("tab", name="Fixture").click()
+    page.get_by_role("button", name="Add row to orders").click()
+    page.get_by_label("orders row 1, customer_id").fill("1")
+    expect(page.get_by_role("heading", name="Same on this fixture")).to_be_visible()
+    expect(page.get_by_role("button", name="Approve & export")).to_be_disabled()
+    page.get_by_role("button", name="Remove orders row 1").click()
+    page.get_by_role("button", name="Add row to customers").click()
+    page.get_by_label("customers row 2, name").fill('"Bea"')
+    expect(page.get_by_role("heading", name="Results differ")).to_be_visible()
+    page.get_by_role("button", name="Minimize rows").click()
+    expect(page.locator("#run-note")).to_contain_text("Removed 1 row.")
+    expect(page.get_by_label("customers row 2, name")).to_have_count(0)
+    expect(page.get_by_label("customers row 1, name")).to_have_value('"Ada"')
+
+    page.get_by_role("button", name="Approve & export").click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_role("radio", name="Baseline").check()
+    dialog.get_by_label("Why keep this behavior?").fill("Count zero orders for Ada.")
+    dialog.get_by_label("Maintained SQL file").fill("customer counts.sql")
+    with page.expect_download() as event:
+        dialog.get_by_role("button", name="Download test").click()
+    with ZipFile(event.value.path()) as archive:
+        archive.extractall(tmp_path / "contract")
+    expect(page.get_by_role("navigation").get_by_text("Approved · baseline")).to_be_visible()
+    decision = json.loads((tmp_path / "contract/decision.json").read_text())
+    assert decision["expected"] == [[1, 0]] and decision["note"] == "Count zero orders for Ada."
+    query = tmp_path / decision["query_path"]
+    command = [sys.executable, "-I", "-S", str(tmp_path / "contract/test_sql_contract.py")]
+    query.write_text(decision["queries"]["a"])
+    assert subprocess.run(command, cwd=tmp_path, capture_output=True).returncode == 0
+    query.write_text(decision["queries"]["b"])
+    fail = subprocess.run(command, cwd=tmp_path, capture_output=True, text=True)
+    assert fail.returncode == 1 and "Actual only (1x)  [1, 1]" in fail.stderr
+
+
+def test_editor_preserves_drafts_and_distinguishes_matches_misses_and_errors(page):
+    original = page.get_by_label("Baseline SQL").input_value()
+    proposed = page.get_by_label("Proposed SQL")
+    proposed.fill(original)
+    expect(page.locator("#verdict")).to_have_text("Same on this fixture")
+    page.get_by_role("button", name="All rows", exact=True).click()
+    expect(page.locator("#outputs tbody tr")).to_have_count(2)
+    page.get_by_role("button", name="Find witness").click()
+    expect(page.locator("#verdict")).to_have_text("No witness found")
+    expect(page.locator("#run-note")).to_contain_text("Other inputs may still reveal a difference")
+    page.get_by_role("button", name="New comparison").click()
+    expect(page.get_by_role("heading", name="Untitled comparison")).to_be_visible()
+    proposed.fill("SELECT missing FROM sample")
+    expect(page.locator("#verdict")).to_have_text("Comparison needs attention")
+    expect(page.locator("#run-note")).to_contain_text("missing")
+    page.get_by_role("button", name="Counting orders after a left join").click()
+    expect(proposed).to_have_value(original)
+    expect(page.locator("#verdict")).to_have_text("No witness found")
+    page.get_by_role("tab", name="Schema").click()
+    schema = page.get_by_label("SQLite schema")
+    schema.fill(schema.input_value() + "\nCREATE INDEX customer_name ON customers(name);")
+    page.get_by_role("button", name="Run comparison").click()
+    expect(page.locator("#verdict")).to_have_text("Same on this fixture")
+
+
+def test_older_evaluation_cannot_replace_the_current_result(page):
+    delayed = []
+
+    def intercept(route):
+        if route.request.post_data_json["b"] == "SELECT 77":
+            delayed.append(route)
+        else:
+            route.continue_()
+
+    page.route("**/api/run", intercept)
+    proposed = page.get_by_label("Proposed SQL")
+    with page.expect_request(lambda req: req.url.endswith("/api/run")):
+        proposed.fill("SELECT 77")
+    proposed.fill(page.get_by_label("Baseline SQL").input_value())
+    expect(page.locator("#verdict")).to_have_text("Same on this fixture")
+    with page.expect_response(lambda response: response.request.post_data_json["b"] == "SELECT 77"):
+        delayed[0].fulfill(response=delayed[0].fetch())
+    expect(page.locator("#verdict")).to_have_text("Same on this fixture")
+    expect(page.get_by_role("button", name="Approve & export")).to_be_disabled()
+
+
+def test_open_branch_in_browser_preserves_drafts_and_prefills_the_maintained_file(repo, page):
+    git("switch", "-qc", "counts")
+    QUERY.write_bytes((EXAMPLE / "b.sql").read_bytes())
+    (repo / "added.sql").write_text("SELECT 1")
+    tip = commit("Redefine the customer count")
+    QUERY.write_text("uncommitted text")
+    page.get_by_label("Proposed SQL").fill("SELECT 73")
+    expect(page.locator("#outputs")).to_contain_text("73")
+    page.get_by_role("button", name="Open branch").click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Head branch or commit").fill("counts")
+    schema = dialog.get_by_label("Schema file at head")
+    schema.fill("missing.sql")
+    dialog.get_by_role("button", name="Open review").click()
+    expect(dialog.get_by_role("alert")).to_contain_text("regular file")
+    schema.fill("schema.sql")
+    dialog.get_by_role("button", name="Open review").click()
+    expect(page.get_by_role("heading", name=str(QUERY))).to_be_visible()
+    expect(page.get_by_label("Proposed SQL")).to_have_value((EXAMPLE / "b.sql").read_text())
+    expect(page.locator("#verdict")).to_have_text("Results differ")
+    page.get_by_text("main → counts", exact=True).click()
+    expect(page.locator("#revisions")).to_contain_text(tip)
+    page.get_by_role("button", name="Approve & export").click()
+    expect(dialog.get_by_label("Maintained SQL file")).to_have_value(str(QUERY))
+    dialog.get_by_role("button", name="Cancel").click()
+    page.get_by_role("button", name="added.sql").click()
+    expect(page.locator("#unavailable")).to_contain_text("Added on the branch")
+    page.get_by_label("Switch workspace").select_option(label="Example library")
+    expect(page.get_by_label("Proposed SQL")).to_have_value("SELECT 73")
+    expect(page.locator("#outputs")).to_contain_text("73")
+
+
+def test_manual_witness_survives_a_bounded_search_miss(page):
+    page.get_by_role("button", name="New comparison").click()
+    page.get_by_label("Baseline SQL").fill("SELECT value FROM sample WHERE (SELECT COUNT(*) FROM sample) > 2")
+    page.get_by_label("Proposed SQL").fill("SELECT value FROM sample WHERE 0")
+    expect(page.locator("#verdict")).to_have_text("Same on this fixture")
+    page.get_by_role("tab", name="Fixture").click()
+    for _ in range(3):
+        page.get_by_role("button", name="Add row to sample").click()
+    expect(page.locator("#verdict")).to_have_text("Results differ")
+    page.get_by_role("button", name="Find witness").click()
+    expect(page.locator("#run-note")).to_contain_text("Showing your verified fixture")
+    expect(page.locator("#verdict")).to_have_text("Results differ")
+    expect(page.get_by_role("button", name="Approve & export")).to_be_enabled()

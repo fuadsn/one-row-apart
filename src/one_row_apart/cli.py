@@ -1,38 +1,30 @@
-"""Review SQL changes in Git, search for counterexamples and replay the evidence."""
+"""Open a local SQL review studio, search query pairs and replay the evidence."""
 
 import argparse
 import json
 import sqlite3
 import sys
-from importlib.resources import files
 from pathlib import Path
 
 from . import api
 from .engine import Problem, evaluate
+from .examples import DEMO_CASE, DEMO_ROWS, case_files, load_case
 from .offline import MAX_FIXTURES, search_offline
 from .reader import InputError, replay
 from .review import review_branch
 from .search import DEFAULT_TOKENS, MAX_ATTEMPTS, MAX_TOKENS, MISS, search, search_request
-
-DEMO_CASE = "left_join_count"
-DEMO_ROWS = {"customers": [{"id": 1, "name": "Ada"}], "orders": []}
-
-
-def case_files():
-    try:
-        return files("one_row_apart.cases")
-    except ModuleNotFoundError:  # unpackaged src checkout
-        return Path(__file__).resolve().parents[2] / "cases"
-
-
-def load_case(path) -> Problem:
-    data = json.loads(path.read_text(encoding="utf-8"))
-    return Problem.prepare(data["schema"], data["queries"]["a"], data["queries"]["b"])
+from .studio import serve
 
 
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(prog="one-row-apart", description=__doc__)
     commands = root.add_subparsers(dest="command", required=True)
+    studio = commands.add_parser("studio", help="open the local browser workspace for SQL reviews")
+    studio.add_argument("--base", help="target branch or commit (with --schema)")
+    studio.add_argument("--head", help="branch or commit to review (default HEAD)")
+    studio.add_argument("--schema", help="repository-relative schema file in the head commit")
+    studio.add_argument("--port", type=int, default=0, help="loopback port (default: an available port)")
+    studio.add_argument("--no-browser", action="store_true", help="print the URL without opening a browser")
     review = commands.add_parser("review", help="compare a Git branch's changed SQL and write a review report")
     review.add_argument("--base", required=True, help="target branch or commit used to find the merge base")
     review.add_argument("--head", default="HEAD", help="branch or commit to review (default HEAD)")
@@ -76,6 +68,8 @@ def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
         args.insert(0, "find")
     opts = parser().parse_args(args)
     try:
+        if opts.command == "studio":
+            return serve(opts.base, opts.head, opts.schema, opts.port, open_browser=not opts.no_browser)
         if opts.command == "review":
             code, summary, path = review_branch(opts.base, opts.head, opts.schema, opts.attempts, opts.out)
             print(f"{summary}\nReport {path}")
