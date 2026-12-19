@@ -43,7 +43,14 @@ aside { padding: 2rem .9rem; background: #eff2e9; border-right: 1px solid var(--
 h1, h2, h3, p { margin: 0; }
 .workspace-head h2 { font-size: 1.25rem; font-weight: 600; margin: .35rem 0 .7rem; letter-spacing: -.035em; }
 #workspace-select { width: 100%; font: 600 .9rem var(--sans); color: var(--ink); border: 1px solid var(--line); border-radius: 5px; margin: .5rem 0; padding: .4rem; background: #fff; }
-#open-branch { margin-top: .25rem; background: transparent; font-size: .77rem; }
+.room-actions, .record-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.room-actions { margin-top: .5rem; }
+.room-actions button { background: transparent; font-size: .77rem; padding: .38rem .56rem; }
+.handoff { border-left: 3px solid #849c7c; padding-left: .65rem; margin-top: .9rem; }
+.handoff, #room-status { color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
+.handoff p, #record-description, #record-list p { white-space: pre-wrap; }
+#room-status:not(:empty) { margin-top: .5rem; }
+.record-count:empty { display: none; }
 .list-label { justify-content: space-between; margin: 2rem 0 .65rem; }
 #case-count { font: .76rem var(--mono); }
 #case-list { display: grid; gap: .35rem; }
@@ -129,6 +136,21 @@ code { font-family: var(--mono); }
 .fixture-table td { padding: .33rem; }
 .remove { padding: .1rem .5rem; font-size: 1.1rem; }
 .empty-message { padding: 1.4rem; }
+#review-records { background: #f1f4ed; border: 1px solid var(--line); border-radius: 10px; padding: .9rem 1.4rem; margin-top: 1rem; }
+#review-records h2 { font-size: 1rem; }
+#record-list { list-style: none; padding: 0; margin: .45rem 0 0; }
+#record-list li { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .55rem 0; }
+#record-list li + li { border-top: 1px solid var(--line); }
+#record-list li div { min-width: 0; font-size: .88rem; overflow-wrap: anywhere; }
+#record-list button { flex: none; font-size: .78rem; }
+#record-dialog { width: min(94vw, 52rem); }
+#record-dialog h3 { font-size: .9rem; margin: .9rem 0 .35rem; }
+#record-dialog details { margin: 1rem 0; }
+#record-fixture strong { display: block; font: 600 .8rem var(--mono); margin-top: .55rem; }
+#record-fixture .table-scroll { margin: .35rem 0; }
+#record-outputs { margin-top: .8rem; }
+#record-sql pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+#answer-form button { margin-top: .45rem; }
 dialog { color: var(--ink); width: min(92vw, 32rem); border: 1px solid var(--line); border-radius: 12px; padding: 1.7rem; box-shadow: 0 15px 65px #172d2350; }
 dialog::backdrop { background: #182f28aa; }
 dialog h2 { font: 500 2.15rem/1.2 Georgia, serif; margin: .4rem 0 .55rem; letter-spacing: -.04em; }
@@ -140,9 +162,9 @@ fieldset { border: 0; padding: 0; margin: 1.2rem 0; }
 input[type="radio"] { accent-color: var(--forest); }
 form > label { display: block; margin: 1rem 0 .3rem; font-size: .86rem; font-weight: 600; }
 label small { color: var(--muted); margin-left: .3rem; font-weight: 400; }
-form > textarea, form > input { width: 100%; padding: .5rem; font-size: .9rem; }
+form > textarea, form > input, form > select { width: 100%; padding: .5rem; font: .9rem var(--sans); }
 .hint, .error-text { margin-top: .4rem; }.error-text { color: #92392e; }
-.dialog-actions { justify-content: flex-end; gap: .65rem; margin-top: 1.4rem; }
+.dialog-actions { justify-content: flex-end; flex-wrap: wrap; gap: .65rem; margin-top: 1.4rem; }
 @media (max-width: 860px) {
   .shell { grid-template-columns: 195px minmax(0, 1fr); }
   .evidence-head { align-items: flex-start; flex-wrap: wrap; }
@@ -161,4 +183,5 @@ form > textarea, form > input { width: 100%; padding: .5rem; font-size: .9rem; }
   .editor textarea { min-height: 9rem; }.tools { flex-wrap: wrap; padding: .4rem .4rem 0; gap: .3rem; }
   [role="tablist"] { gap: 0; }.tools button { padding: .45rem .55rem; }
   .evidence-head, .output, .evidence-foot { padding: .85rem; }
+  .evidence-foot { flex-wrap: wrap; }
 }

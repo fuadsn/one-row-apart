@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.0 · 2026-12-19
+
+- Save a multi-report Studio review as one portable JSON file. Choose a next reviewer, leave a handoff note and select where they should resume. Open it in the browser or with `one-row-apart studio --room FILE` outside the original checkout.
+- Record decisions and questions against the SQL and fixture that raised them. Reopening replays saved results in SQLite and restores drafts, search misses and branch provenance. A teammate can answer a question, investigate a copy of its inputs or export a regression test from a prior decision.
+
 ## v0.3.0 · 2026-12-18
 
 - Open One Row Apart Studio with `one-row-apart studio`. The local browser app includes six examples, a custom SQL workspace and a review queue for a Git branch's committed changes.

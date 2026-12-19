@@ -12,10 +12,10 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from . import reader
 from .engine import database, populate
 from .reader import InputError
-from .workspace import fixture_rows
+from .workspace import evidence, fixture_rows
 
 
-def export_contract(problem, data):
+def decision_details(data):
     accepted = data.get("accepted")
     if accepted not in ("a", "b"):
         raise InputError("Choose the baseline or proposed result to approve.")
@@ -28,7 +28,12 @@ def export_contract(problem, data):
     title, note = data.get("title", ""), data.get("note", "")
     if not isinstance(title, str) or not isinstance(note, str):
         raise InputError("The comparison name and decision note must be text.")
+    return {"accepted": accepted, "note": note, "query_path": path}
 
+
+def export_contract(problem, data):
+    details = decision_details(data)
+    accepted = details["accepted"]
     rows = fixture_rows(data.get("cells"))
     archive = io.BytesIO()
     with database(problem.schema) as db, TemporaryDirectory() as scratch:
@@ -36,11 +41,13 @@ def export_contract(problem, data):
         outputs = reader.query_pair(db, problem.a, problem.b)
         if not outputs.different:
             raise InputError("Approval requires a fixture with different results.")
+        if "evidence" in data and evidence(outputs) != data["evidence"]:
+            raise InputError("The recorded evidence does not reproduce on this fixture.")
         fixture = Path(scratch) / "fixture.sqlite"
         with closing(sqlite3.connect(fixture)) as target:
             db.backup(target)
-        decision = {"format": 1, "title": title, "accepted": accepted, "note": note,
-                    "query_path": path, "expected": outputs.as_json()[accepted],
+        decision = {"format": 1, "title": data.get("title", ""), **details,
+                    "expected": outputs.as_json()[accepted],
                     "schema": problem.schema, "rows": rows, "queries": {"a": problem.a, "b": problem.b}}
         assets = files("one_row_apart")
         with ZipFile(archive, "w", ZIP_DEFLATED) as bundle:

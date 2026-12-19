@@ -23,6 +23,7 @@ def parser() -> argparse.ArgumentParser:
     studio.add_argument("--base", help="target branch or commit (with --schema)")
     studio.add_argument("--head", help="branch or commit to review (default HEAD)")
     studio.add_argument("--schema", help="repository-relative schema file in the head commit")
+    studio.add_argument("--room", type=Path, metavar="FILE", help="continue a saved review room, including outside Git")
     studio.add_argument("--port", type=int, default=0, help="loopback port (default: an available port)")
     studio.add_argument("--no-browser", action="store_true", help="print the URL without opening a browser")
     review = commands.add_parser("review", help="compare a Git branch's changed SQL and write a review report")
@@ -69,7 +70,8 @@ def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
     opts = parser().parse_args(args)
     try:
         if opts.command == "studio":
-            return serve(opts.base, opts.head, opts.schema, opts.port, open_browser=not opts.no_browser)
+            return serve(opts.base, opts.head, opts.schema, opts.port, open_browser=not opts.no_browser,
+                         room=opts.room)
         if opts.command == "review":
             code, summary, path = review_branch(opts.base, opts.head, opts.schema, opts.attempts, opts.out)
             print(f"{summary}\nReport {path}")

@@ -7,6 +7,7 @@
   <title>One Row Apart Studio</title>
   <link rel="stylesheet" href="/studio.css">
   <script src="/studio.js" defer></script>
+  <script src="/room.js" defer></script>
 </head>
 <body>
   <header class="app-bar">
@@ -22,7 +23,15 @@
         <h2 id="workspace-name">Opening workspace…</h2>
         <select id="workspace-select" aria-label="Switch workspace" hidden></select>
         <details id="branch-info" hidden><summary id="refs"></summary><dl id="revisions"></dl></details>
-        <button id="open-branch" disabled>Open branch…</button>
+        <div class="room-actions">
+          <button id="open-branch" disabled>Open branch…</button>
+          <button id="open-room" disabled>Open room…</button>
+          <button id="save-room" disabled>Save room…</button>
+        </div>
+        <div class="handoff" id="handoff-summary" hidden>
+          <strong id="room-tally"></strong><p id="handoff-to"></p><p id="handoff-note"></p>
+        </div>
+        <p id="room-status" role="status"></p>
       </div>
       <div class="list-label"><span>Comparisons</span><span id="case-count"></span></div>
       <nav id="case-list" aria-label="Comparisons"></nav>
@@ -44,8 +53,12 @@
             </div>
           </div>
           <div id="outputs" class="outputs"></div>
-          <div class="evidence-foot"><span id="fixture-summary"></span>
-            <button id="approve" class="primary" disabled>Approve &amp; export…</button></div>
+          <div class="evidence-foot"><span id="fixture-summary"></span><div class="record-actions">
+            <button id="ask-question">Ask a question…</button>
+            <button id="approve" class="primary" disabled>Approve &amp; export…</button></div></div>
+        </section>
+        <section id="review-records" aria-labelledby="records-title" hidden>
+          <h2 id="records-title">Decisions &amp; questions</h2><ul id="record-list"></ul>
         </section>
         <section class="workbench" aria-label="Comparison editors">
           <div class="tools">
@@ -93,9 +106,8 @@
   </dialog>
   <dialog id="approval" aria-labelledby="approval-title">
     <form id="export-form">
-      <div class="eyebrow">Regression test</div>
       <h2 id="approval-title">Approve a result</h2>
-      <p>The test will run your SQL on this fixture and check it against the result you choose.</p>
+      <p>Keep the chosen result and its fixture in this room. You can also download the decision as a regression test.</p>
       <fieldset><legend>Expected behavior</legend><div class="choices">
         <label><input type="radio" name="accepted" value="a" required> Baseline <span class="side a">A</span></label>
         <label><input type="radio" name="accepted" value="b" required> Proposed <span class="side b">B</span></label>
@@ -107,7 +119,56 @@
       <p class="hint">Use a path from the repository root. Leave it blank to test the SQL snapshot in the download.</p>
       <p id="export-error" class="error-text" role="alert" hidden></p>
       <div class="dialog-actions"><button type="button" id="cancel">Cancel</button>
-        <button type="submit" id="download" class="primary">Download test (.zip)</button></div>
+        <button type="submit" id="record-decision" class="primary">Record decision</button>
+        <button type="submit" id="download">Download test (.zip)</button></div>
+    </form>
+  </dialog>
+  <dialog id="question-dialog" aria-labelledby="question-title">
+    <form id="question-form">
+      <h2 id="question-title">Ask a question</h2>
+      <p>The room will keep the SQL, input rows and available results with your question.</p>
+      <label for="question-text">What still needs a decision?</label>
+      <textarea id="question-text" rows="3" required></textarea>
+      <p id="question-error" class="error-text" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" data-close>Cancel</button>
+        <button type="submit" class="primary">Record question</button></div>
+    </form>
+  </dialog>
+  <dialog id="record-dialog" aria-labelledby="record-title">
+    <h2 id="record-title">Recorded evidence</h2><p id="record-description"></p>
+    <h3>Input rows</h3><div id="record-fixture"></div>
+    <div id="record-outputs" class="outputs"></div><p id="record-observation"></p>
+    <details><summary>SQL and schema</summary><div id="record-sql"></div></details>
+    <form id="answer-form" hidden>
+      <label for="question-answer">Answer this question</label>
+      <textarea id="question-answer" rows="2" required></textarea>
+      <button type="submit" class="primary">Save answer</button>
+    </form>
+    <p id="record-error" class="error-text" role="alert" hidden></p>
+    <div class="dialog-actions"><button id="copy-evidence">Continue in new comparison</button>
+      <button id="record-test">Download test (.zip)</button><button data-close>Close</button></div>
+  </dialog>
+  <dialog id="save-dialog" aria-labelledby="save-title">
+    <form id="save-form">
+      <h2 id="save-title">Save review room</h2>
+      <p>Download one file with every comparison, decision and question in this workspace.</p>
+      <label for="room-name">Room name</label><input id="room-name" type="text" required>
+      <label for="next-reviewer">Next reviewer <small>Optional</small></label><input id="next-reviewer" type="text">
+      <label for="handoff-message">Handoff note <small>Optional</small></label><textarea id="handoff-message" rows="2"></textarea>
+      <label for="resume-at">Resume at</label><select id="resume-at"></select>
+      <p id="save-error" class="error-text" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" data-close>Cancel</button>
+        <button type="submit" class="primary">Download room</button></div>
+    </form>
+  </dialog>
+  <dialog id="open-dialog" aria-labelledby="open-title">
+    <form id="open-form">
+      <h2 id="open-title">Open review room</h2>
+      <p>Studio replays the saved results in local SQLite before opening the room.</p>
+      <label for="room-file">Review room file</label><input id="room-file" type="file" accept=".json,application/json" required>
+      <p id="open-error" class="error-text" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" data-close>Cancel</button>
+        <button type="submit" class="primary">Open saved room</button></div>
     </form>
   </dialog>
 </body>

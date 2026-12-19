@@ -8,7 +8,9 @@ from zipfile import ZipFile
 
 import pytest
 
-from conftest import EXAMPLE, QUERY, commit, git
+from conftest import EXAMPLE, QUERY, commit, git, running_studio
+from one_row_apart.room import load_room
+from one_row_apart.workspace import load_workspace
 
 pw = pytest.importorskip("playwright.sync_api", reason="install the browser-test extra for browser tests")
 expect = pw.expect
@@ -153,7 +155,7 @@ def test_open_branch_in_browser_preserves_drafts_and_prefills_the_maintained_fil
     expect(page.locator("#outputs")).to_contain_text("73")
 
 
-def test_manual_witness_survives_a_bounded_search_miss(page):
+def test_manual_witness_survives_a_bounded_search_miss(page, tmp_path):
     page.get_by_role("button", name="New comparison").click()
     page.get_by_label("Baseline SQL").fill("SELECT value FROM sample WHERE (SELECT COUNT(*) FROM sample) > 2")
     page.get_by_label("Proposed SQL").fill("SELECT value FROM sample WHERE 0")
@@ -166,3 +168,213 @@ def test_manual_witness_survives_a_bounded_search_miss(page):
     expect(page.locator("#run-note")).to_contain_text("Showing your verified fixture")
     expect(page.locator("#verdict")).to_have_text("Results differ")
     expect(page.get_by_role("button", name="Approve & export")).to_be_enabled()
+    path = tmp_path / "manual-witness.json"
+    save_room(page, path)
+    page.reload()
+    expect(open_room(page, path)).not_to_be_visible()
+    expect(page.locator("#run-note")).to_contain_text("Showing your verified fixture")
+    expect(page.get_by_role("button", name="Approve & export")).to_be_enabled()
+
+
+def approve_in_room(page, side, note):
+    page.get_by_role("button", name="Approve & export").click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_role("radio", name=side).check()
+    dialog.get_by_label("Why keep this behavior?").fill(note)
+    dialog.get_by_role("button", name="Record decision").click()
+    expect(dialog).not_to_be_visible()
+
+
+def ask(page, text):
+    page.get_by_role("button", name="Ask a question").click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("What still needs a decision?").fill(text)
+    dialog.get_by_role("button", name="Record question").click()
+    expect(dialog).not_to_be_visible()
+
+
+def save_room(page, path, *, name=None, reviewer=None, note=None, resume=None):
+    page.get_by_role("button", name="Save room").click()
+    dialog = page.get_by_role("dialog")
+    for label, value in [("Room name", name), ("Next reviewer", reviewer), ("Handoff note", note)]:
+        if value is not None:
+            dialog.get_by_label(label).fill(value)
+    if resume is not None:
+        dialog.get_by_label("Resume at").select_option(label=resume)
+    with page.expect_download() as download:
+        dialog.get_by_role("button", name="Download room").click()
+    assert download.value.suggested_filename == "review-room.json"
+    download.value.save_as(path)
+    expect(dialog).not_to_be_visible()
+    return json.loads(path.read_bytes())
+
+
+def open_room(page, path):
+    page.get_by_role("button", name="Open room").click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Review room file").set_input_files(path)
+    dialog.get_by_role("button", name="Open saved room").click()
+    return dialog
+
+
+def test_two_reviewers_hand_off_a_two_report_branch_and_finish_the_open_question(repo, page, browser, tmp_path, monkeypatch):
+    repeats = QUERY.with_name("repeat buyers.sql")
+    repeats.write_text("SELECT COUNT(customer_id) FROM orders")
+    ancestor = commit("Track weekly order metrics")
+    git("switch", "-qc", "order-metrics")
+    QUERY.write_bytes((EXAMPLE / "b.sql").read_bytes())
+    repeats.write_text("SELECT COUNT(DISTINCT customer_id) FROM orders")
+    tip = commit("Change both metrics")
+
+    page.get_by_role("button", name="Open branch").click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Schema file at head").fill("schema.sql")
+    dialog.get_by_role("button", name="Open review").click()
+    expect(page.get_by_role("heading", name=str(QUERY))).to_be_visible()
+    reason = "Count zero orders when the customer has none."
+    approve_in_room(page, "Baseline", reason)
+    page.get_by_label("Proposed SQL").fill("SELECT 17")
+    expect(page.locator("#outputs")).to_contain_text("17")
+    page.get_by_role("button", name=str(repeats)).click()
+    expect(page.locator("#verdict")).to_have_text("Results differ")
+    prompt = "Do two orders from one customer count as one buyer?"
+    ask(page, prompt)
+    page.get_by_role("button", name=str(QUERY)).click()
+    first_file = tmp_path / "orders.review.json"
+    saved = save_room(page, first_file, name="Weekly order metrics", reviewer="Rina",
+                      note="Decide how repeat buyers count.", resume=str(repeats))
+    assert (saved["ancestor"], saved["tip"]) == (ancestor, tip)
+    assert saved["items"][0]["b"] == "SELECT 17"
+    monkeypatch.chdir(tmp_path)  # The recipient starts a separate Studio outside the Git checkout.
+    with running_studio(load_workspace()) as url, browser.new_context() as recipient:
+        second = recipient.new_page()
+        second.goto(url)
+        expect(open_room(second, first_file)).not_to_be_visible()
+        expect(second.get_by_role("heading", name=str(repeats))).to_be_visible()
+        expect(second.locator("#handoff-summary")).to_contain_text("1 decision · 1 open question")
+        expect(second.locator("#handoff-summary")).to_contain_text("Rina")
+        expect(second.locator("#handoff-summary")).to_contain_text("Decide how repeat buyers count.")
+        second.get_by_role("button", name=str(QUERY)).click()
+        expect(second.get_by_label("Proposed SQL")).to_have_value("SELECT 17")
+        second.get_by_role("button", name="View evidence").click()
+        proof = second.get_by_role("dialog")
+        expect(proof).to_contain_text(reason)
+        assert proof.locator("#record-outputs tbody tr").all_inner_texts() == ["×1\t1\t0", "×1\t1\t1"]
+        expect(proof.locator("#record-fixture")).to_contain_text("customers")
+        with second.expect_download() as exported:
+            proof.get_by_role("button", name="Download test").click()
+        with ZipFile(exported.value.path()) as archive:
+            archive.extractall(tmp_path / "frozen")
+        frozen = json.loads((tmp_path / "frozen/decision.json").read_bytes())
+        assert frozen["expected"] == [[1, 0]] and frozen["queries"]["b"] == (EXAMPLE / "b.sql").read_text()
+        failure = subprocess.run([sys.executable, "-I", "-S", str(tmp_path / "frozen/test_sql_contract.py")],
+                                 cwd=repo, text=True, capture_output=True)
+        assert failure.returncode == 1 and "Actual only (1x)  [1, 1]" in failure.stderr
+        proof.get_by_role("button", name="Close", exact=True).click()
+
+        second.get_by_role("button", name=str(repeats)).click()
+        second.get_by_role("button", name="View evidence").click()
+        expect(proof).to_contain_text(prompt)
+        assert proof.locator("#record-outputs tbody tr").all_inner_texts() == ["×1\t2", "×1\t1"]
+        answer = "Yes. Count the buyer once across both orders."
+        proof.get_by_label("Answer this question").fill(answer)
+        proof.get_by_role("button", name="Save answer").click()
+        approve_in_room(second, "Proposed", answer)
+        final_file = tmp_path / "orders-answered.json"
+        finished = save_room(second, final_file, reviewer="Fuad", note="Both definitions are ready.")
+        expect(second.locator("#room-tally")).to_have_text("2 decisions · 1 answered")
+
+    assert json.loads(first_file.read_bytes()) == saved
+    records = finished["items"][1]["records"]
+    assert records[0]["answer"] == answer and records[0]["snapshot"] == saved["items"][1]["records"][0]["snapshot"]
+    assert records[1]["accepted"] == "b" and records[1]["query_path"] == str(repeats)
+    with running_studio(load_room(final_file)) as url, browser.new_context() as fresh:
+        reopened = fresh.new_page()
+        reopened.goto(url)
+        expect(reopened.get_by_role("heading", name=str(repeats))).to_be_visible()
+        expect(reopened.locator("#room-tally")).to_have_text("2 decisions · 1 answered")
+        expect(reopened.locator("#record-list")).to_contain_text(answer)
+
+
+def test_reopen_keeps_a_search_miss_unvisited_examples_and_an_editable_invalid_draft(page, tmp_path):
+    page.get_by_label("Proposed SQL").fill(page.get_by_label("Baseline SQL").input_value())
+    expect(page.locator("#verdict")).to_have_text("Same on this fixture")
+    page.get_by_role("button", name="Find witness").click()
+    expect(page.locator("#verdict")).to_have_text("No witness found")
+    ask(page, "Could another fixture change this result?")
+    page.get_by_role("button", name="New comparison").click()
+    page.get_by_role("tab", name="Fixture").click()
+    page.get_by_role("button", name="Add row to sample").click()
+    page.get_by_label("sample row 1, value").fill("half typed")
+    expect(page.locator("#verdict")).to_have_text("Comparison needs attention")
+    path = tmp_path / "drafts.json"
+    saved = save_room(page, path)
+    assert saved["items"][0]["miss"] > 0 and "cells" not in saved["items"][1]
+    page.reload()
+    expect(open_room(page, path)).not_to_be_visible()
+    expect(page.locator("#verdict")).to_have_text("Comparison needs attention")
+    page.get_by_role("tab", name="Fixture").click()
+    value = page.get_by_label("sample row 1, value")
+    expect(value).to_have_value("half typed")
+    value.fill("9223372036854775807")
+    expect(page.locator("#verdict")).to_have_text("Same on this fixture")
+    page.get_by_role("button", name="Counting orders after a left join").click()
+    expect(page.locator("#verdict")).to_have_text("No witness found")
+    expect(page.get_by_role("button", name="Approve & export")).to_be_disabled()
+    page.get_by_role("button", name="View evidence").click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog.locator("#record-observation")).to_contain_text("Recorded search found no witness")
+    dialog.get_by_role("button", name="Continue in new comparison").click()
+    expect(page.locator("#case-title")).to_contain_text("follow-up")
+    expect(page.locator("#verdict")).to_have_text("Same on this fixture")
+    page.get_by_role("button", name="Counting repeated readings").click()
+    expect(page.locator("#verdict")).to_have_text("Results differ")
+
+    saved["items"][0]["records"][0]["snapshot"]["evidence"]["a"]["total"] = 999
+    path.write_text(json.dumps(saved))
+    dialog = open_room(page, path)
+    expect(dialog.get_by_role("alert")).to_contain_text("Record 1")
+    expect(dialog.get_by_role("alert")).to_contain_text("does not reproduce")
+    dialog.get_by_role("button", name="Cancel").click()
+    expect(page.locator("#case-title")).to_have_text("Counting repeated readings")
+    page.get_by_role("button", name="Untitled comparison").click()
+    expect(value).to_have_value("9223372036854775807")
+
+
+def test_multiple_decisions_keep_each_fixture_and_repeated_approval_is_idempotent(page, tmp_path):
+    approve_in_room(page, "Baseline", "Ada has no orders.")
+    approve_in_room(page, "Baseline", "Ada has no orders.")
+    expect(page.locator("#record-list li")).to_have_count(1)
+    page.get_by_role("tab", name="Fixture").click()
+    page.get_by_role("button", name="Add row to customers").click()
+    page.get_by_label("customers row 2, name").fill('"Bea"')
+    expect(page.locator("#run-note")).to_contain_text("2 baseline rows")
+    approve_in_room(page, "Proposed", "Inspect the count across two customers.")
+    path = tmp_path / "two-scenarios.json"
+    save_room(page, path)
+    page.reload()
+    expect(open_room(page, path)).not_to_be_visible()
+    expect(page.locator("#room-tally")).to_have_text("2 decisions")
+    decisions = page.locator("#record-list li")
+    for index, count in enumerate((1, 2)):
+        decisions.nth(index).get_by_role("button", name="View evidence").click()
+        dialog = page.get_by_role("dialog")
+        expect(dialog.get_by_role("table", name="customers recorded fixture").locator("tbody tr")).to_have_count(count)
+        dialog.get_by_role("button", name="Close", exact=True).click()
+
+
+def test_follow_up_on_a_broken_question_can_repair_the_recorded_fixture(page):
+    page.get_by_role("tab", name="Fixture").click()
+    name = page.get_by_label("customers row 1, name")
+    name.fill("unfinished")
+    expect(page.locator("#verdict")).to_have_text("Comparison needs attention")
+    ask(page, "Which customer name did we intend?")
+    name.fill('"Ada"')
+    expect(page.locator("#verdict")).to_have_text("Results differ")
+    page.get_by_role("button", name="View evidence").click()
+    page.get_by_role("button", name="Continue in new comparison").click()
+    expect(page.locator("#verdict")).to_have_text("Comparison needs attention")
+    expect(name).to_have_value("unfinished")
+    name.fill('"Bea"')
+    expect(page.locator("#verdict")).to_have_text("Results differ")
+    expect(page.locator("#room-tally")).to_have_text("1 open question")

@@ -4,7 +4,7 @@ import json
 import sqlite3
 from collections import Counter
 
-from .engine import Problem, evaluate
+from .engine import MAX_ROWS, Problem, database, evaluate, table_columns
 from .examples import DEMO_CASE, DEMO_ROWS, case_files
 from .offline import search_offline
 from .reader import InputError, json_value
@@ -21,21 +21,30 @@ def editable_cells(rows):
             for table, records in rows.items()}
 
 
-def fixture_rows(cells):
+def checked_cells(cells):
+    """Validate the editor's shape while preserving incomplete literals for handoff."""
     if not isinstance(cells, dict):
         raise InputError("The fixture must contain tables and their rows.")
-    rows = {}
     for table, records in cells.items():
         if not isinstance(records, list):
             raise InputError(f"Expected a list of rows for {table}.")
-        rows[table] = []
+        if len(records) > MAX_ROWS:
+            raise InputError(f"{table} must be an array of at most {MAX_ROWS} rows")
         for index, record in enumerate(records, 1):
             if not isinstance(record, dict):
                 raise InputError(f"Expected cells for {table} row {index}.")
+            if not all(isinstance(text, str) for text in record.values()):
+                raise InputError("Fixture cells must contain JSON literals as text.")
+    return cells
+
+
+def fixture_rows(cells):
+    rows = {}
+    for table, records in checked_cells(cells).items():
+        rows[table] = []
+        for index, record in enumerate(records, 1):
             row = {}
             for column, text in record.items():
-                if not isinstance(text, str):
-                    raise InputError("Fixture cells must contain JSON literals as text.")
                 if text.strip():
                     try:
                         row[column] = json.loads(text)
@@ -44,6 +53,15 @@ def fixture_rows(cells):
                                          'such as 1, "Ada" or null.') from exc
             rows[table].append(row)
     return rows
+
+
+def draft_columns(schema):
+    """Keep the fixture editable when the current query or a literal cannot run."""
+    try:
+        with database(schema) as db:
+            return table_columns(db)
+    except (ValueError, sqlite3.Error):
+        return {}
 
 
 def load_workspace(base=None, head=None, schema_path=None):
@@ -101,15 +119,17 @@ def minimize(problem, rows, outputs):
 
 
 def counted_rows(counter):
-    return [{"values": [cell_text(value) for value in row], "count": count}
+    rows = [{"values": [cell_text(value) for value in row], "count": count}
             for row, count in counter.items()]
+    # Review rooms compare these multisets across runs, independent of SQLite's row order.
+    return sorted(rows, key=lambda row: row["values"])
 
 
 def evidence(outputs):
     extra_a, extra_b = outputs.differences()
 
     def side(names, rows, extra):
-        return {"columns": names, "total": len(rows), "all": counted_rows(Counter(rows)),
+        return {"columns": list(names), "total": len(rows), "all": counted_rows(Counter(rows)),
                 "only": counted_rows(extra)}
 
     return {"different": bool(extra_a or extra_b),

@@ -1,5 +1,6 @@
 import json
 import subprocess
+from contextlib import contextmanager
 from pathlib import Path
 from threading import Thread
 
@@ -28,9 +29,9 @@ def demo():
     return load_case(case_files().joinpath(DEMO_CASE + ".json"))
 
 
-@pytest.fixture
-def studio_url():
-    with studio_server(load_workspace()) as server:
+@contextmanager
+def running_studio(workspace):
+    with studio_server(workspace) as server:
         thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
         thread.start()
         try:
@@ -38,6 +39,12 @@ def studio_url():
         finally:
             server.shutdown()
             thread.join()
+
+
+@pytest.fixture
+def studio_url():
+    with running_studio(load_workspace()) as url:
+        yield url
 
 
 def tool_call(call_id, rows):

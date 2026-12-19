@@ -9,13 +9,16 @@ from threading import Thread
 
 from .contract import export_contract
 from .reader import InputError
-from .workspace import compare_draft, load_workspace, prepare_draft
+from .room import ROOM_BYTES, load_room, review_record, review_room, room_file
+from .workspace import compare_draft, draft_columns, load_workspace, prepare_draft
 
 MAX_BODY = 1024 * 1024
 ASSETS = {"/": ("index.html", "text/html; charset=utf-8"),
           "/studio.css": ("studio.css", "text/css; charset=utf-8"),
+          "/room.js": ("room.js", "text/javascript; charset=utf-8"),
           "/studio.js": ("studio.js", "text/javascript; charset=utf-8")}
-ACTIONS = {"/api/run", "/api/find", "/api/minimize", "/api/export", "/api/branch"}
+RECORD_ACTIONS = {"/api/room/save", "/api/room/open", "/api/record", "/api/export"}
+ACTIONS = {"/api/run", "/api/find", "/api/minimize", "/api/branch"} | RECORD_ACTIONS
 
 
 class StudioHandler(BaseHTTPRequestHandler):
@@ -75,12 +78,23 @@ class StudioHandler(BaseHTTPRequestHandler):
         if self.headers.get_content_type() != "application/json":
             self.send_json(415, {"error": "Send a JSON comparison."})
             return
+        data = None
         try:
             length = int(self.headers.get("Content-Length", ""))
-            if not 0 < length <= MAX_BODY:
-                self.send_json(413, {"error": "A comparison must fit in 1 MiB."})
+            limit = ROOM_BYTES if self.path in RECORD_ACTIONS else MAX_BODY
+            if not 0 < length <= limit:
+                self.send_json(413, {"error": f"The request must fit in {limit // (1024 * 1024)} MiB."})
                 return
             data = json.loads(self.rfile.read(length).decode("utf-8"))
+            if self.path == "/api/room/save":
+                self.send(200, room_file(data), "application/json", attachment="review-room.json")
+                return
+            if self.path == "/api/room/open":
+                self.send_json(200, review_room(data, opening=True))
+                return
+            if self.path == "/api/record":
+                self.send_json(200, review_record(data, capture=True))
+                return
             if self.path == "/api/branch":
                 if not isinstance(data, dict) or not all(
                     isinstance(data.get(key), str) for key in ("base", "head", "schema")
@@ -96,7 +110,10 @@ class StudioHandler(BaseHTTPRequestHandler):
                 reply = compare_draft(self.path.rsplit("/", 1)[1], problem, data)
                 self.send_json(200, reply)
         except (ValueError, OSError, sqlite3.Error, RecursionError) as exc:
-            self.send_json(400, {"error": str(exc)})
+            reply = {"error": str(exc)}
+            if self.path == "/api/run" and isinstance(data, dict) and isinstance(data.get("schema"), str):
+                reply["tables"] = draft_columns(data["schema"])
+            self.send_json(400, reply)
 
 
 def studio_server(workspace, port=0):
@@ -107,8 +124,11 @@ def studio_server(workspace, port=0):
     return server
 
 
-def serve(base, head, schema, port, *, open_browser):
-    with studio_server(load_workspace(base, head, schema), port) as server:
+def serve(base, head, schema, port, *, open_browser, room=None):
+    if room is not None and any(value is not None for value in (base, head, schema)):
+        raise InputError("Open either --room FILE or a branch with --base and --schema.")
+    workspace = load_room(room) if room is not None else load_workspace(base, head, schema)
+    with studio_server(workspace, port) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
         print(f"One Row Apart Studio · {url}\nPress Ctrl+C to stop.", flush=True)
         if open_browser:

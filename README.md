@@ -1,6 +1,6 @@
 # One Row Apart Studio
 
-One Row Apart Studio is a local browser workspace for deciding what a SQLite report should return. Open a Git branch or a worked example, edit the queries and their input rows side by side, then turn the result you approve into an executable regression test.
+One Row Apart Studio is a local browser workspace for deciding what a SQLite report should return. Review a Git branch or worked example, record the behavior you approve, and hand a teammate one file with your decisions, open questions and the rows behind each one. An approved example can become a regression test for the maintained report.
 
 ## Open Studio
 
@@ -13,7 +13,7 @@ one-row-apart studio
 
 Studio opens your browser on an available loopback port. Python and SQLite run the whole review locally, including the search for example rows. The example library works outside Git and without an API key. To install directly from GitHub, use `pipx install 'git+https://github.com/fuadsn/one-row-apart.git'`.
 
-![Studio comparing a customer's baseline order count of zero with a proposed count of one](docs/studio.png)
+![A saved review room showing the approved zero-order count, its SQLite results and an open question for the report owner](docs/studio.png)
 
 ### Try one customer with zero orders
 
@@ -22,7 +22,22 @@ Studio opens your browser on an available loopback port. Python and SQLite run t
 3. Edit either SQL query or the schema. Studio reruns after you pause typing. Use **Run comparison** or Ctrl/Command+Enter to run immediately. **New comparison** opens an editor for your own schema and queries.
 4. **Find witness** searches up to 64 deterministic fixtures. A hit loads the rows into the editor. A miss leaves your inputs in place and reports how many fixtures were tried. **Minimize rows** repeatedly removes a row when SQLite accepts the remaining fixture and the queries still differ. It stops when every further single-row deletion fails one of those checks.
 
-Fixture cells take JSON literals such as `7`, `"Ada"`, `null` and `{"$blob":"ff"}`. A blank cell uses the column default. Integer IDs retain their full SQLite precision in the editor and result tables. Drafts stay available when you switch comparisons in the same page. Reloading starts a fresh review.
+Fixture cells take JSON literals such as `7`, `"Ada"`, `null` and `{"$blob":"ff"}`. A blank cell uses the column default. Integer IDs retain their full SQLite precision in the editor and result tables. Drafts stay available when you switch comparisons in the same page. Use **Save room** to keep your work across reloads or pass it to someone else.
+
+### Hand off a review room
+
+1. In **Counting orders after a left join**, choose **Approve & export → Baseline**, enter “Customers with no orders count as zero,” and select **Record decision**. The decision keeps both queries, the fixture and their results even if you edit the comparison afterward.
+2. Open **Counting repeated readings**. Choose **Ask a question**, enter “Should two identical readings count twice?”, then **Record question**. You can also ask about a search miss or an unfinished draft. The sidebar shows which comparisons have open questions.
+3. Choose **Save room**, name the room, and enter the next reviewer and a handoff note. Under **Resume at**, select **Counting repeated readings**. **Download room** saves the entire current workspace to `review-room.json`. Send that file to the next reviewer or keep it in the repository.
+4. Your teammate chooses **Open room** in their own Studio or runs the command below. The room opens at the selected comparison. **View evidence** shows the input rows, both full results and SQL as recorded. The reviewer can answer the question, record a second decision and download the updated room.
+
+```sh
+one-row-apart studio --room review-room.json
+```
+
+Studio replays every saved result in SQLite before opening the room. It identifies the comparison and record if the evidence has changed. A bounded search miss keeps its attempt count. An unfinished comparison opens with its editable SQL and original cell text. **Continue in new comparison** copies a record’s inputs for another investigation.
+
+Branch rooms carry the report paths, merge-base and head commit IDs, schema and query text, including the reasons files were skipped. A teammate can open the file outside Git. Saving downloads a new snapshot each time. Each room can hold up to 256 comparisons and records combined and fits in 8 MiB.
 
 ### Open a branch review
 
@@ -38,7 +53,7 @@ Omit `--head` to use `HEAD`. Use `--no-browser` to print the URL for manual open
 
 ### Keep the behavior you approved
 
-Click **Approve & export** on a verified difference. Choose **Baseline** or **Proposed**, optionally record your reason, and download the ZIP. For a branch, Studio fills in the maintained SQL file's path at the head commit. For an example or custom comparison, you can enter a repository-relative path or leave it blank to use the included `approved.sql`.
+Click **Approve & export** on a verified difference. Choose **Baseline** or **Proposed**, optionally record your reason, and select **Download test**. This also records the decision in the room. To export a previous decision, open its **View evidence** and select **Download test** there. For a branch, Studio fills in the maintained SQL file's path at the head commit. For an example or custom comparison, you can enter a repository-relative path or leave it blank to use the included `approved.sql`.
 
 Unzip the download into a directory of its own. From the repository root, run
 
@@ -151,7 +166,7 @@ pip install -e '.[test]'
 python -m pytest -q
 ```
 
-The suite exercises real Git histories, Studio's HTTP server, SQLite comparisons and exported tests. It mocks the external model transport and planner subprocess. For the browser acceptance tests, install the browser extra and a Chromium browser, then run the same suite.
+The suite exercises real Git histories, Studio's HTTP server, SQLite comparisons, review rooms and exported tests. Its browser handoff test follows a two-report branch from one reviewer to a second Studio outside the checkout. It mocks the external model transport and planner subprocess. For the browser acceptance tests, install the browser extra and a Chromium browser, then run the same suite.
 
 ```sh
 pip install -e '.[browser-test]'

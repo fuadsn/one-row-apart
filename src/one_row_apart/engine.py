@@ -61,6 +61,11 @@ def writable_columns(db: sqlite3.Connection, table: str) -> list[tuple]:
             if column[6] == 0]  # omit generated columns from INSERTs
 
 
+def table_columns(db):
+    return {name: tuple(column[1] for column in writable_columns(db, name))
+            for name in reader.ordinary_tables(db)}
+
+
 @dataclass
 class Problem:
     schema: str
@@ -71,10 +76,7 @@ class Problem:
     @classmethod
     def prepare(cls, schema: str, a: str, b: str) -> Problem:
         with database(schema) as db:
-            tables = {
-                table: tuple(column[1] for column in writable_columns(db, table))
-                for table in reader.ordinary_tables(db)
-            }
+            tables = table_columns(db)
             reader.query_pair(db, a, b, explain=True)
         return cls(schema, a, b, tables)
 

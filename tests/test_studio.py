@@ -164,6 +164,34 @@ def test_ui_routes_are_local_scoped_and_request_size_is_bounded(studio_url):
     assert request(studio_url, "POST", "/api/run", b"{", {"Content-Type": "application/json"})[0] == 400
 
 
+def test_room_download_reopens_through_http_and_keeps_its_own_size_limit(studio_url):
+    proof = {**SAMPLE, "evidence": post(studio_url, "run", SAMPLE)["evidence"]}
+    record = post(studio_url, "record", {"kind": "decision", "accepted": "b", "snapshot": proof})
+    room = {"format": "one-row-apart.room", "version": 1, "name": "Multiplicity", "selected": 0,
+            "handoff": {"to": "", "note": "x" * (1024 * 1024)},
+            "items": [{"title": "Pairs", **proof, "records": [record]}]}
+    headers = {"Content-Type": "application/json"}
+    status, response, payload = request(studio_url, "POST", "/api/room/save", json.dumps(room), headers)
+    assert status == 200 and response.get_content_type() == "application/json"
+    assert response["Content-Disposition"] == 'attachment; filename="review-room.json"'
+    assert json.loads(payload) == room
+    status, _, opened = request(studio_url, "POST", "/api/room/open", payload, headers)
+    assert status == 200 and json.loads(opened)["items"][0] == {**room["items"][0], "tables": {"t": ["x"]}}
+    assert post(studio_url, "room/open", {"format": "other"}, 400)["error"]
+    for action in ("room/open", "room/save"):
+        assert request(studio_url, "POST", "/api/" + action, b"", {
+            **headers, "Content-Length": str(8 * 1024 * 1024 + 1)})[0] == 413
+    assert request(studio_url, "GET", "/room.js")[1].get_content_type() == "text/javascript"
+
+
+def test_historical_contract_export_requires_the_exact_recorded_results(studio_url):
+    saved = post(studio_url, "run", SAMPLE)["evidence"]
+    changed = {**SAMPLE, "b": "SELECT 17", "accepted": "a", "evidence": saved}
+    assert "does not reproduce" in post(studio_url, "export", changed, 400)["error"]
+    with post(studio_url, "export", {**changed, "b": SAMPLE["b"]}) as archive:
+        assert json.loads(archive.read("decision.json"))["expected"] == [[1], [1]]
+
+
 @pytest.mark.parametrize("args,message", [(["--port", "65536"], "--port"), (["--head", "HEAD"], "--base"),
                                           (["--base", "main"], "--schema")])
 def test_invalid_launch_inputs_exit_before_serving(args, message, capsys):

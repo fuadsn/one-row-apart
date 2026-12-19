@@ -46,23 +46,32 @@ function updateListItem(item) {
   const [title, , tone] = phases[item.phase];
   item.link.dataset.tone = item.status === "Error" ? "error" : tone;
   let label = item.status || title;
-  if (item.approved) label = "Approved · " + (item.approved === "a" ? "baseline" : "proposed");
+  const approval = currentDecision(item);
+  if (approval) label = "Approved · " + sideName(approval.accepted);
   item.link.querySelector("small").textContent = label;
+  item.link.querySelector(".record-count").textContent = recordTally(item.records);
   item.link.setAttribute("aria-current", String(item === active));
+}
+
+function initialState(item) {
+  if (item.error) return ["error", item.error];
+  if (item.miss) return [item.evidence?.different ? "different" : "miss", missMessage(item)];
+  if (item.evidence) return [item.evidence.different ? "different" : "match", resultCounts(item.evidence)];
+  return ["ready", ""];
 }
 
 function addItem(item) {
   item.seeded = Object.hasOwn(item, "cells");
   item.cells = cellMap(item.cells || {});
-  item.tables = {};
+  item.tables ??= {};
+  item.records ??= [];
   item.version = 0;
-  item.phase = "ready";
-  item.feedback = "";
+  [item.phase, item.feedback] = initialState(item);
   const link = button("", () => selectItem(item));
   link.className = "case-link";
   link.append(element("span", "", "status-dot"));
   const name = element("span");
-  name.append(element("strong", item.title), element("small"));
+  name.append(element("strong", item.title), element("small"), element("small", "", "record-count"));
   link.append(name);
   item.link = link;
   byId("case-list").append(link);
@@ -77,8 +86,8 @@ function selectItem(item) {
   updateListItem(item);
   byId("case-title").textContent = item.title;
   const renamed = item.old_path && item.old_path !== item.path;
-  byId("source-label").textContent = renamed ? "Renamed from " + item.old_path
-    : item.path ? "Branch comparison" : item.scratch ? "Custom comparison" : "Library example";
+  byId("source-label").textContent = item.scratch ? "Custom comparison" : renamed ? "Renamed from " + item.old_path
+    : item.path ? "Branch comparison" : "Library example";
   byId("unavailable").hidden = !item.detail;
   byId("unavailable").textContent = item.detail || "";
   byId("desk").hidden = Boolean(item.detail);
@@ -88,6 +97,7 @@ function selectItem(item) {
   byId("sql-b").value = item.b;
   byId("ddl").value = item.schema;
   setTab(currentTab);
+  renderRecords();
   renderFixture();
   renderState();
   if (item.phase === "ready") act(item, item.seeded ? "run" : "find");
@@ -103,16 +113,16 @@ function setTab(name) {
   }
 }
 
-function outputTable(side, data) {
+function outputTable(side, data, view = mode) {
   const panel = element("div", undefined, "output");
   const heading = element("h3");
   const label = side === "a" ? "Baseline" : "Proposed";
   heading.append(element("span", side.toUpperCase(), "side " + side),
-    document.createTextNode(label + (mode === "only" ? " only" : " result")));
+    document.createTextNode(label + (view === "only" ? " only" : " result")));
   panel.append(heading);
-  const rows = data[mode];
+  const rows = data[view];
   if (!rows.length) {
-    panel.append(element("p", mode === "only" ? "No extra rows." : "Empty result.", "empty-table"));
+    panel.append(element("p", view === "only" ? "No extra rows." : "Empty result.", "empty-table"));
     return panel;
   }
   const table = element("table");
@@ -168,7 +178,8 @@ function edit(item) {
   clearTimeout(item.timer);
   item.version++;
   item.evidence = null;
-  item.approved = null;
+  item.seeded = true;
+  delete item.miss;
   setPhase(item, "edited", "Waiting for edits to finish…");
   item.timer = setTimeout(() => act(item, "run"), 400);
 }
@@ -240,13 +251,24 @@ function draft(item) {
 
 async function post(action, data) {
   const response = await fetch("/api/" + action, {
-    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data),
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: data instanceof Blob ? data : JSON.stringify(data),
   });
   if (!response.ok) {
     const error = await response.json();
-    throw new Error(error.error || "The comparison could not be evaluated.");
+    throw Object.assign(new Error(error.error || "The comparison could not be evaluated."), {tables: error.tables});
   }
   return response;
+}
+
+function resultCounts(evidence) {
+  return plural(evidence.a.total, "baseline row") + " · " + plural(evidence.b.total, "proposed row");
+}
+
+function missMessage(item) {
+  const tried = plural(item.miss, "fixture");
+  return item.evidence?.different ? "Search found no witness in " + tried + ". Showing your verified fixture."
+    : "Searched " + tried + ". Other inputs may still reveal a difference.";
 }
 
 async function act(item, action) {
@@ -255,7 +277,7 @@ async function act(item, action) {
   const messages = {find: "Searching local fixtures…", minimize: "Checking single-row deletions…", run: "Running both queries in SQLite…"};
   const previousEvidence = item.evidence;
   item.evidence = null;
-  item.approved = null;
+  delete item.miss;
   setPhase(item, "busy", messages[action]);
   try {
     const response = await post(action, draft(item));
@@ -266,64 +288,24 @@ async function act(item, action) {
     if (action !== "run" && result.cells) item.cells = cellMap(result.cells);
     if (item === active && (newColumns || action !== "run")) renderFixture();
     if (!result.evidence) {
-      const tried = plural(result.attempts, "fixture");
-      if (previousEvidence?.different) {
-        item.evidence = previousEvidence;
-        setPhase(item, "different", "Search found no witness in " + tried + ". Showing your verified fixture.");
-      } else {
-        setPhase(item, "miss", "Searched " + tried + ". Other inputs may still reveal a difference.");
-      }
+      item.miss = result.attempts;
+      item.evidence = previousEvidence;
+      setPhase(item, previousEvidence?.different ? "different" : "miss", missMessage(item));
       return;
     }
+    item.seeded = true;
     item.evidence = result.evidence;
-    let message = plural(item.evidence.a.total, "baseline row") + " · " + plural(item.evidence.b.total, "proposed row");
+    let message = resultCounts(item.evidence);
     if (action === "find") message = "Witness found on fixture " + result.attempts + ".";
     if (action === "minimize") message = "Removed " + plural(result.removed, "row") + ". No further single-row deletion preserves a difference.";
     setPhase(item, item.evidence.different ? "different" : "match", message);
   } catch (error) {
-    if (version === item.version) setPhase(item, "error", error.message);
-  }
-}
-
-function openApproval() {
-  byId("export-form").reset();
-  byId("decision-note").value = active.decisionNote || "";
-  byId("query-path").value = active.queryPath ?? active.path ?? "";
-  byId("export-error").hidden = true;
-  byId("approval").showModal();
-}
-
-async function exportTest(event) {
-  event.preventDefault();
-  const item = active;
-  const version = item.version;
-  const side = new FormData(event.target).get("accepted");
-  const note = byId("decision-note").value;
-  const path = byId("query-path").value;
-  byId("download").disabled = true;
-  byId("export-error").hidden = true;
-  try {
-    const response = await post("export", {...draft(item), title: item.title, accepted: side, note, query_path: path});
-    const blob = await response.blob();
-    if (item !== active || item.version !== version || !byId("approval").open) return;
-    const url = URL.createObjectURL(blob);
-    const link = element("a");
-    link.href = url;
-    link.download = "sql-contract.zip";
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
-    item.approved = side;
-    item.decisionNote = note;
-    item.queryPath = path;
-    setPhase(item, item.phase, "Exported the " + (side === "a" ? "baseline" : "proposed") + " result. Unzip and run python test_sql_contract.py from the repository root.");
-    byId("approval").close();
-  } catch (error) {
-    byId("export-error").textContent = error.message;
-    byId("export-error").hidden = false;
-  } finally {
-    byId("download").disabled = false;
+    if (version !== item.version) return;
+    if (error.tables && JSON.stringify(error.tables) !== JSON.stringify(item.tables)) {
+      item.tables = error.tables;
+      if (item === active) renderFixture();
+    }
+    setPhase(item, "error", error.message);
   }
 }
 
@@ -359,11 +341,12 @@ document.addEventListener("keydown", (event) => {
   }
 });
 byId("clear-rows").addEventListener("click", () => { active.cells = cellMap({}); renderFixture(); edit(active); });
-byId("approve").addEventListener("click", openApproval);
 byId("cancel").addEventListener("click", () => byId("approval").close());
-byId("export-form").addEventListener("submit", exportTest);
 byId("new-case").addEventListener("click", () => {
-  const title = ++scratchCount === 1 ? "Untitled comparison" : "Untitled comparison " + scratchCount;
+  let title;
+  do {
+    title = ++scratchCount === 1 ? "Untitled comparison" : "Untitled comparison " + scratchCount;
+  } while (workspace.items.some((item) => item.title === title));
   const item = {title, scratch: true, schema: "CREATE TABLE sample (value INTEGER);",
     a: "SELECT value FROM sample;", b: "SELECT value FROM sample;", cells: {}};
   workspace.items.push(item);
@@ -377,6 +360,8 @@ function showWorkspace(next) {
   if (workspace) workspace.selection = active;
   active = null;
   workspace = next;
+  byId("room-status").textContent = "";
+  renderHandoff();
   byId("case-list").replaceChildren();
   byId("workspace-name").textContent = workspace.name;
   byId("branch-info").hidden = !workspace.head;
@@ -407,7 +392,8 @@ function showWorkspace(next) {
 
 function registerWorkspace(next) {
   const chooser = byId("workspace-select");
-  const label = next.head ? next.base + " → " + next.head + " · " + next.tip.slice(0, 7) : next.name;
+  const label = next.head && !next.format ? next.base + " → " + next.head + " · " + next.tip.slice(0, 7) : next.name;
+  next.selection = next.items[next.selected];
   chooser.add(new Option(label, String(workspaces.length)));
   workspaces.push(next);
   chooser.selectedIndex = workspaces.length - 1;
@@ -448,10 +434,12 @@ async function start() {
   registerWorkspace(await response.json());
   byId("new-case").disabled = false;
   byId("open-branch").disabled = false;
+  byId("save-room").disabled = false;
+  byId("open-room").disabled = false;
 }
 
-start().catch((error) => {
+document.addEventListener("DOMContentLoaded", () => start().catch((error) => {
   byId("case-title").textContent = "Workspace unavailable";
   byId("unavailable").hidden = false;
   byId("unavailable").textContent = error.message;
-});
+}));

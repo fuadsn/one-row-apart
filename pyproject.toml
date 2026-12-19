@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "one-row-apart"
-version = "0.3.0"
+version = "0.4.0"
 description = "A local browser studio for reviewing SQL changes and approving executable metric contracts."
 readme = "README.md"
 requires-python = ">=3.11"
