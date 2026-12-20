@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/studio.css">
   <script src="/studio.js" defer></script>
   <script src="/room.js" defer></script>
+  <script src="/signoff.js" defer></script>
 </head>
 <body>
   <header class="app-bar">
@@ -28,6 +29,7 @@
           <button id="open-room" disabled>Open room…</button>
           <button id="save-room" disabled>Save room…</button>
         </div>
+        <button id="open-signoff" class="primary" disabled>Metric sign-off…</button>
         <div class="handoff" id="handoff-summary" hidden>
           <strong id="room-tally"></strong><p id="handoff-to"></p><p id="handoff-note"></p>
         </div>
@@ -169,6 +171,30 @@
       <p id="open-error" class="error-text" role="alert" hidden></p>
       <div class="dialog-actions"><button type="button" data-close>Cancel</button>
         <button type="submit" class="primary">Open saved room</button></div>
+    </form>
+  </dialog>
+  <dialog id="suite-dialog" aria-labelledby="suite-title">
+    <form id="suite-form">
+      <header class="suite-header">
+        <p class="eyebrow" id="suite-room"></p>
+        <h2 id="suite-title">Metric sign-off</h2>
+        <p>Choose the decisions to check against your team's report files.</p>
+      </header>
+      <div class="suite-body">
+        <div class="suite-fields" id="suite-byline">
+          <label>Suite name<input id="suite-name" type="text" required></label>
+          <label>Signed by<input id="suite-owner" type="text" placeholder="Report owner's name" required></label>
+        </div>
+        <p id="suite-scope" role="status"></p>
+        <details id="suite-questions" hidden><summary></summary><ul></ul></details>
+        <div id="suite-decisions"></div>
+        <p id="suite-error" class="error-text" role="alert" hidden></p>
+      </div>
+      <footer class="suite-footer">
+        <span>Run in your checkout <code>one-row-apart check metric-suite.json</code></span>
+        <div><button type="button" data-close>Close</button>
+          <button type="submit" id="publish-suite" class="primary">Sign &amp; download suite</button></div>
+      </footer>
     </form>
   </dialog>
 </body>

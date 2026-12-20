@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Report owners can open **Metric sign-off**, review the recorded input and expected rows, name the metrics and select the promises to protect. One JSON suite captures their name, sign-off time, fixtures and repository-relative report paths.
+- Run `one-row-apart check SUITE.json` against the current checkout, or choose one with `--root`. A failure identifies the metric and promise and prints the input rows and differences, including duplicate counts. The included `examples/metric-suite.json` checks two reports immediately.
+
 ## v0.4.0 · 2026-12-19
 
 - Save a multi-report Studio review as one portable JSON file. Choose a next reviewer, leave a handoff note and select where they should resume. Open it in the browser or with `one-row-apart studio --room FILE` outside the original checkout.

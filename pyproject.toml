@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "one-row-apart"
-version = "0.4.0"
-description = "A local browser studio for reviewing SQL changes and approving executable metric contracts."
+version = "0.5.0.dev0"
+description = "Review SQL changes, sign off on metric behavior and check the reports in your checkout."
 readme = "README.md"
 requires-python = ">=3.11"
 license = {file = "LICENSE"}

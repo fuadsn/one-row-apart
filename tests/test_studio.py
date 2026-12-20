@@ -37,7 +37,8 @@ def test_studio_serves_its_own_assets_and_six_editable_examples(studio_url):
     status, headers, page = request(studio_url, "GET", "/")
     assert status == 200 and headers.get_content_type() == "text/html"
     assert b"One Row Apart" in page and b"/studio.js" in page and b"/studio.css" in page
-    for path, mime in [("/studio.js", "text/javascript"), ("/studio.css", "text/css")]:
+    for path, mime in [("/studio.js", "text/javascript"), ("/signoff.js", "text/javascript"),
+                       ("/studio.css", "text/css")]:
         status, headers, body = request(studio_url, "GET", path)
         assert status == 200 and headers.get_content_type() == mime and body
     items = json.loads(request(studio_url, "GET", "/api/workspace")[2])["items"]
@@ -190,6 +191,22 @@ def test_historical_contract_export_requires_the_exact_recorded_results(studio_u
     assert "does not reproduce" in post(studio_url, "export", changed, 400)["error"]
     with post(studio_url, "export", {**changed, "b": SAMPLE["b"]}) as archive:
         assert json.loads(archive.read("decision.json"))["expected"] == [[1], [1]]
+
+
+def test_metric_signoff_download_uses_the_replayed_rows_and_serves_a_suite_file(studio_url):
+    proof = {**SAMPLE, "evidence": post(studio_url, "run", SAMPLE)["evidence"]}
+    record = post(studio_url, "record", {"kind": "decision", "accepted": "b", "snapshot": proof})
+    entry = {"comparison": "Two observations", "metric": "Distinct readings", "promise": "Count repeats once.",
+             "query_path": "reports/reading.sql", "record": record, "expected": [[999]]}
+    data = {"name": "Reading metrics", "owner": "Rina", "decisions": [entry]}
+    status, headers, body = request(studio_url, "POST", "/api/suite", json.dumps(data),
+                                    {"Content-Type": "application/json"})
+    assert status == 200 and headers.get_content_type() == "application/json"
+    assert headers["Content-Disposition"] == 'attachment; filename="metric-suite.json"'
+    contract, = json.loads(body)["contracts"]
+    assert contract["expected"] == [[1]] and contract["rows"] == {"t": [{"x": 1}, {"x": 1}]}
+    entry["record"]["snapshot"]["cells"] = {"t": [{"x": "3"}]}
+    assert "does not reproduce" in post(studio_url, "suite", data, 400)["error"]
 
 
 @pytest.mark.parametrize("args,message", [(["--port", "65536"], "--port"), (["--head", "HEAD"], "--base"),

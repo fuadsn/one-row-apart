@@ -113,11 +113,12 @@ function setTab(name) {
   }
 }
 
-function outputTable(side, data, view = mode) {
+function outputTable(side, data, view = mode, title) {
   const panel = element("div", undefined, "output");
   const heading = element("h3");
   const label = side === "a" ? "Baseline" : "Proposed";
-  heading.append(element("span", side.toUpperCase(), "side " + side),
+  if (title) heading.textContent = title;
+  else heading.append(element("span", side.toUpperCase(), "side " + side),
     document.createTextNode(label + (view === "only" ? " only" : " result")));
   panel.append(heading);
   const rows = data[view];
@@ -436,6 +437,7 @@ async function start() {
   byId("open-branch").disabled = false;
   byId("save-room").disabled = false;
   byId("open-room").disabled = false;
+  byId("open-signoff").disabled = false;
 }
 
 document.addEventListener("DOMContentLoaded", () => start().catch((error) => {

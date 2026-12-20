@@ -10,14 +10,16 @@ from threading import Thread
 from .contract import export_contract
 from .reader import InputError
 from .room import ROOM_BYTES, load_room, review_record, review_room, room_file
+from .suite import publish_suite
 from .workspace import compare_draft, draft_columns, load_workspace, prepare_draft
 
 MAX_BODY = 1024 * 1024
 ASSETS = {"/": ("index.html", "text/html; charset=utf-8"),
           "/studio.css": ("studio.css", "text/css; charset=utf-8"),
           "/room.js": ("room.js", "text/javascript; charset=utf-8"),
+          "/signoff.js": ("signoff.js", "text/javascript; charset=utf-8"),
           "/studio.js": ("studio.js", "text/javascript; charset=utf-8")}
-RECORD_ACTIONS = {"/api/room/save", "/api/room/open", "/api/record", "/api/export"}
+RECORD_ACTIONS = {"/api/room/save", "/api/room/open", "/api/record", "/api/export", "/api/suite"}
 ACTIONS = {"/api/run", "/api/find", "/api/minimize", "/api/branch"} | RECORD_ACTIONS
 
 
@@ -94,6 +96,9 @@ class StudioHandler(BaseHTTPRequestHandler):
                 return
             if self.path == "/api/record":
                 self.send_json(200, review_record(data, capture=True))
+                return
+            if self.path == "/api/suite":
+                self.send(200, publish_suite(data), "application/json", attachment="metric-suite.json")
                 return
             if self.path == "/api/branch":
                 if not isinstance(data, dict) or not all(

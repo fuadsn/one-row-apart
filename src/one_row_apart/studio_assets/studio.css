@@ -146,8 +146,8 @@ code { font-family: var(--mono); }
 #record-dialog { width: min(94vw, 52rem); }
 #record-dialog h3 { font-size: .9rem; margin: .9rem 0 .35rem; }
 #record-dialog details { margin: 1rem 0; }
-#record-fixture strong { display: block; font: 600 .8rem var(--mono); margin-top: .55rem; }
-#record-fixture .table-scroll { margin: .35rem 0; }
+#record-fixture strong, .recorded-fixture strong { display: block; font: 600 .8rem var(--mono); margin-top: .55rem; }
+#record-fixture .table-scroll, .recorded-fixture .table-scroll { margin: .35rem 0; }
 #record-outputs { margin-top: .8rem; }
 #record-sql pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 #answer-form button { margin-top: .45rem; }
@@ -165,12 +165,55 @@ label small { color: var(--muted); margin-left: .3rem; font-weight: 400; }
 form > textarea, form > input, form > select { width: 100%; padding: .5rem; font: .9rem var(--sans); }
 .hint, .error-text { margin-top: .4rem; }.error-text { color: #92392e; }
 .dialog-actions { justify-content: flex-end; flex-wrap: wrap; gap: .65rem; margin-top: 1.4rem; }
+#open-signoff { margin-top: .65rem; width: 100%; }
+#suite-dialog { width: min(94vw, 54rem); padding: 0; background: var(--paper); }
+#suite-form { display: flex; flex-direction: column; max-height: 88vh; max-height: 88dvh; }
+.suite-header { background: #203e32; color: #fff; padding: 1.15rem 1.65rem 1.3rem; }
+.suite-header h2 { margin: .2rem 0; }
+.suite-header p { color: #e5ecdf; }
+.suite-header .eyebrow { font-size: .7rem; color: #c6dbb8; }
+.suite-body { min-height: 0; overflow-y: auto; padding: 1.25rem 1.65rem; }
+.suite-fields, .suite-evidence { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.suite-body label { display: block; font-size: .82rem; font-weight: 600; overflow-wrap: anywhere; }
+.suite-body input[type=text], .suite-body textarea {
+  display: block; width: 100%; margin-top: .25rem; padding: .45rem .6rem; font: .92rem/1.4 var(--sans); background: white;
+}
+.suite-body textarea { resize: vertical; }
+#suite-scope { font-weight: 650; margin: .7rem 0; color: var(--forest); }
+#suite-questions { margin: 0 0 .75rem; color: var(--clay); }
+#suite-questions ul { padding-left: 1.25rem; margin: .5rem 0; }
+.suite-card { background: white; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+.suite-card + .suite-card { margin-top: 1rem; }
+.suite-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: .7rem;
+  background: var(--sage); padding: .65rem 1rem; }
+.suite-card-head label { display: flex; align-items: baseline; gap: .5rem; cursor: pointer; font-size: .94rem; }
+.suite-card-head input { margin: 0; accent-color: var(--forest); }
+.suite-card-head small { color: var(--muted); font-size: .75rem; flex: none; }
+.suite-card fieldset { padding: .85rem 1rem; margin: 0; min-width: 0; }
+.suite-card fieldset:disabled { opacity: .55; }
+.suite-card fieldset > label { margin-top: .65rem; }
+.suite-example { border-top: 1px solid var(--line); }
+.suite-example summary { padding: .6rem 1rem; color: var(--forest); font-weight: 600; }
+.suite-evidence { padding: .1rem 1rem .85rem; gap: 1.25rem; }
+.suite-evidence > div { min-width: 0; }
+.suite-evidence h3 { color: var(--ink); font-size: .85rem; }
+.suite-evidence .output { border: 0; padding: 0; }
+.suite-evidence .table-scroll { max-height: 12rem; }
+.suite-footer { border-top: 1px solid var(--line); background: white; padding: .85rem 1.65rem;
+  display: flex; justify-content: space-between; gap: .65rem; align-items: center; flex-wrap: wrap; }
+.suite-footer span { color: var(--muted); font-size: .75rem; }
+.suite-footer code { display: block; color: var(--ink); }
+.suite-footer div { display: flex; gap: .5rem; }
+#suite-dialog { overflow-wrap: anywhere; }
 @media (max-width: 860px) {
   .shell { grid-template-columns: 195px minmax(0, 1fr); }
   .evidence-head { align-items: flex-start; flex-wrap: wrap; }
   .masthead { align-items: flex-start; flex-wrap: wrap; }
 }
 @media (max-width: 660px) {
+  .suite-fields, .suite-evidence { grid-template-columns: 1fr; gap: .65rem; }
+  .suite-header, .suite-body, .suite-footer { padding: .8rem 1rem; }
+  .suite-card-head { flex-wrap: wrap; gap: .25rem; }
   .app-bar { padding: .7rem .9rem; }.bar-actions { gap: .6rem; }.local { display: none; }
   .brand { gap: .45rem; font-size: .96rem; }.brand-edition { padding-left: .45rem; }
   .shell { display: block; } aside { padding: .85rem .9rem; border: 0; border-bottom: 1px solid var(--line); }

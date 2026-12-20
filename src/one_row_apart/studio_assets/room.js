@@ -54,13 +54,14 @@ function showError(id, error) {
 }
 
 // Commit a download or UI change only while the originating dialog is still open.
-function dialogSubmit(formId, errorId, prepare) {
+function dialogSubmit(formId, errorId, prepare, onIdle) {
   const form = byId(formId);
   const dialog = form.closest("dialog");
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const buttons = form.querySelectorAll('button[type="submit"]');
-    if (buttons[0].disabled) return;
+    if (buttons[0].disabled || form.getAttribute("aria-busy") === "true") return;
+    form.setAttribute("aria-busy", "true");
     buttons.forEach((node) => { node.disabled = true; });
     byId(errorId).hidden = true;
     let cancelled = false;
@@ -76,7 +77,9 @@ function dialogSubmit(formId, errorId, prepare) {
       if (!cancelled && dialog.open) showError(errorId, error);
     } finally {
       dialog.removeEventListener("close", cancel);
+      form.removeAttribute("aria-busy");
       buttons.forEach((node) => { node.disabled = false; });
+      onIdle?.();
     }
   });
 }
@@ -164,8 +167,7 @@ dialogSubmit("question-form", "question-error", async () => {
   };
 });
 
-function recordedFixture(cells) {
-  const grid = byId("record-fixture");
+function recordedFixture(cells, grid = byId("record-fixture")) {
   grid.replaceChildren();
   if (!Object.keys(cells).length) grid.append(element("p", "Empty fixture."));
   for (const [table, rows] of Object.entries(cells)) {

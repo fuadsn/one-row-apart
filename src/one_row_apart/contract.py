@@ -15,16 +15,22 @@ from .reader import InputError
 from .workspace import evidence, fixture_rows
 
 
-def decision_details(data):
-    accepted = data.get("accepted")
-    if accepted not in ("a", "b"):
-        raise InputError("Choose the baseline or proposed result to approve.")
-    path = data.get("query_path", "")
+def maintained_path(path, *, required=False):
+    if required and (not isinstance(path, str) or not path.strip()):
+        raise InputError("Enter the maintained SQL file for this decision.")
     if not isinstance(path, str) or (path and (
         not PurePosixPath(path).name or PureWindowsPath(path).anchor or
         ".." in PureWindowsPath(path).parts or "\0" in path
     )):
         raise InputError("The maintained query path must be relative to the repository root.")
+    return path
+
+
+def decision_details(data):
+    accepted = data.get("accepted")
+    if accepted not in ("a", "b"):
+        raise InputError("Choose the baseline or proposed result to approve.")
+    path = maintained_path(data.get("query_path", ""))
     title, note = data.get("title", ""), data.get("note", "")
     if not isinstance(title, str) or not isinstance(note, str):
         raise InputError("The comparison name and decision note must be text.")

@@ -9,6 +9,7 @@ from zipfile import ZipFile
 import pytest
 
 from conftest import EXAMPLE, QUERY, commit, git, running_studio
+from one_row_apart.cli import main
 from one_row_apart.room import load_room
 from one_row_apart.workspace import load_workspace
 
@@ -378,3 +379,58 @@ def test_follow_up_on_a_broken_question_can_repair_the_recorded_fixture(page):
     name.fill('"Bea"')
     expect(page.locator("#verdict")).to_have_text("Results differ")
     expect(page.locator("#room-tally")).to_have_text("1 open question")
+
+
+def test_owner_reviews_frozen_examples_selects_decisions_and_checks_the_download(page, tmp_path, capsys):
+    page.get_by_role("button", name="Metric sign-off").click()
+    dialog = page.get_by_role("dialog", name="Metric sign-off")
+    publish = dialog.get_by_role("button", name="Sign & download suite")
+    expect(publish).to_be_disabled()
+    expect(dialog.get_by_role("status")).to_contain_text("Record a decision")
+    dialog.get_by_role("button", name="Close").click()
+
+    note = "A customer with no orders counts as zero."
+    approve_in_room(page, "Baseline", note)
+    page.get_by_label("Baseline SQL").fill("SELECT 77")
+    expect(page.locator("#outputs")).to_contain_text("77")
+    page.get_by_role("button", name="Counting repeated readings").click()
+    expect(page.locator("#verdict")).to_have_text("Results differ")
+    approve_in_room(page, "Proposed", "Count a repeated reading once.")
+    ask(page, "How should weekly totals handle missing readings?")
+
+    page.get_by_role("button", name="Metric sign-off").click()
+    expect(dialog.get_by_role("status")).to_have_text("2 of 2 decisions selected")
+    dialog.get_by_text("1 open question outside this suite").click()
+    expect(dialog).to_contain_text("weekly totals")
+    first, second = dialog.get_by_role("article").all()
+    expect(first.get_by_role("table", name="Expected result")).to_contain_text("0")
+    expect(first).to_contain_text("orders · 0 rows")
+    expect(first.get_by_role("table", name="customers recorded fixture")).to_contain_text("Ada")
+    expect(first.get_by_label("Promise to protect")).to_have_value(note)
+    first.get_by_label("Metric name").fill("Orders per customer")
+    first.get_by_label("Report file").fill(str(QUERY))
+    dialog.get_by_label("Suite name").fill("Customer metrics")
+    dialog.get_by_label("Signed by").fill("Rina")
+    second.get_by_role("checkbox").uncheck()
+    first.get_by_role("checkbox").uncheck()
+    expect(publish).to_be_disabled()
+    first.get_by_role("checkbox").check()
+    expect(dialog.get_by_role("status")).to_have_text("1 of 2 decisions selected")
+    dialog.get_by_role("button", name="Close").click()
+
+    page.get_by_role("button", name="Metric sign-off").click()
+    expect(dialog.get_by_label("Signed by")).to_have_value("Rina")
+    expect(dialog.get_by_role("article").nth(1).get_by_label("Report file")).to_be_disabled()
+    with page.expect_download() as download:
+        publish.click()
+    assert download.value.suggested_filename == "metric-suite.json"
+    suite = tmp_path / "contracts.json"
+    download.value.save_as(suite)
+    expect(dialog).not_to_be_visible()
+    expect(page.locator("#room-status")).to_contain_text("Customer metrics signed by Rina")
+    (contract,) = json.loads(suite.read_bytes())["contracts"]
+    assert contract["metric"] == "Orders per customer" and contract["expected"] == [[1, 0]]
+    (tmp_path / QUERY).parent.mkdir()
+    (tmp_path / QUERY).write_bytes((EXAMPLE / "b.sql").read_bytes())
+    assert main(["check", str(suite), "--root", str(tmp_path)]) == 1
+    assert "Actual only (1x)  [1, 1]" in capsys.readouterr().out

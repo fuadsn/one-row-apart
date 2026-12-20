@@ -1,0 +1,65 @@
+{
+  "format": "one-row-apart.metric-suite",
+  "version": 1,
+  "name": "Weekly reporting",
+  "owner": "Example report owner",
+  "signed_at": "2026-12-20T13:27:03+00:00",
+  "contracts": [
+    {
+      "metric": "Orders per customer",
+      "promise": "Customers with no orders count as zero.",
+      "query_path": "examples/left_join_count/a.sql",
+      "comparison": "Orders per customer",
+      "accepted": "a",
+      "schema": "CREATE TABLE customers (\n    id INTEGER PRIMARY KEY,\n    name TEXT NOT NULL\n);\nCREATE TABLE orders (\n    id INTEGER PRIMARY KEY,\n    customer_id INTEGER NOT NULL REFERENCES customers(id)\n);\n",
+      "rows": {
+        "customers": [
+          {
+            "id": 1,
+            "name": "Ada"
+          }
+        ],
+        "orders": []
+      },
+      "expected": [
+        [
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "metric": "Units sold by store",
+      "promise": "Only the store that made the sale gets credit for its units.",
+      "query_path": "examples/store_sales/a.sql",
+      "comparison": "Units sold by store",
+      "accepted": "a",
+      "schema": "CREATE TABLE products (\n    store_id INTEGER NOT NULL,\n    sku TEXT NOT NULL,\n    PRIMARY KEY (store_id, sku)\n);\nCREATE TABLE sales (\n    store_id INTEGER NOT NULL,\n    sku TEXT NOT NULL,\n    units INTEGER NOT NULL CHECK (units > 0),\n    FOREIGN KEY (store_id, sku) REFERENCES products (store_id, sku)\n);\n",
+      "rows": {
+        "products": [
+          {
+            "store_id": 1,
+            "sku": "x"
+          },
+          {
+            "store_id": 2,
+            "sku": "x"
+          }
+        ],
+        "sales": [
+          {
+            "store_id": 1,
+            "sku": "x",
+            "units": 1
+          }
+        ]
+      },
+      "expected": [
+        [
+          1,
+          1
+        ]
+      ]
+    }
+  ]
+}

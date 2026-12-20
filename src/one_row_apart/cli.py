@@ -14,6 +14,7 @@ from .reader import InputError, replay
 from .review import review_branch
 from .search import DEFAULT_TOKENS, MAX_ATTEMPTS, MAX_TOKENS, MISS, search, search_request
 from .studio import serve
+from .suite import check_suite
 
 
 def parser() -> argparse.ArgumentParser:
@@ -26,6 +27,9 @@ def parser() -> argparse.ArgumentParser:
     studio.add_argument("--room", type=Path, metavar="FILE", help="continue a saved review room, including outside Git")
     studio.add_argument("--port", type=int, default=0, help="loopback port (default: an available port)")
     studio.add_argument("--no-browser", action="store_true", help="print the URL without opening a browser")
+    check = commands.add_parser("check", help="check signed metric decisions against your current SQL files")
+    check.add_argument("suite", type=Path, help="metric suite JSON downloaded from Studio")
+    check.add_argument("--root", type=Path, default=Path("."), help="checkout containing the SQL (default: current directory)")
     review = commands.add_parser("review", help="compare a Git branch's changed SQL and write a review report")
     review.add_argument("--base", required=True, help="target branch or commit used to find the merge base")
     review.add_argument("--head", default="HEAD", help="branch or commit to review (default HEAD)")
@@ -72,6 +76,8 @@ def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
         if opts.command == "studio":
             return serve(opts.base, opts.head, opts.schema, opts.port, open_browser=not opts.no_browser,
                          room=opts.room)
+        if opts.command == "check":
+            return check_suite(opts.suite, opts.root)
         if opts.command == "review":
             code, summary, path = review_branch(opts.base, opts.head, opts.schema, opts.attempts, opts.out)
             print(f"{summary}\nReport {path}")

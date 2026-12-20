@@ -1,6 +1,6 @@
 # One Row Apart Studio
 
-One Row Apart Studio is a local browser workspace for deciding what a SQLite report should return. Review a Git branch or worked example, record the behavior you approve, and hand a teammate one file with your decisions, open questions and the rows behind each one. An approved example can become a regression test for the maintained report.
+One Row Apart Studio turns decisions about SQLite reports into checks on the files your team ships. An engineer finds a small example where two queries disagree. A report owner reviews the rows, signs off on what the metric should mean, and downloads one suite for the checkout. When a later edit breaks a promise, the check names the metric and shows the exact input and result rows.
 
 ## Open Studio
 
@@ -13,6 +13,12 @@ one-row-apart studio
 
 Studio opens your browser on an available loopback port. Python and SQLite run the whole review locally, including the search for example rows. The example library works outside Git and without an API key. To install directly from GitHub, use `pipx install 'git+https://github.com/fuadsn/one-row-apart.git'`.
 
+To try a signed suite right away, run this from the root of this checkout. It checks two live reports with a customer who has no orders and two stores that carry the same SKU.
+
+```sh
+one-row-apart check examples/metric-suite.json
+```
+
 ![A saved review room showing the approved zero-order count, its SQLite results and an open question for the report owner](docs/studio.png)
 
 ### Try one customer with zero orders
@@ -23,6 +29,32 @@ Studio opens your browser on an available loopback port. Python and SQLite run t
 4. **Find witness** searches up to 64 deterministic fixtures. A hit loads the rows into the editor. A miss leaves your inputs in place and reports how many fixtures were tried. **Minimize rows** repeatedly removes a row when SQLite accepts the remaining fixture and the queries still differ. It stops when every further single-row deletion fails one of those checks.
 
 Fixture cells take JSON literals such as `7`, `"Ada"`, `null` and `{"$blob":"ff"}`. A blank cell uses the column default. Integer IDs retain their full SQLite precision in the editor and result tables. Drafts stay available when you switch comparisons in the same page. Use **Save room** to keep your work across reloads or pass it to someone else.
+
+### Sign off on the metrics your team ships
+
+1. In the zero-order example, choose **Approve & export → Baseline**. Enter “Customers with no orders count as zero” and select **Record decision**. You can also start with decisions in a saved review room.
+2. Open **Metric sign-off** in the sidebar. Each decision has its original input rows and full expected result. Reviewers can see the duplicate counts and empty tables without reading SQL. Select the decisions to include. If a later decision reversed an earlier one for the same file and fixture, select the one to protect. Open questions are listed separately and stay in the room.
+3. Enter a suite name and the report owner's name under **Signed by**. For each selected decision, give the metric a name, state its promise, and confirm its maintained SQL file relative to the checkout root. Branch decisions start with the recorded path. To try the zero-order decision in this repository, use `examples/left_join_count/a.sql`.
+4. Select **Sign & download suite**. Studio replays the selected records in SQLite and downloads `metric-suite.json` with the owner's name, UTC sign-off time, fixtures and expected rows. You can commit this text file alongside your reports. It can cover several metrics or several scenarios for one file.
+
+From the reporting repository root, run the suite after each change. Use `--root` to check a different checkout.
+
+```sh
+one-row-apart check metric-suite.json
+one-row-apart check contracts/weekly.json --root /path/to/reporting-checkout
+```
+
+Each check reads the SQL file on disk and runs it on the signed example's schema and rows. For a report that switches from `COUNT(o.id)` to `COUNT(*)`, a failure reads
+
+```text
+FAIL  1. Orders per customer  (reports/customer orders.sql)
+  Customers with no orders count as zero.
+  Input rows  {"customers": [{"id": 1, "name": "Ada"}], "orders": []}
+  Expected only (1x)  [1, 0]
+  Actual only (1x)  [1, 1]
+```
+
+The checker runs every decision. Exit status 0 means all passed, 1 means a result differed, and 2 means an error such as a missing file or invalid SQL. Errors take precedence. The suite uses the same unordered row counts as Studio. A fresh checkout needs Python 3.11+ and One Row Apart to run it.
 
 ### Hand off a review room
 
@@ -166,7 +198,7 @@ pip install -e '.[test]'
 python -m pytest -q
 ```
 
-The suite exercises real Git histories, Studio's HTTP server, SQLite comparisons, review rooms and exported tests. Its browser handoff test follows a two-report branch from one reviewer to a second Studio outside the checkout. It mocks the external model transport and planner subprocess. For the browser acceptance tests, install the browser extra and a Chromium browser, then run the same suite.
+The tests exercise real Git histories, Studio's HTTP server, SQLite comparisons, review rooms, metric suites and exported tests. One acceptance test signs two reports from a saved branch review and checks them in a fresh worktree. Browser tests cover the handoff, owner selection and downloaded suite. Tests mock the external model transport and planner subprocess. For the browser acceptance tests, install the browser extra and a Chromium browser, then run the same suite.
 
 ```sh
 pip install -e '.[browser-test]'
