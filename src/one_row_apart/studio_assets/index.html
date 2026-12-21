@@ -26,6 +26,7 @@
         <details id="branch-info" hidden><summary id="refs"></summary><dl id="revisions"></dl></details>
         <div class="room-actions">
           <button id="open-branch" disabled>Open branch…</button>
+          <button id="open-impact" disabled>Branch impact…</button>
           <button id="open-room" disabled>Open room…</button>
           <button id="save-room" disabled>Save room…</button>
         </div>
@@ -104,6 +105,23 @@
       <p id="branch-error" class="error-text" role="alert" hidden></p>
       <div class="dialog-actions"><button type="button" id="cancel-branch">Cancel</button>
         <button type="submit" id="load-branch" class="primary">Open review</button></div>
+    </form>
+  </dialog>
+  <dialog id="impact-dialog" aria-labelledby="impact-title">
+    <form action="/impact" method="get" target="_blank" rel="noopener">
+      <h2 id="impact-title">Branch impact</h2>
+      <p>See which owners’ signed examples a proposed branch breaks, fixes or preserves.</p>
+      <p class="hint"><a href="/impact/example" target="_blank" rel="noopener">Open the two-owner example report</a></p>
+      <label for="impact-base">Base branch or commit</label>
+      <input id="impact-base" type="text" name="base" value="main" required>
+      <label for="impact-head">Proposed branch or commit</label>
+      <input id="impact-head" type="text" name="head" value="HEAD" required>
+      <label for="impact-suite">Suite file or directory</label>
+      <input id="impact-suite" type="text" name="suite" value="contracts" required>
+      <p class="hint">Use a repository-relative path. The merge base supplies the signed examples.</p>
+      <div class="dialog-actions"><button type="button" data-close>Close</button>
+        <button type="submit" class="primary">Open report in new tab</button>
+        <button type="button" id="download-impact">Download HTML</button></div>
     </form>
   </dialog>
   <dialog id="approval" aria-labelledby="approval-title">

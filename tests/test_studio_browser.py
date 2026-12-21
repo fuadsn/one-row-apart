@@ -40,6 +40,29 @@ def page(browser, studio_url):
         context.close()
 
 
+def test_owner_opens_a_branch_impact_report_and_reads_a_copy_offline(metric_branch, page, tmp_path):
+    page.get_by_role("button", name="Branch impact").click()
+    dialog = page.get_by_role("dialog", name="Branch impact")
+    dialog.get_by_label("Proposed branch or commit").fill("weekly")
+    with page.context.expect_page() as opened:
+        dialog.get_by_role("button", name="Open report in new tab").click()
+    report = opened.value
+    expect(report.get_by_role("heading", name="Orders per customer")).to_be_visible()
+    expect(report.get_by_role("table", name="customers input rows")).to_contain_text("Ada")
+    report.get_by_role("link", name="Sam & Jo").click()
+    store = report.locator("article").filter(has_text="Units sold by store")
+    store.get_by_text("Inspect signed example").click()
+    expect(store.get_by_role("table", name="sales input rows")).to_be_visible()
+    with page.expect_download() as download:
+        dialog.get_by_role("button", name="Download HTML").click()
+    copy = tmp_path / download.value.suggested_filename
+    download.value.save_as(copy)
+    page.context.set_offline(True)
+    report.goto(copy.as_uri())
+    expect(report.get_by_role("heading", name="Branch impact")).to_be_visible()
+    expect(report.get_by_role("table", name="Copies of each result row").first).to_contain_text("order_count")
+
+
 def test_reviewer_edits_a_customer_fixture_and_downloads_a_working_contract(page, tmp_path):
     expect(page.get_by_role("navigation", name="Comparisons").get_by_role("button")).to_have_count(6)
     assert page.locator("#outputs tbody tr").all_inner_texts() == ["×1\t1\t0", "×1\t1\t1"]

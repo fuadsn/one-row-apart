@@ -38,14 +38,19 @@ function snapshotOf(item) {
   return snapshot;
 }
 
-function downloadFile(blob, name) {
+function downloadURL(url, name) {
   const link = element("a");
-  link.href = URL.createObjectURL(blob);
+  link.href = url;
   link.download = name;
   document.body.append(link);
   link.click();
   link.remove();
-  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+
+function downloadFile(blob, name) {
+  const url = URL.createObjectURL(blob);
+  downloadURL(url, name);
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
 function showError(id, error) {

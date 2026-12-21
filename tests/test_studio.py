@@ -37,6 +37,10 @@ def test_studio_serves_its_own_assets_and_six_editable_examples(studio_url):
     status, headers, page = request(studio_url, "GET", "/")
     assert status == 200 and headers.get_content_type() == "text/html"
     assert b"One Row Apart" in page and b"/studio.js" in page and b"/studio.css" in page
+    assert b'href="/impact/example"' in page
+    status, headers, example = request(studio_url, "GET", "/impact/example")
+    assert status == 200 and headers.get_content_type() == "text/html"
+    assert b"Orders per customer" in example and b"Units sold by store" in example
     for path, mime in [("/studio.js", "text/javascript"), ("/signoff.js", "text/javascript"),
                        ("/studio.css", "text/css")]:
         status, headers, body = request(studio_url, "GET", path)
@@ -207,6 +211,19 @@ def test_metric_signoff_download_uses_the_replayed_rows_and_serves_a_suite_file(
     assert contract["expected"] == [[1]] and contract["rows"] == {"t": [{"x": 1}, {"x": 1}]}
     entry["record"]["snapshot"]["cells"] = {"t": [{"x": "3"}]}
     assert "does not reproduce" in post(studio_url, "suite", data, 400)["error"]
+
+
+def test_studio_opens_and_downloads_the_same_branch_impact_review(metric_branch, studio_url):
+    route = "/impact?base=main&head=weekly&suite=contracts"
+    status, headers, body = request(studio_url, "GET", route)
+    assert status == 200 and headers.get_content_type() == "text/html"
+    assert b"Orders per customer" in body and b"Sam &amp; Jo" in body
+    assert headers.get("Content-Disposition") is None
+    status, headers, download = request(studio_url, "GET", route + "&download=1")
+    assert status == 200 and headers["Content-Disposition"] == 'attachment; filename="impact.html"'
+    assert download == body
+    status, _, error = request(studio_url, "GET", "/impact?base=nonexistent")
+    assert status == 400 and b"Review could not start" in error and b"nonexistent" in error
 
 
 @pytest.mark.parametrize("args,message", [(["--port", "65536"], "--port"), (["--head", "HEAD"], "--base"),

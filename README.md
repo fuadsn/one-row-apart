@@ -1,6 +1,8 @@
 # One Row Apart Studio
 
-One Row Apart Studio turns decisions about SQLite reports into checks on the files your team ships. An engineer finds a small example where two queries disagree. A report owner reviews the rows, signs off on what the metric should mean, and downloads one suite for the checkout. When a later edit breaks a promise, the check names the metric and shows the exact input and result rows.
+One Row Apart Studio shows report owners what a SQL change will do to the numbers they signed off on. A branch impact report gathers the affected promises across teams, runs the old and proposed SQL on each signed example, and shows who needs to review a changed result. The whole report travels as one HTML file.
+
+Teams build those promises in Studio. An engineer finds a small SQLite example where two queries disagree. The owner approves the intended result and saves an executable metric suite alongside the reports.
 
 ## Open Studio
 
@@ -13,6 +15,8 @@ one-row-apart studio
 
 Studio opens your browser on an available loopback port. Python and SQLite run the whole review locally, including the search for example rows. The example library works outside Git and without an API key. To install directly from GitHub, use `pipx install 'git+https://github.com/fuadsn/one-row-apart.git'`.
 
+Choose **Branch impact → Open the two-owner example report** to try a release review immediately. Mira sees that Ada's order count went from zero to one. Sam and Jo's store total still holds. The new forecast appears under uncovered SQL files. You can also open the saved example directly in a browser. [Example impact report](src/one_row_apart/studio_assets/branch-impact-example.html)
+
 To try a signed suite right away, run this from the root of this checkout. It checks two live reports with a customer who has no orders and two stores that carry the same SKU.
 
 ```sh
@@ -20,6 +24,31 @@ one-row-apart check examples/metric-suite.json
 ```
 
 ![A saved review room showing the approved zero-order count, its SQLite results and an open question for the report owner](docs/studio.png)
+
+### Review the impact of a reporting branch
+
+Studio looks for signed suites under `contracts/` by default. From the reporting checkout, choose **Branch impact**, enter the base and proposed refs, and select the suite file or directory your team uses. Choose **Open report in new tab**, jump to an owner and expand **Inspect signed example**. The table shows how many copies of each row the owner signed, the merge base returned and the proposal returns. **Download HTML** gives a teammate the same view to open offline with a browser.
+
+The terminal produces the report from the same Git and SQLite evidence.
+
+```sh
+one-row-apart impact --base main --head feature/weekly
+one-row-apart impact --base main --suite contracts/sales.json --suite finance/signoffs --out release-review
+```
+
+The default head is `HEAD`. The default output is `metric-impact/impact.html`. Repeated runs use numbered sibling directories. Each suite path is relative to the repository root. A directory includes its nested JSON files. Overlapping selections load each file once.
+
+Both revisions run on the signed fixture and schema from their merge base. A proposed edit or deletion of a suite cannot change the expectation for this review. Only changed report bindings are replayed. The report lists other changed `.sql` files as uncovered, including additions and deletions. A removed or renamed signed path produces a check error and a detected rename shows its destination.
+
+| Finding | What the owner can conclude |
+| --- | --- |
+| New failure | The merge base kept the promise. The proposal breaks it. |
+| Existing failure | Both revisions differ from the signed rows. |
+| Restored | The proposal now returns the signed rows. |
+| Held | Both revisions return the signed rows. |
+| Check error | A revision could not run. The report keeps the available evidence and the reason. |
+
+Exit status 1 means a signed result failed at the proposed commit. Status 2 takes precedence for an invalid suite, fixture, ref or SQL evaluation. Status 0 means every evaluated promise holds at the proposed commit, including runs with zero affected promises. Read the uncovered count to see which changed files still need an example.
 
 ### Try one customer with zero orders
 
@@ -198,7 +227,7 @@ pip install -e '.[test]'
 python -m pytest -q
 ```
 
-The tests exercise real Git histories, Studio's HTTP server, SQLite comparisons, review rooms, metric suites and exported tests. One acceptance test signs two reports from a saved branch review and checks them in a fresh worktree. Browser tests cover the handoff, owner selection and downloaded suite. Tests mock the external model transport and planner subprocess. For the browser acceptance tests, install the browser extra and a Chromium browser, then run the same suite.
+The tests exercise real Git histories, Studio's HTTP server, SQLite comparisons, review rooms, metric suites and exported tests. The branch impact acceptance run checks two owners' suites across diverged branches, changes a signed count and copies the resulting HTML outside Git. Browser tests cover the review handoff, sign-off and reading a downloaded impact report offline. Tests mock the external model transport and planner subprocess. For the browser acceptance tests, install the browser extra and a Chromium browser, then run the same suite.
 
 ```sh
 pip install -e '.[browser-test]'

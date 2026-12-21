@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Branch impact · weekly · One Row Apart</title><style>:root {
+  color-scheme: light;
+  font: 16px/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  color: #21322a;
+  background: #f8f9f4;
+  --muted: #53655a;
+  --rule: #ced8ce;
+  --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.bar { background: #183c2e; color: white; font-weight: 700; }
+.bar div, main { max-width: 70rem; margin: auto; padding-inline: clamp(1rem, 5vw, 4rem); }
+.bar div { padding-block: .95rem; }
+.bar span { margin-left: .6rem; border-left: 1px solid #9eb6a4; padding-left: .75rem; font-weight: 400; }
+main { padding-block: clamp(1.5rem, 5vw, 3.5rem) 4rem; overflow-wrap: anywhere; }
+h1, h2, h3, h4, h5, p { margin: 0; }
+h1 { font: 500 clamp(2.8rem, 7vw, 4.6rem)/1.05 Georgia, serif; letter-spacing: -.05em; }
+h2 { font: 500 1.9rem/1.2 Georgia, serif; margin: 2.3rem 0 1rem; }
+h2 small, h5 small { margin-left: .45em; color: var(--muted); font: 400 .84rem system-ui, sans-serif; }
+h3 { line-height: 1.25; font-size: 1.18rem; }
+h4 { margin: 1.15rem 0 .45rem; font-size: .94rem; }
+h5 { font: 600 .85rem var(--mono); margin: .3rem 0 .5rem; }
+.lead { margin: .6rem 0 .4rem; font-size: 1.12rem; }
+code { font-family: var(--mono); font-size: .9em; }
+summary, a { cursor: pointer; color: #24563e; }
+:focus-visible { outline: 3px solid #528066; outline-offset: 4px; }
+.sources, .byline, .path, .fixture p { color: var(--muted); font-size: .85rem; }
+.sources p, .sources ul { margin: .45rem 0; }
+.totals {
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 1.5rem 0 .85rem;
+  gap: 1px; background: var(--rule); border: 1px solid var(--rule); border-radius: .6rem; overflow: hidden;
+}
+.totals div { background: #eef2e9; padding: .8rem 1rem; display: flex; flex-direction: column-reverse; }
+dt { font-size: .8rem; color: var(--muted); }
+dd { margin: 0; font: 500 2.15rem Georgia, serif; }
+nav { display: flex; flex-wrap: wrap; gap: .45rem 1rem; font-size: .9rem; }
+section { scroll-margin-top: 1rem; }
+.metric { background: white; border: 1px solid var(--rule); padding: clamp(.9rem, 2.2vw, 1.45rem); border-radius: .65rem; margin: .7rem 0; }
+.metric header { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
+.badge { font-size: .76rem; font-weight: 700; padding: .16rem .6rem; border-radius: 1rem; }
+.broken { background: #fae6dc; color: #81371e; }
+.error { background: #f7e0e0; color: #852e32; }
+.held, .fixed { background: #e1eddf; color: #26523a; }
+.promise { margin: .55rem 0 .15rem; }
+.metric details { border-top: 1px solid var(--rule); margin-top: .85rem; padding-top: .65rem; }
+.metric summary { font-size: .88rem; font-weight: 600; }
+.byline { margin-top: .65rem; }
+.fixture { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: 1rem; }
+.fixture > div { min-width: 0; }
+.scroll { overflow-x: auto; border: 1px solid var(--rule); border-radius: .35rem; }
+table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+th, td { padding: .35rem .7rem; text-align: left; }
+thead { background: #eff3ec; }
+tbody tr + tr { border-top: 1px solid #e0e6dd; }
+.results thead tr:first-child { color: var(--muted); font-size: .76rem; }
+.results thead tr:last-child th:nth-last-child(-n+3), .results td:nth-last-child(-n+3) { text-align: right; font-variant-numeric: tabular-nums; }
+.results tr.mismatch td:last-child { color: #81371e; background: #fff0e8; }
+.results td:last-child { font-weight: 700; }
+.diagnostic, #errors li { color: #882f23; }
+.file-list { padding-left: 1.3rem; }
+.file-list li { margin: .35rem 0; }
+@media (max-width: 44rem) { .totals { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media print {
+  :root, .bar { background: white; color: black; }
+  .bar div, main { max-width: none; padding: .5rem 0; }
+  nav { display: none; }
+  .metric { break-inside: avoid; }
+}
+</style></head>
+<body><header class="bar"><div>One Row Apart <span>Studio</span></div></header><main><h1>Branch impact</h1>
+<p class="lead"><strong>weekly</strong> against the merge base with <strong>main</strong></p>
+<details class="sources"><summary>Revisions and signed suites</summary>
+<p>Merge base <code>1c6e5f53fa416c032873c43c6f7b4e220aaff115</code><br>Proposed <code>cead720e0c9368ad0f6948b286215e748f972b2f</code></p>
+<p>2 suites loaded from the merge base.</p><ul><li><code>contracts/customers.json</code> · Customer reporting · Mira</li><li><code>contracts/retail/sales.json</code> · Retail reporting · Sam &amp; Jo</li></ul></details>
+<dl class="totals"><div><dt>New failures</dt><dd>1</dd></div><div><dt>Existing failures</dt><dd>0</dd></div><div><dt>Held</dt><dd>1</dd></div><div><dt>Restored</dt><dd>0</dd></div><div><dt>Errors</dt><dd>0</dd></div><div><dt>Uncovered</dt><dd>1</dd></div></dl><nav aria-label="Jump to owner or coverage"><a href="#owner-1">Mira</a><a href="#owner-2">Sam &amp; Jo</a><a href="#uncovered">Uncovered SQL files</a></nav><section id="owner-1"><h2>Mira <small>1 promise</small></h2><article class="metric">
+      <header><h3>Orders per customer</h3><span class="badge broken">New failure</span></header>
+      <p class="promise">Customers with no orders count as zero.</p><code class="path">reports/customer orders.sql</code>
+      <details open><summary>Inspect signed example</summary>
+        <p class="byline">Customer reporting · contracts/customers.json · Signed 2026-12-20T13:27:03+00:00</p>
+        <h4>Result row counts</h4><div class="scroll"><table class="results" aria-label="Copies of each result row"><thead><tr><th colspan="2">Result values</th><th colspan="3">Copies returned</th></tr><tr><th scope="col">id</th><th scope="col">order_count</th><th scope="col">Signed</th><th scope="col">Merge base</th><th scope="col">Proposed</th></tr></thead><tbody><tr class="mismatch"><td><code>1</code></td><td><code>0</code></td><td>1</td><td>1</td><td>0</td></tr><tr class="mismatch"><td><code>1</code></td><td><code>1</code></td><td>0</td><td>0</td><td>1</td></tr></tbody></table></div>
+        <h4>Input rows</h4><div class="fixture"><div><h5>customers <small>1 row</small></h5><div class="scroll"><table aria-label="customers input rows"><thead><tr><th scope="col">id</th><th scope="col">name</th></tr></thead><tbody><tr><td><code>1</code></td><td><code>&quot;Ada&quot;</code></td></tr></tbody></table></div></div><div><h5>orders <small>0 rows</small></h5><p>Empty table</p></div></div>
+      </details></article></section><section id="owner-2"><h2>Sam &amp; Jo <small>1 promise</small></h2><article class="metric">
+      <header><h3>Units sold by store</h3><span class="badge held">Held</span></header>
+      <p class="promise">Only the store that made the sale gets credit for its units.</p><code class="path">reports/store totals.sql</code>
+      <details><summary>Inspect signed example</summary>
+        <p class="byline">Retail reporting · contracts/retail/sales.json · Signed 2026-12-20T13:27:03+00:00</p>
+        <h4>Result row counts</h4><div class="scroll"><table class="results" aria-label="Copies of each result row"><thead><tr><th colspan="2">Result values</th><th colspan="3">Copies returned</th></tr><tr><th scope="col">store_id</th><th scope="col">units_sold</th><th scope="col">Signed</th><th scope="col">Merge base</th><th scope="col">Proposed</th></tr></thead><tbody><tr><td><code>1</code></td><td><code>1</code></td><td>1</td><td>1</td><td>1</td></tr></tbody></table></div>
+        <h4>Input rows</h4><div class="fixture"><div><h5>products <small>2 rows</small></h5><div class="scroll"><table aria-label="products input rows"><thead><tr><th scope="col">store_id</th><th scope="col">sku</th></tr></thead><tbody><tr><td><code>1</code></td><td><code>&quot;x&quot;</code></td></tr><tr><td><code>2</code></td><td><code>&quot;x&quot;</code></td></tr></tbody></table></div></div><div><h5>sales <small>1 row</small></h5><div class="scroll"><table aria-label="sales input rows"><thead><tr><th scope="col">store_id</th><th scope="col">sku</th><th scope="col">units</th></tr></thead><tbody><tr><td><code>1</code></td><td><code>&quot;x&quot;</code></td><td><code>1</code></td></tr></tbody></table></div></div></div>
+      </details></article></section><section id="uncovered"><h2>Changed SQL files without a signed example</h2><ul class="file-list"><li>reports/new forecast.sql (added)</li></ul></section></main></body></html>

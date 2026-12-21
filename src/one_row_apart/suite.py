@@ -3,6 +3,7 @@
 import json
 import sqlite3
 from collections import Counter
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import PurePosixPath
 from textwrap import indent
@@ -77,7 +78,10 @@ def publish_suite(data):
 
 def load_suite(path):
     with path.open("rb") as source:
-        raw = source.read(ROOM_BYTES + 1)
+        return parse_suite(source.read(ROOM_BYTES + 1))
+
+
+def parse_suite(raw):
     if len(raw) > ROOM_BYTES:
         raise InputError("A metric suite must fit in 8 MiB.")
     try:
@@ -123,19 +127,24 @@ def live_sql(root, path):
     return raw.decode("utf-8")
 
 
-def check_contract(contract, root):
+@contextmanager
+def signed_fixture(contract):
     text_fields(contract, "schema")
-    expected = expected_rows(contract.get("expected"))
-    sql = live_sql(root, contract.get("query_path"))
     with database(contract["schema"]) as db:
         tables = table_columns(db)
         rows = contract.get("rows")
         populate(db, tables, rows)
+        yield db, {table: rows.get(table, []) for table in tables}
+
+
+def check_contract(contract, root):
+    expected = expected_rows(contract.get("expected"))
+    sql = live_sql(root, contract.get("query_path"))
+    with signed_fixture(contract) as (db, fixture):
         (actual, _), = reader.query_results(db, [sql])
     result = reader.Outputs(expected, actual)
     if not result.different:
         return "PASS", ""
-    fixture = {table: rows.get(table, []) for table in tables}
     return "FAIL", "Input rows  " + json.dumps(fixture) + "\n" + result.display(("Expected only", "Actual only"))
 
 

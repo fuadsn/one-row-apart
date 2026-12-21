@@ -6,8 +6,11 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from threading import Thread
+from urllib.parse import parse_qs
 
 from .contract import export_contract
+from .impact import branch_impact
+from .impact_report import REPORT_POLICY, impact_error, render_impact
 from .reader import InputError
 from .room import ROOM_BYTES, load_room, review_record, review_room, room_file
 from .suite import publish_suite
@@ -21,6 +24,8 @@ ASSETS = {"/": ("index.html", "text/html; charset=utf-8"),
           "/studio.js": ("studio.js", "text/javascript; charset=utf-8")}
 RECORD_ACTIONS = {"/api/room/save", "/api/room/open", "/api/record", "/api/export", "/api/suite"}
 ACTIONS = {"/api/run", "/api/find", "/api/minimize", "/api/branch"} | RECORD_ACTIONS
+STUDIO_POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+                 "base-uri 'none'; form-action 'self'")
 
 
 class StudioHandler(BaseHTTPRequestHandler):
@@ -29,15 +34,13 @@ class StudioHandler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass  # Keep the launch URL visible in the terminal.
 
-    def send(self, status, body, content_type, *, attachment=None):
+    def send(self, status, body, content_type, *, attachment=None, policy=STUDIO_POLICY):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; "
-                         "style-src 'self'; connect-src 'self'; frame-ancestors 'none'; "
-                         "base-uri 'none'; form-action 'none'")
+        self.send_header("Content-Security-Policy", policy + "; frame-ancestors 'none'")
         if attachment:
             self.send_header("Content-Disposition", f'attachment; filename="{attachment}"')
         self.end_headers()
@@ -61,7 +64,13 @@ class StudioHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.local_request():
             return
-        if self.path == "/api/workspace":
+        path, _, query = self.path.partition("?")
+        if self.path == "/impact/example":
+            sample = files("one_row_apart").joinpath("studio_assets/branch-impact-example.html")
+            self.send(200, sample.read_bytes(), "text/html; charset=utf-8", policy=REPORT_POLICY)
+        elif path == "/impact":
+            self.impact_page(query)
+        elif self.path == "/api/workspace":
             self.send_json(200, self.server.workspace)
         elif self.path in ASSETS:
             name, mime = ASSETS[self.path]
@@ -70,6 +79,19 @@ class StudioHandler(BaseHTTPRequestHandler):
             self.send(204, b"", "image/x-icon")
         else:
             self.send_json(404, {"error": "Unknown Studio resource."})
+
+    def impact_page(self, query):
+        try:
+            args = parse_qs(query, keep_blank_values=True)
+            base = args.get("base", [""])[0]
+            if not base:
+                raise InputError("Enter the base branch or commit.")
+            report = branch_impact(base, args.get("head", ["HEAD"])[0], args.get("suite"))
+            attachment = "impact.html" if args.get("download") == ["1"] else None
+            self.send(200, render_impact(report), "text/html; charset=utf-8",
+                      attachment=attachment, policy=REPORT_POLICY)
+        except (ValueError, OSError, sqlite3.Error) as exc:
+            self.send(400, impact_error(str(exc)), "text/html; charset=utf-8", policy=REPORT_POLICY)
 
     def do_POST(self):
         if not self.local_request():

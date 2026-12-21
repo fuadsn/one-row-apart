@@ -103,3 +103,33 @@ def repo(tmp_path, monkeypatch):
     QUERY.write_bytes((EXAMPLE / "a.sql").read_bytes())
     commit("Original report")
     return root
+
+
+@pytest.fixture
+def metric_branch(repo):
+    """Two owners sign different reports before the proposed and target branches diverge."""
+    sample = json.loads((ROOT / "examples/metric-suite.json").read_bytes())
+    customers, stores = sample["contracts"]
+    store = Path("reports/store totals.sql")
+    store.write_bytes((ROOT / "examples/store_sales/a.sql").read_bytes())
+    Path("contracts/retail").mkdir(parents=True)
+    weekly = Path("contracts/customers.json")
+    weekly.write_text(json.dumps({**sample, "name": "Customer reporting", "owner": "Mira",
+                                  "contracts": [{**customers, "query_path": "./" + str(QUERY)}]}))
+    retail = Path("contracts/retail/sales.json")
+    retail.write_text(json.dumps({**sample, "name": "Retail reporting", "owner": "Sam & Jo",
+                                  "contracts": [{**stores, "query_path": str(store)}]}))
+    ancestor = commit("Sign the customer and retail promises")
+    git("switch", "-qc", "weekly")
+    QUERY.write_bytes((EXAMPLE / "b.sql").read_bytes())
+    store.write_text(store.read_text() + "\n-- weekly release\n")
+    Path("reports/new forecast.sql").write_text("SELECT 1")
+    weekly.unlink()
+    retail.write_text("edited on the proposed branch")
+    tip = commit("Revise reporting and remove the old sign-offs")
+    git("switch", "-q", "main")
+    QUERY.write_bytes((EXAMPLE / "b.sql").read_bytes())
+    commit("Advance the target branch independently")
+    QUERY.write_text("uncommitted SQL")
+    weekly.write_text("uncommitted suite")
+    return ancestor, tip

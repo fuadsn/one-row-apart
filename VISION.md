@@ -1,21 +1,24 @@
-# One Row Apart Studio
+# A release desk for reporting teams
 
 ## By 31 December 2026
 
-An analytics engineer and a report owner can decide together what a metric means. Their meeting starts in a local browser workspace with a proposed SQL change. It ends with a signed-off example in the repository that will fail the next time the metric breaks its promise.
+Before a reporting change ships, the person accountable for the number can answer three questions. Which promise does this change affect? What would a customer or a store actually see? Who agreed to ship that behavior?
 
-Take a customer who placed zero orders. The engineer opens the branch. The report owner sees the customer's input row and the two answers, zero and one. They can add an order, remove it again, and see exactly when those answers diverge. The report owner records “customers with no orders count as zero.” That decision becomes an executable test of the maintained report.
+Start with a weekly release. Ada has placed zero orders, yet the proposed customer report gives her one. The retail team's store total still holds. A newly added forecast has no signed example. The release lead can put the customer decision in front of its owner, keep the retail evidence, and ask for a first example for the forecast. Each person can do their part without reading a SQL diff or accessing production data.
 
-The December product is a **metric contract studio**. SQLite supplies the evidence. The team supplies the intended behavior. A search miss stays visible alongside demonstrated differences.
+The year-end deliverable is a **release decision a teammate can reproduce**. Opening that decision in a fresh checkout should recover the exact revision, the affected owners, the examples they saw and the outcome they accepted. A fix should close the original failure. An intentional redefinition should preserve the old promise and record who accepted its replacement.
 
-- **December 18 · Investigation.** Open examples or a Git branch in the browser, edit a comparison, reduce the fixture and take an approved result away as a runnable test.
-- **By December 24 · Handoff.** Save and reopen a review room containing multiple decisions, open questions and their evidence. A second reviewer can continue where the first left off.
-- **By December 31 · Sign-off.** Give report owners a plain-language approval view and engineers a suite bound to the team's live SQL files. A fresh checkout must reproduce a signed-off decision and identify the exact contract broken by a later change.
+| Date | What the team should be able to demonstrate |
+| --- | --- |
+| Dec 21 | Open one branch impact report for multiple owners. Replay each affected promise at the merge base and proposed commit, and show changed SQL that still needs an example. |
+| Dec 24 | Give an owner a broken example, let them request a fix or propose a revised expectation with a reason, and hand the decision back with its evidence. |
+| Dec 28 | Rehearse a second revision. Follow the same promise through a fix and surface decisions that need another look after their evidence changes. |
+| Dec 31 | Publish one portable release record. From a clean checkout a teammate can explain why the release went ahead, identify outstanding coverage, and rerun the accepted examples. |
 
-## January and February 2027
+## After December
 
-In January, turn those rooms into a team contract library. A metric owner can browse definitions, build scenarios for a revenue or retention report, and see which existing promises a proposed change affects. The acceptance run follows one change across two reports and produces a review page with the affected owners, examples and decisions.
+In January, build the contract library from the releases teams actually reviewed. An owner should be able to find “a customer with no orders,” add a second customer, and use that scenario across reports to discover another definition that needs a decision.
 
-In February, take the library into release work. A team can rehearse a reporting release against its contracts, resolve disagreements with the people who own the metrics, and publish a decision history with reproducible evidence. A release reader should be able to move from “this total changed” to the approved example and its executable check.
+In February, let teams follow a published number back through successive releases. Start with a changed total, find the first release that changed the example, read the owner's reason and replay it locally.
 
-Every daily step must give a user a substantial new capability or workflow they can try that day. Keep the product in this repository and keep the examples portable enough for a reviewer to run locally without production data.
+Keep the evidence small enough to inspect. Preserve duplicate rows, empty tables and errors. Keep a signed example, a search miss and an uncovered report distinguishable wherever a release decision travels.

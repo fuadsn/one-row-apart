@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Open **Branch impact** in Studio or run `one-row-apart impact --base main` to review the signed promises a branch touches across owner suites. One offline HTML report shows new and existing failures, restored and held promises, and changed SQL files that need an example. Each finding includes its owner, fixture and signed, merge-base and proposed row counts. Studio includes a two-owner example review.
 - Report owners can open **Metric sign-off**, review the recorded input and expected rows, name the metrics and select the promises to protect. One JSON suite captures their name, sign-off time, fixtures and repository-relative report paths.
 - Run `one-row-apart check SUITE.json` against the current checkout, or choose one with `--root`. A failure identifies the metric and promise and prints the input rows and differences, including duplicate counts. The included `examples/metric-suite.json` checks two reports immediately.
 

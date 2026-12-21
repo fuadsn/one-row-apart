@@ -34,10 +34,14 @@ def commit_id(repo, ref):
         raise InputError(f"could not resolve {ref!r} to a local Git commit") from exc
 
 
+def read_blob(repo, oid, limit, label):
+    if int(git(repo, "cat-file", "-s", oid)) > limit:
+        raise InputError(f"{label} exceeds the {limit}-byte limit")
+    return git(repo, "cat-file", "blob", oid)
+
+
 def read_sql(repo, oid):
-    if int(git(repo, "cat-file", "-s", oid)) > SQL_BYTES:
-        raise InputError(f"SQL exceeds the {SQL_BYTES}-byte limit")
-    return git(repo, "cat-file", "blob", oid).decode("utf-8")
+    return read_blob(repo, oid, SQL_BYTES, "SQL").decode("utf-8")
 
 
 def schema_at_head(repo, head, path):
@@ -60,7 +64,7 @@ class QueryChange:
     new_oid: str
 
 
-def changed_queries(repo, base, head, schema_path):
+def changed_files(repo, base, head):
     # Raw, NUL-delimited records preserve paths and identify the actual blobs on both sides.
     diff = git(repo, "diff", "--raw", "-z", "--no-abbrev", "--no-ext-diff", "--no-textconv",
                "--find-renames", base, head, "--")
@@ -69,9 +73,14 @@ def changed_queries(repo, base, head, schema_path):
         old_mode, new_mode, old_oid, new_oid, status = header[1:].decode().split()
         old_path = os.fsdecode(next(fields))
         new_path = os.fsdecode(next(fields)) if status.startswith(("R", "C")) else old_path
-        paths = (old_path, new_path)
+        yield QueryChange(old_path, new_path, old_mode, new_mode, old_oid, new_oid)
+
+
+def changed_queries(repo, base, head, schema_path):
+    for change in changed_files(repo, base, head):
+        paths = (change.old_path, change.new_path)
         if schema_path not in paths and any(p.lower().endswith(".sql") for p in paths):
-            yield QueryChange(old_path, new_path, old_mode, new_mode, old_oid, new_oid)
+            yield change
 
 
 def code_label(text):
@@ -119,10 +128,7 @@ def compare(repo, change, schema, attempts, directory):
     return "Difference", "\n\n".join(detail)
 
 
-def branch_inputs(base_ref, head_ref, schema_path):
-    path = PurePosixPath(schema_path)
-    if path.is_absolute() or ".." in path.parts or not path.name:
-        raise InputError("--schema must name a path relative to the repository root")
+def branch_commits(base_ref, head_ref):
     repo = os.fsdecode(git(None, "rev-parse", "--show-toplevel").removesuffix(b"\n"))
     head = commit_id(repo, head_ref)
     base_tip = commit_id(repo, base_ref)
@@ -130,6 +136,14 @@ def branch_inputs(base_ref, head_ref, schema_path):
         base = git(repo, "merge-base", base_tip, head).decode().strip()
     except InputError as exc:
         raise InputError(f"no merge base available locally for {base_ref!r} and {head_ref!r}") from exc
+    return repo, base, head
+
+
+def branch_inputs(base_ref, head_ref, schema_path):
+    path = PurePosixPath(schema_path)
+    if path.is_absolute() or ".." in path.parts or not path.name:
+        raise InputError("--schema must name a path relative to the repository root")
+    repo, base, head = branch_commits(base_ref, head_ref)
     schema = schema_at_head(repo, head, str(path))
     return repo, base, head, schema, changed_queries(repo, base, head, str(path))
 

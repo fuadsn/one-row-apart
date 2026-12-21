@@ -9,6 +9,8 @@ from pathlib import Path
 from . import api
 from .engine import Problem, evaluate
 from .examples import DEMO_CASE, DEMO_ROWS, case_files, load_case
+from .impact import branch_impact
+from .impact_report import write_impact
 from .offline import MAX_FIXTURES, search_offline
 from .reader import InputError, replay
 from .review import review_branch
@@ -30,6 +32,12 @@ def parser() -> argparse.ArgumentParser:
     check = commands.add_parser("check", help="check signed metric decisions against your current SQL files")
     check.add_argument("suite", type=Path, help="metric suite JSON downloaded from Studio")
     check.add_argument("--root", type=Path, default=Path("."), help="checkout containing the SQL (default: current directory)")
+    impact = commands.add_parser("impact", help="show report owners which signed promises a Git branch affects")
+    impact.add_argument("--base", required=True, help="branch or commit used to find the merge base")
+    impact.add_argument("--head", default="HEAD", help="proposed branch or commit (default HEAD)")
+    impact.add_argument("--suite", metavar="PATH", action="append",
+                        help="suite file or directory in the merge base (repeatable, default: contracts/)")
+    impact.add_argument("--out", type=Path, default=Path("metric-impact"), help="directory for the HTML report")
     review = commands.add_parser("review", help="compare a Git branch's changed SQL and write a review report")
     review.add_argument("--base", required=True, help="target branch or commit used to find the merge base")
     review.add_argument("--head", default="HEAD", help="branch or commit to review (default HEAD)")
@@ -78,6 +86,17 @@ def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
                          room=opts.room)
         if opts.command == "check":
             return check_suite(opts.suite, opts.root)
+        if opts.command == "impact":
+            report = branch_impact(opts.base, opts.head, opts.suite)
+            path = write_impact(report, opts.out)
+            for finding in report.findings:
+                print(f"{finding.status}  {finding.metric} · {finding.suite.owner}  ({finding.path})")
+            for problem in report.problems:
+                print(f"Error  {problem}")
+            for label in report.uncovered:
+                print(f"Uncovered  {label}")
+            print(f"{report.summary()}\nReport {path}")
+            return report.exit_code
         if opts.command == "review":
             code, summary, path = review_branch(opts.base, opts.head, opts.schema, opts.attempts, opts.out)
             print(f"{summary}\nReport {path}")

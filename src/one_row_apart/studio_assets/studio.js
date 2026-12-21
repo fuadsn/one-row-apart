@@ -403,6 +403,18 @@ function registerWorkspace(next) {
 }
 
 byId("workspace-select").addEventListener("change", (event) => showWorkspace(workspaces[event.target.selectedIndex]));
+byId("open-impact").addEventListener("click", () => {
+  byId("impact-base").value = workspace.base || "main";
+  byId("impact-head").value = workspace.head || "HEAD";
+  byId("impact-dialog").showModal();
+});
+byId("download-impact").addEventListener("click", (event) => {
+  const form = event.currentTarget.form;
+  if (!form.reportValidity()) return;
+  const query = new URLSearchParams(new FormData(form));
+  query.set("download", "1");
+  downloadURL(form.action + "?" + query, "impact.html");
+});
 byId("open-branch").addEventListener("click", () => {
   byId("branch-error").hidden = true;
   byId("branch-dialog").showModal();
@@ -435,6 +447,7 @@ async function start() {
   registerWorkspace(await response.json());
   byId("new-case").disabled = false;
   byId("open-branch").disabled = false;
+  byId("open-impact").disabled = false;
   byId("save-room").disabled = false;
   byId("open-room").disabled = false;
   byId("open-signoff").disabled = false;
