@@ -1,0 +1,117 @@
+:root {
+  color-scheme: light;
+  --paper: #f7f4ec;
+  --card: #fffdf7;
+  --ink: #202e28;
+  --muted: #526056;
+  --rule: #c9cbbc;
+  --green: #22533f;
+  --serif: Georgia, "Times New Roman", serif;
+  font: 16px/1.45 system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+button, input, select, textarea { color: inherit; font: inherit; }
+button, select { cursor: pointer; }
+button, input, select, textarea {
+  border: 1px solid #a6ad9f; border-radius: .4rem; background: var(--card); padding: .48rem .75rem;
+}
+button { font-weight: 600; }
+button:hover:enabled { background: #e9ecdf; border-color: var(--green); }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid #aa542d; outline-offset: 3px; }
+button.primary { background: var(--green); color: white; border-color: var(--green); padding: .68rem 1.2rem; }
+button.primary:hover:enabled { background: #173d2d; }
+main, .masthead { max-width: 76rem; margin: auto; padding-inline: clamp(1rem, 5vw, 4rem); }
+.masthead, .supper-heading, .board-heading, .board-footer, .roster-heading {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+}
+.masthead { min-height: 5rem; padding-block: 1rem; border-bottom: 1px solid var(--rule); }
+.brand { display: flex; gap: .75rem; align-items: center; font: bold 1.5rem var(--serif); }
+.table-mark {
+  width: 1.55rem; height: .9rem; border-radius: .4rem; background: var(--green); position: relative;
+}
+.table-mark::before, .table-mark::after {
+  content: ""; position: absolute; width: .43rem; height: .2rem; left: .25rem;
+  background: var(--green); border-radius: .1rem; box-shadow: .65rem 0 var(--green);
+}
+.table-mark::before { top: -.33rem; }
+.table-mark::after { bottom: -.33rem; }
+nav, .board-tools, .inline-input, .dialog-actions { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+nav button, .board-tools button { font-size: .88rem; }
+.supper-heading { align-items: flex-end; padding: clamp(1.7rem, 5vw, 3.8rem) 0 1.6rem; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3, .guest-label { overflow-wrap: anywhere; }
+h1, h2, h3 { font-family: var(--serif); font-weight: normal; line-height: 1.12; }
+h1 { font-size: clamp(2.4rem, 6vw, 4.6rem); letter-spacing: -.045em; }
+h2 { font-size: clamp(1.7rem, 3.3vw, 2.45rem); letter-spacing: -.03em; }
+.eyebrow { color: var(--green); text-transform: uppercase; letter-spacing: .12em; font-size: .72rem; font-weight: 750; margin-bottom: .4rem; }
+#room-count, .count, #pair-summary, .roster-heading p, footer { color: var(--muted); }
+#notice:not(:empty), .problem { background: #f4e8d6; padding: .8rem 1rem; margin-bottom: 1rem; border-left: 3px solid #a5542c; }
+.board { background: #e6ebdd; border: 1px solid #c0ccb9; padding: clamp(1rem, 3vw, 2rem); border-radius: 1rem; }
+.board-heading { margin-bottom: 1.35rem; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .85rem; }
+.table-card {
+  border: 1px solid #cbd0c2; border-top: .35rem solid #537962; border-radius: .45rem;
+  padding: 1.1rem 1.2rem; background: var(--card); break-inside: avoid;
+}
+.table-card:nth-child(3n + 2) { border-top-color: #b36b48; }
+.table-card:nth-child(3n) { border-top-color: #698197; }
+.table-card h3 { font-size: 1.7rem; }
+.count { font-size: .84rem; margin: .15rem 0 .75rem; }
+.table-card ul { padding: 0; list-style: none; margin: 0; }
+.table-card li { border-top: 1px solid #e2e1d6; padding: .32rem 0; }
+.board-footer { margin-top: 1.15rem; align-items: flex-start; }
+.board-tools, #pair-summary, details { font-size: .9rem; }
+details { margin-top: .35rem; }
+details summary { cursor: pointer; color: var(--green); }
+#repeat-list { padding-left: 1.25rem; overflow-wrap: anywhere; }
+.roster { margin-top: 2.35rem; }
+.roster-heading { align-items: flex-end; margin-bottom: 1rem; }
+.roster-heading p { margin-top: .35rem; font-size: .92rem; }
+#add-guest label, dialog label { display: block; font-weight: 600; margin-bottom: .25rem; font-size: .9rem; }
+.inline-input input { min-width: 0; width: 12rem; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; border-bottom: 1px solid var(--rule); padding: .52rem .4rem; }
+thead th { color: var(--muted); font-size: .8rem; }
+th:first-child { width: 4.5rem; }
+tbody th { font-weight: 550; }
+td:last-child { width: 36%; }
+td select { max-width: 100%; width: 13rem; font-size: .9rem; }
+input[type=checkbox] { accent-color: var(--green); width: 1.15rem; height: 1.15rem; }
+tr.away .guest-label { color: var(--muted); font-style: italic; }
+footer { font-size: .83rem; padding: 1.3rem 0 2rem; }
+dialog { width: min(36rem, 94vw); max-height: 90vh; padding: clamp(1rem, 4vw, 2rem); color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: .8rem; }
+dialog::backdrop { background: rgb(28 43 34 / 55%); }
+dialog h2 { margin-bottom: 1.3rem; }
+dialog input:not([type=number]), textarea { width: 100%; }
+dialog label span { font-weight: normal; color: var(--muted); }
+fieldset { margin: 1.15rem 0; padding: .7rem; border: 1px solid var(--rule); border-radius: .4rem; }
+legend { font-weight: 600; padding: 0 .3rem; }
+.table-inputs { display: grid; grid-template-columns: minmax(5rem, 1fr) 4.8rem auto; gap: .45rem; margin-bottom: .5rem; }
+.table-inputs input { min-width: 0; }
+.dialog-actions { margin-top: 1rem; justify-content: flex-end; }
+@media (max-width: 38rem) {
+  .masthead { gap: .8rem; }
+  .roster-heading { align-items: flex-start; }
+  #add-guest, .inline-input { width: 100%; }
+  .inline-input input { flex: 1; }
+  #roster-table { table-layout: fixed; }
+  th:first-child { width: 3rem; }
+  th:last-child { width: 45%; }
+  .table-inputs { grid-template-columns: minmax(4rem, 1fr) 3.6rem auto; }
+}
+@media print {
+  :root { color: #000; background: white; }
+  main, .masthead { max-width: none; padding: 0; }
+  .masthead { min-height: 0; padding-bottom: .5rem; }
+  nav, button, .board-tools, .roster, footer, dialog, #notice, #room-count, details { display: none !important; }
+  .supper-heading { padding: 1rem 0; }
+  h1 { font-size: 2.6rem; }
+  .board { background: white; padding: 0; border: 0; }
+  .cards { display: block; columns: 2; }
+  .table-card { margin-bottom: .75rem; color: #000; }
+}

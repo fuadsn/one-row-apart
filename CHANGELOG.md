@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Table Relay · 2026-12-23
+
+- The default `one-row-apart` command opens an offline host board for rotating-table suppers. A host can name the tables, set chair counts, check in guests and keep particular people at a fixed table.
+- Seating a round records who shared each table. Later previews use attendance, available chairs and previous meetings to introduce new tablemates. The board explains capacity conflicts and identifies repeat pairs before the host calls a round.
+- Print the selected seating or save the whole supper and continue on a second laptop. The board opens directly from disk. The SQL workspace remains available with `one-row-apart studio`.
+
+### SQL Studio
+
 - Send a failed metric's owner a standalone HTML worksheet from **Branch impact**. The owner can request a fix or propose the displayed result as a revised expectation, with their name and reason. Studio replays the returned JSON to produce a receipt or attach the decision to the matching branch report. The same handoff works in the terminal with `one-row-apart response FILE` and `impact --response FILE`.
 - Open **Branch impact** in Studio or run `one-row-apart impact --base main` to review the signed promises a branch touches across owner suites. One offline HTML report shows new and existing failures, restored and held promises, and changed SQL files that need an example. Each finding includes its owner, fixture and signed, merge-base and proposed row counts. Studio includes a two-owner example review.
 - Report owners can open **Metric sign-off**, review the recorded input and expected rows, name the metrics and select the promises to protect. One JSON suite captures their name, sign-off time, fixtures and repository-relative report paths.

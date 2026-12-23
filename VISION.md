@@ -1,24 +1,17 @@
-# A release desk for reporting teams
+# Table Relay
+
+A supper host has a few minutes between courses to introduce people. Nine neighbors are coming, three have offered to stay at their tables, and someone new may walk in after the first course. The host needs to answer “Where should I sit?” for every person in the room.
+
+Table Relay runs rotating-table gatherings. Its primary users are the people opening a community hall, hosting a language exchange or bringing strangers together for dinner. Their raw materials are a guest list, a room and the time people spend together. A round counts as a meeting only when the host seats it.
+
+## The first supper · 23 December 2026
+
+Open the host board on a laptop with the network off. Name the tables and count their chairs. Check people in, keep a facilitator at each table if needed, and call the first seating. Between courses, add a late arrival or mark someone away. The next seating uses the people here now and remembers who has already shared a table. The host can see repeated pairings before calling anyone over.
 
 ## By 31 December 2026
 
-Before a reporting change ships, the person accountable for the number can answer three questions. Which promise does this change affect? What would a customer or a store actually see? Who agreed to ship that behavior?
+Turn a neighborhood into a progressive supper. A welcome volunteer takes arrivals at the door. Neighbors offer tables at different stops. Guests can find their next host and table for themselves as the evening moves from room to room. If a stop closes between courses, the organizer can seat the remaining guests and each host can still tell who is coming.
 
-Start with a weekly release. Ada has placed zero orders, yet the proposed customer report gives her one. The retail team's store total still holds. A newly added forecast has no signed example. The release lead can put the customer decision in front of its owner, keep the retail evidence, and ask for a first example for the forecast. Each person can do their part without reading a SQL diff or accessing production data.
+The year-end demonstration is a meal three volunteers can actually run. Start at one welcome desk, move to two rooms, admit a late guest and finish at a different set of tables. Judge the result by who found a seat, who met someone new and whether any volunteer had to reconstruct a course by hand.
 
-The year-end deliverable is a **release decision a teammate can reproduce**. Opening that decision in a fresh checkout should recover the exact revision, the affected owners, the examples they saw and the outcome they accepted. A fix should close the original failure. An intentional redefinition should preserve the old promise and record who accepted its replacement.
-
-| Date | What the team should be able to demonstrate |
-| --- | --- |
-| Dec 21 | Open one branch impact report for multiple owners. Replay each affected promise at the merge base and proposed commit, and show changed SQL that still needs an example. |
-| Dec 24 | Give an owner a broken example, let them request a fix or propose a revised expectation with a reason, and hand the decision back with its evidence. |
-| Dec 28 | Rehearse a second revision. Follow the same promise through a fix and surface decisions that need another look after their evidence changes. |
-| Dec 31 | Publish one portable release record. From a clean checkout a teammate can explain why the release went ahead, identify outstanding coverage, and rerun the accepted examples. |
-
-## After December
-
-In January, build the contract library from the releases teams actually reviewed. An owner should be able to find “a customer with no orders,” add a second customer, and use that scenario across reports to discover another definition that needs a decision.
-
-In February, let teams follow a published number back through successive releases. Start with a changed total, find the first release that changed the example, read the owner's reason and replay it locally.
-
-Keep the evidence small enough to inspect. Preserve duplicate rows, empty tables and errors. Keep a signed example, a search miss and an uncovered report distinguishable wherever a release decision travels.
+The SQL counterexample finder and Studio live on as an explicitly invoked toolbox for their existing users. Product development follows the people running the supper.

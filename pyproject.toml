@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "one-row-apart"
 version = "0.5.0.dev0"
-description = "Review SQL changes, sign off on metric behavior and check the reports in your checkout."
+description = "Run a rotating-table community supper with Table Relay's offline host board."
 readme = "README.md"
 requires-python = ">=3.11"
 license = {file = "LICENSE"}
@@ -24,7 +24,7 @@ package-dir = {"one_row_apart" = "src/one_row_apart", "one_row_apart.cases" = "c
 packages = ["one_row_apart", "one_row_apart.cases"]
 
 [tool.setuptools.package-data]
-"one_row_apart" = ["studio_assets/*"]
+"one_row_apart" = ["table_relay_assets/*", "studio_assets/*"]
 "one_row_apart.cases" = ["*.json"]
 
 [tool.pytest.ini_options]

@@ -1,4 +1,4 @@
-"""Open a local SQL review studio, search query pairs and replay the evidence."""
+"""Table Relay runs rotating-table suppers for community hosts."""
 
 import argparse
 import json
@@ -18,22 +18,32 @@ from .review import review_branch
 from .search import DEFAULT_TOKENS, MAX_ATTEMPTS, MAX_TOKENS, MISS, search, search_request
 from .studio import serve
 from .suite import check_suite
+from .table_relay import open_board
 
 
 def parser() -> argparse.ArgumentParser:
-    root = argparse.ArgumentParser(prog="one-row-apart", description=__doc__)
-    commands = root.add_subparsers(dest="command", required=True)
-    studio = commands.add_parser("studio", help="open the local browser workspace for SQL reviews")
+    root = argparse.ArgumentParser(
+        prog="one-row-apart", usage="%(prog)s [-h] [COMMAND ...]",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description=__doc__ + "\nRun one-row-apart to open the guest list and seat the first round.",
+        epilog="SQL Studio toolbox\n  studio, check, impact, response, review, find, demo, replay, bench"
+               "\n  Use one-row-apart COMMAND --help for an individual tool.",
+    )
+    commands = root.add_subparsers(prog=root.prog, dest="command", required=True,
+                                   title="Supper hosting", metavar="COMMAND")
+    host = commands.add_parser("host", help="open the offline Table Relay host board (default)")
+    host.add_argument("--no-browser", action="store_true", help="print the local board URL and exit")
+    studio = commands.add_parser("studio", description="Open the local browser workspace for SQL reviews.")
     studio.add_argument("--base", help="target branch or commit (with --schema)")
     studio.add_argument("--head", help="branch or commit to review (default HEAD)")
     studio.add_argument("--schema", help="repository-relative schema file in the head commit")
     studio.add_argument("--room", type=Path, metavar="FILE", help="continue a saved review room, including outside Git")
     studio.add_argument("--port", type=int, default=0, help="loopback port (default: an available port)")
     studio.add_argument("--no-browser", action="store_true", help="print the URL without opening a browser")
-    check = commands.add_parser("check", help="check signed metric decisions against your current SQL files")
+    check = commands.add_parser("check", description="Check signed metric decisions against your current SQL files.")
     check.add_argument("suite", type=Path, help="metric suite JSON downloaded from Studio")
     check.add_argument("--root", type=Path, default=Path("."), help="checkout containing the SQL (default: current directory)")
-    impact = commands.add_parser("impact", help="show report owners which signed promises a Git branch affects")
+    impact = commands.add_parser("impact", description="Show report owners which signed promises a Git branch affects.")
     impact.add_argument("--base", required=True, help="branch or commit used to find the merge base")
     impact.add_argument("--head", default="HEAD", help="proposed branch or commit (default HEAD)")
     impact.add_argument("--suite", metavar="PATH", action="append",
@@ -41,25 +51,25 @@ def parser() -> argparse.ArgumentParser:
     impact.add_argument("--response", type=Path, metavar="FILE", action="append", default=[],
                         help="attach an owner's returned JSON to its exact failed example (repeatable)")
     impact.add_argument("--out", type=Path, default=Path("metric-impact"), help="directory for the HTML report")
-    response = commands.add_parser("response", help="read an owner's fix request or revised expectation outside Git")
+    response = commands.add_parser("response", description="Read an owner's fix request or revised expectation outside Git.")
     response.add_argument("file", type=Path, help="owner response JSON downloaded from a worksheet")
-    review = commands.add_parser("review", help="compare a Git branch's changed SQL and write a review report")
+    review = commands.add_parser("review", description="Compare a Git branch's changed SQL and write a review report.")
     review.add_argument("--base", required=True, help="target branch or commit used to find the merge base")
     review.add_argument("--head", default="HEAD", help="branch or commit to review (default HEAD)")
     review.add_argument("--schema", required=True, help="DDL file in the head commit, relative to the repository root")
     review.add_argument("--out", type=Path, default=Path("sql-review"), help="report and replay bundle directory")
     review.add_argument("--attempts", type=int, default=MAX_FIXTURES, metavar="N",
                         help=f"offline fixture budget per query (1–{MAX_FIXTURES})")
-    find = commands.add_parser("find", help="search for a counterexample with Grok or local fixtures")
+    find = commands.add_parser("find", description="Search for a counterexample with Grok or local fixtures.")
     find.add_argument("--schema", type=Path, help="SQLite DDL file")
     find.add_argument("--query-a", "--a", type=Path, help="first SELECT file")
     find.add_argument("--query-b", "--b", type=Path, help="second SELECT file")
     find.add_argument("--out", type=Path, default=Path("counterexample"), help="bundle directory")
-    demo = commands.add_parser("demo", help="run the one-customer example offline")
+    demo = commands.add_parser("demo", description="Run the one-customer example offline.")
     demo.add_argument("--out", type=Path, default=Path("counterexample"))
-    playback = commands.add_parser("replay", help="rerun a saved database and display its diff")
+    playback = commands.add_parser("replay", description="Rerun a saved database and display its diff.")
     playback.add_argument("directory", type=Path)
-    bench = commands.add_parser("bench", help="search each of the six known differences")
+    bench = commands.add_parser("bench", description="Search each of the six known differences.")
     bench.add_argument("--out", type=Path, default=Path("bench-results"))
     for command in (find, bench):
         mode = command.add_mutually_exclusive_group()
@@ -82,10 +92,14 @@ def run_search(problem, opts, directory, transport):
 
 def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
-    if args and args[0].startswith("-") and args[0] not in {"-h", "--help"}:
+    if not args or args == ["--no-browser"]:
+        args.insert(0, "host")
+    elif args[0].startswith("-") and args[0] not in {"-h", "--help"}:
         args.insert(0, "find")
     opts = parser().parse_args(args)
     try:
+        if opts.command == "host":
+            return open_board(open_browser=not opts.no_browser)
         if opts.command == "studio":
             return serve(opts.base, opts.head, opts.schema, opts.port, open_browser=not opts.no_browser,
                          room=opts.room)

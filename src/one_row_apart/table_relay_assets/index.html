@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Table Relay · Supper host board</title>
+  <link rel="stylesheet" href="relay.css">
+  <script defer src="seating.js"></script>
+  <script defer src="host.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand"><span class="table-mark" aria-hidden="true"></span>Table Relay</div>
+    <nav aria-label="Supper files">
+      <button id="new-supper" type="button">New supper</button>
+      <button id="open-supper" type="button">Open supper</button>
+      <input id="supper-file" type="file" accept=".json,application/json" hidden>
+      <button id="save-supper" type="button">Save supper</button>
+    </nav>
+  </header>
+  <noscript>Enable JavaScript in this browser to seat guests.</noscript>
+  <main>
+    <header class="supper-heading">
+      <div>
+        <p class="eyebrow">Supper host board</p>
+        <h1 id="supper-title"></h1>
+      </div>
+      <p id="room-count"></p>
+    </header>
+    <p id="notice" role="status"></p>
+
+    <section class="board" aria-labelledby="round-title">
+      <header class="board-heading">
+        <div>
+          <p class="eyebrow" id="round-state"></p>
+          <h2 id="round-title"></h2>
+        </div>
+        <button class="primary" id="round-action" type="button"></button>
+      </header>
+      <p class="problem" id="seating-error" role="alert" hidden></p>
+      <div id="table-cards" class="cards"></div>
+      <div class="board-footer">
+        <div>
+          <p id="pair-summary"></p>
+          <details id="pair-details" hidden>
+            <summary>See repeat tablemates</summary>
+            <ul id="repeat-list"></ul>
+          </details>
+        </div>
+        <div class="board-tools">
+          <label id="round-choice" hidden>View seating <select id="round-select"></select></label>
+          <button id="print-round" type="button">Print tables</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="roster" aria-labelledby="guest-title">
+      <div class="roster-heading">
+        <div>
+          <h2 id="guest-title">Guest list</h2>
+          <p id="roster-hint">Check who is here for the next round. A fixed table keeps a guest in place.</p>
+        </div>
+        <form id="add-guest">
+          <label for="guest-name">Guest name</label>
+          <div class="inline-input">
+            <input id="guest-name" required maxlength="80" autocomplete="off">
+            <button type="submit">Check in</button>
+          </div>
+        </form>
+      </div>
+      <p id="empty-roster" hidden>Check in the first guest above.</p>
+      <table id="roster-table">
+        <thead><tr><th scope="col">Here</th><th scope="col">Guest</th><th scope="col">Table choice</th></tr></thead>
+        <tbody id="guests"></tbody>
+      </table>
+    </section>
+    <footer id="storage-note">This tab keeps your place on reload. Save supper to keep a copy when you close it.</footer>
+  </main>
+
+  <dialog id="setup" aria-labelledby="setup-title">
+    <form id="setup-form">
+      <h2 id="setup-title">New supper</h2>
+      <label for="setup-title-input">Supper name</label>
+      <input id="setup-title-input" required maxlength="80" placeholder="Thursday at the hall" autofocus>
+      <fieldset>
+        <legend>Tables and chairs</legend>
+        <div id="setup-tables"></div>
+        <button id="add-table" type="button">Add table</button>
+      </fieldset>
+      <label for="setup-guests">Guests here now <span>(one name per line)</span></label>
+      <textarea id="setup-guests" rows="4"></textarea>
+      <p id="setup-error" class="problem" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="cancel-setup" type="button">Cancel</button>
+        <button type="submit" class="primary">Start supper</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

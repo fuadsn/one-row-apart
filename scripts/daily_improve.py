@@ -30,7 +30,8 @@ SCHEMA = {"type": "object", "properties": FIELDS, "required": list(FIELDS),
 CODEX_MODEL = "gpt-6.2-astra"
 INSTRUCTIONS = (
     "Propose exactly ONE substantial user-visible product leap that can ship today. "
-    "Use VISION.md to set direction. Specify who gains a new capability, interface or workflow "
+    "Use the primary users and job in VISION.md and ROADMAP.md to set direction when older "
+    "code or proposals describe a different product. Specify who gains a new capability, interface or workflow "
     "and what they can do end to end. Ground it in the current product and its gaps. "
     "Do not invent a run or repeat a previous proposal. "
     "Name the case or gap, the specific change, repo-relative files, one executable acceptance "
@@ -60,7 +61,7 @@ def validate(proposal):
 
 def source_paths(root: Path):
     scopes = {"src": {".py", ".html", ".css", ".js", ".txt"}, "scripts": {".py"},
-              "tests": {".py", ".sql", ".json"}, "cases": {".json"}, "examples": {".sql"}}
+              "tests": {".py", ".js", ".sql", ".json"}, "cases": {".json"}, "examples": {".sql"}}
     try:
         tracked = subprocess.run(["git", "ls-files", "-z", "--", "."], cwd=root,
                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True)

@@ -1,1 +1,1 @@
-"""Review SQL behavior and approve executable examples in a local browser studio."""
+"""Table Relay, an offline seating board for community supper hosts."""
