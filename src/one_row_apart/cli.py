@@ -1,4 +1,4 @@
-"""Table Relay runs rotating-table suppers for community hosts."""
+"""Roomtone turns local recordings into short pieces for community radio."""
 
 import argparse
 import json
@@ -11,6 +11,7 @@ from .engine import Problem, evaluate
 from .examples import DEMO_CASE, DEMO_ROWS, case_files, load_case
 from .impact import branch_impact
 from .impact_report import write_impact
+from .local_page import open_page
 from .offline import MAX_FIXTURES, search_offline
 from .owner_response import ACTION_LABELS, attach_responses, display_response, load_response
 from .reader import InputError, replay
@@ -25,13 +26,16 @@ def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(
         prog="one-row-apart", usage="%(prog)s [-h] [COMMAND ...]",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        description=__doc__ + "\nRun one-row-apart to open the guest list and seat the first round.",
-        epilog="SQL Studio toolbox\n  studio, check, impact, response, review, find, demo, replay, bench"
+        description=__doc__ + "\nRun one-row-apart to cut tape, audition the mix and make a WAV.",
+        epilog="Earlier tools\n  host    Table Relay supper seating\n  studio  SQL review workspace"
+               "\n  check, impact, response, review, find, demo, replay, bench"
                "\n  Use one-row-apart COMMAND --help for an individual tool.",
     )
     commands = root.add_subparsers(prog=root.prog, dest="command", required=True,
-                                   title="Supper hosting", metavar="COMMAND")
-    host = commands.add_parser("host", help="open the offline Table Relay host board (default)")
+                                   title="Radio production", metavar="COMMAND")
+    radio = commands.add_parser("radio", help="open the offline Roomtone audio editor (default)")
+    radio.add_argument("--no-browser", action="store_true", help="print the local editor URL and exit")
+    host = commands.add_parser("host", description="Open the offline Table Relay host board.")
     host.add_argument("--no-browser", action="store_true", help="print the local board URL and exit")
     studio = commands.add_parser("studio", description="Open the local browser workspace for SQL reviews.")
     studio.add_argument("--base", help="target branch or commit (with --schema)")
@@ -93,11 +97,14 @@ def run_search(problem, opts, directory, transport):
 def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or args == ["--no-browser"]:
-        args.insert(0, "host")
+        args.insert(0, "radio")
     elif args[0].startswith("-") and args[0] not in {"-h", "--help"}:
         args.insert(0, "find")
     opts = parser().parse_args(args)
     try:
+        if opts.command == "radio":
+            return open_page("roomtone_assets", "Roomtone · Community radio editor", "Radio editor",
+                             open_browser=not opts.no_browser)
         if opts.command == "host":
             return open_board(open_browser=not opts.no_browser)
         if opts.command == "studio":

@@ -72,6 +72,9 @@ def source_paths(root: Path):
                  for path in (root / scope).rglob(f"*{suffix}"))
     for path in sorted(paths):
         relative = path.relative_to(root)
+        # Embedded recordings are media. Sending their PCM bytes adds no product context.
+        if path.name.endswith(".pcm.js"):
+            continue
         if (path.suffix in scopes.get(relative.parts[0], ()) and path.is_file()
                 and path.resolve() == path):
             yield path

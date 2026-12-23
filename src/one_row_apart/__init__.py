@@ -1,1 +1,1 @@
-"""Table Relay, an offline seating board for community supper hosts."""
+"""Roomtone, an offline audio editor for community radio producers."""

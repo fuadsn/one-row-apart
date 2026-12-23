@@ -2,9 +2,16 @@
 
 ## Unreleased
 
+### Roomtone · 2026-12-23
+
+- The default launcher opens an offline audio editor for community radio producers. The first piece, **The last ferry**, plays a spoken pier announcement between two bell strikes over a running engine.
+- Import PCM WAV recordings, select passages on their waveforms and assemble them into a sequence. Trim, reorder and undo cuts, crossfade adjacent clips and loop a sound bed under the program. Audition a passage or hear the complete mix.
+- Download a 48 kHz mono WAV master. Save a portable Roomtone project with the full converted source tapes and sample-accurate edits, then reopen it on another machine.
+- Use `one-row-apart host` for the supper board and `one-row-apart studio` for SQL reviews.
+
 ### Table Relay · 2026-12-23
 
-- The default `one-row-apart` command opens an offline host board for rotating-table suppers. A host can name the tables, set chair counts, check in guests and keep particular people at a fixed table.
+- Introduced an offline host board for rotating-table suppers. A host can name the tables, set chair counts, check in guests and keep particular people at a fixed table.
 - Seating a round records who shared each table. Later previews use attendance, available chairs and previous meetings to introduce new tablemates. The board explains capacity conflicts and identifies repeat pairs before the host calls a round.
 - Print the selected seating or save the whole supper and continue on a second laptop. The board opens directly from disk. The SQL workspace remains available with `one-row-apart studio`.
 

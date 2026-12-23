@@ -69,6 +69,7 @@ def test_request_has_tracked_context_log_tails_and_prior_proposals(tmp_path, cap
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
     for name, content in {
         "src/pkg/check.py": "tracked source", "src/pkg/studio.js": "tracked browser interface",
+        "src/pkg/voice.pcm.js": "embedded tape bytes",
         "tests/test_check.py": "tracked test",
         "README.md": "overview", "VISION.md": "who reviews SQL", "ROADMAP.md": "roadmap",
         "CHANGELOG.md": "old\nnew",

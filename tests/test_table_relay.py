@@ -1,20 +1,20 @@
 import shutil
 import subprocess
+import webbrowser
 from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import url2pathname
 
 import pytest
 
-from one_row_apart import table_relay
 from one_row_apart.cli import main
 
 
-def test_default_command_opens_the_offline_host_board_outside_the_checkout(tmp_path, monkeypatch, capsys):
+def test_host_command_opens_the_offline_host_board_outside_the_checkout(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     opened = []
-    monkeypatch.setattr(table_relay.webbrowser, "open", opened.append)
-    assert main([]) == 0
+    monkeypatch.setattr(webbrowser, "open", opened.append)
+    assert main(["host"]) == 0
     url, = opened
     assert urlparse(url).scheme == "file"
     page = Path(url2pathname(urlparse(url).path))
@@ -25,8 +25,6 @@ def test_default_command_opens_the_offline_host_board_outside_the_checkout(tmp_p
     assert not list(tmp_path.iterdir())
 
     assert main(["host", "--no-browser"]) == 0
-    assert url in capsys.readouterr().out
-    assert main(["--no-browser"]) == 0
     assert url in capsys.readouterr().out
     assert opened == [url]
 

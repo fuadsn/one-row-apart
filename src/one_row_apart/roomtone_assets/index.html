@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Roomtone · Community radio editor</title>
+  <link rel="stylesheet" href="roomtone.css">
+  <script defer src="audio.js"></script>
+  <script defer src="project.js"></script>
+  <script defer src="announcement.pcm.js"></script>
+  <script defer src="demo.js"></script>
+  <script defer src="editor.js"></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="brand"><span class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span><h1>Roomtone</h1></div>
+    <p>Community radio editor</p>
+    <nav id="files" aria-label="Project files">
+      <button id="new" type="button">New piece</button>
+      <button id="open" type="button">Open project</button>
+      <button id="save" type="button">Save project</button>
+      <input id="project-file" type="file" accept=".roomtone" hidden>
+    </nav>
+  </header>
+  <noscript>Enable JavaScript to edit and play recordings in Roomtone.</noscript>
+  <main id="bench">
+    <header class="piece">
+      <div class="piece-name">
+        <label class="caption" for="title">Piece title</label>
+        <input id="title" type="text" maxlength="160" required autocomplete="off">
+        <span id="save-state"></span>
+      </div>
+      <div class="transport">
+        <span class="caption">Program length</span>
+        <output id="duration" aria-label="Program length"></output>
+        <div class="actions">
+          <button id="play" type="button" class="primary"><span aria-hidden="true">▶</span> Play mix</button>
+          <button id="export" type="button">Download WAV</button>
+        </div>
+      </div>
+    </header>
+    <p id="notice" role="status" aria-live="polite"></p>
+    <div id="listening" hidden>
+      <label for="player" id="playing"></label>
+      <audio id="player" controls></audio>
+    </div>
+    <section class="panel sequence" aria-labelledby="sequence-title">
+      <header class="section-head">
+        <div><h2 id="sequence-title">Sequence</h2><span id="cut-count"></span></div>
+        <button id="undo" type="button">Undo edit</button>
+      </header>
+      <ol id="cuts" aria-label="Cuts in playing order"></ol>
+      <p id="empty-sequence">Select a recording, mark a passage and add the first cut.</p>
+      <div class="mix-controls">
+        <label>Crossfade (ms) <input id="fade" type="number" min="0" max="2000" step="1"></label>
+        <div class="bed-choice"><label for="bed">Sound bed</label><select id="bed"></select></div>
+        <label>Bed level (%) <input id="level" type="number" min="0" max="100" step="1"></label>
+      </div>
+    </section>
+    <div class="workspace">
+      <section class="panel bin" aria-labelledby="bin-title">
+        <header class="section-head"><h2 id="bin-title">Tape bin</h2><button id="import" type="button">Import WAV</button></header>
+        <input id="tapes" type="file" accept=".wav,.wave,audio/wav,audio/x-wav" multiple hidden>
+        <ul id="sources" aria-label="Source recordings"></ul>
+        <p id="empty-bin">Import mono or stereo PCM WAV recordings to start cutting.</p>
+      </section>
+      <section class="panel cutter" aria-labelledby="editor-title">
+        <header class="section-head">
+          <div><span class="caption" id="edit-mode">Source tape</span><h2 id="editor-title">Select a recording</h2></div>
+          <span class="time" id="source-length"></span>
+        </header>
+        <div id="scope">
+          <canvas id="waveform" aria-hidden="true"></canvas>
+          <div id="selection" hidden></div>
+        </div>
+        <p class="hint" id="trim-hint">Drag across the waveform or enter the in and out points in seconds.</p>
+        <form id="trim-form">
+          <fieldset id="trim" aria-label="Trim passage" aria-describedby="trim-hint">
+            <label>In (s) <input id="in" type="number" min="0" step="any" required></label>
+            <label>Out (s) <input id="out" type="number" min="0" step="any" required></label>
+            <button id="audition" type="button">Listen to selection</button>
+            <button id="apply" type="submit" class="primary">Add cut</button>
+          </fieldset>
+        </form>
+        <p id="trim-error" role="status" hidden>Set the out point after the in point, within the recording.</p>
+        <div class="actions cut-actions" id="cut-tools" hidden>
+          <button id="earlier" type="button">Move earlier</button>
+          <button id="later" type="button">Move later</button>
+          <button id="remove" type="button">Remove cut</button>
+        </div>
+      </section>
+    </div>
+    <footer><span>Master format</span> 48 kHz · 16-bit PCM WAV · Mono</footer>
+  </main>
+</body>
+</html>
