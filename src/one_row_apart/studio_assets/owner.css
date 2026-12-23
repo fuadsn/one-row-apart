@@ -1,0 +1,49 @@
+.owner-label {
+  margin-bottom: .6rem; color: var(--muted); font-size: .9rem; font-weight: 650;
+}
+.owner-layout {
+  display: grid; grid-template-columns: minmax(0, 3fr) minmax(17rem, 2fr);
+  gap: clamp(1rem, 3vw, 2rem); align-items: start; margin-top: 2rem;
+}
+.example, .reply, .owner-layout .decision {
+  border: 1px solid var(--rule); border-radius: .7rem; padding: clamp(1rem, 2.4vw, 1.65rem);
+}
+.example { background: white; min-width: 0; }
+.example header { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.owner-layout h2 { font-size: 1.7rem; margin: 0; }
+.example h3 { margin: 1.4rem 0 .5rem; font-size: 1rem; }
+.preview { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; margin-top: 1rem; }
+.preview > div { padding: .65rem .85rem; background: #f0f4ed; border-radius: .35rem; }
+.preview > div + div { background: #fff0e6; }
+.preview h3 { margin: 0 0 .3rem; color: var(--muted); font-size: .8rem; }
+.preview-fields { font: .78rem var(--mono); color: var(--muted); margin: .15rem 0; }
+.preview ul { list-style: none; padding: 0; margin: 0; }
+.example .sources { border-top: 1px solid var(--rule); margin-top: 1.25rem; padding-top: .75rem; }
+.example .sources .scroll { margin-top: .65rem; }
+.example .sources dd { font: inherit; }
+.example .sources dt { margin-top: .5rem; font-weight: 650; }
+.reply, .owner-layout .decision { background: #edf3e9; }
+.reply [hidden] { display: none; }
+.reply fieldset { margin: 1rem 0; padding: 0; border: none; }
+.reply legend, .reply form > label { font-weight: 650; font-size: .93rem; }
+.reply label { display: block; }
+.reply .choice {
+  display: flex; align-items: baseline; gap: .65rem; background: white; margin: .5rem 0 0;
+  padding: .7rem .85rem; cursor: pointer; border: 1px solid #a8bbac; border-radius: .4rem;
+}
+.choice:has(:checked) { border-color: #285e43; box-shadow: inset 0 0 0 1px #285e43; }
+.choice input { margin: 0; accent-color: #285e43; }
+.choice small { display: block; color: var(--muted); }
+.reply form > label { margin: .8rem 0; }
+.reply textarea, .reply input:not([type]) {
+  display: block; width: 100%; margin-top: .25rem; padding: .55rem; font: inherit;
+  font-weight: 400; color: inherit; background: white; border: 1px solid #91a496; border-radius: .35rem;
+}
+.reply textarea { resize: vertical; }
+.reply button {
+  margin-top: .25rem; padding: .65rem 1rem; border: 0; border-radius: .35rem;
+  background: #24563e; color: white; font: 650 .93rem system-ui, sans-serif; cursor: pointer;
+}
+#response-note, .receipt-note { font-size: .86rem; color: var(--muted); margin-top: .7rem; }
+.owner-layout .decision { margin: 0; }
+@media (max-width: 48rem) { .owner-layout { grid-template-columns: minmax(0, 1fr); } }

@@ -27,6 +27,7 @@ class Reading:
     rows: Counter | None
     error: str = ""
     columns: tuple[str, ...] = ()
+    sql: str = ""
 
 
 @dataclass
@@ -39,6 +40,9 @@ class Finding:
     expected: Counter
     before: Reading
     after: Reading
+    number: int
+    schema: str
+    response: dict | None = None
 
     @property
     def status(self):
@@ -47,6 +51,10 @@ class Finding:
         if self.after.rows == self.expected:
             return "Held" if self.before.rows == self.expected else "Restored"
         return "New failure" if self.before.rows == self.expected else "Existing failure"
+
+    @property
+    def needs_response(self):
+        return self.status in ("New failure", "Existing failure")
 
 
 @dataclass
@@ -139,7 +147,7 @@ def read_result(db, blob, load_sql, missing):
         sql = load_sql(oid)
         reader.reset_timer(db)
         (rows, columns), = reader.query_results(db, [sql])
-        return Reading(Counter(rows), columns=columns)
+        return Reading(Counter(rows), columns=columns, sql=sql)
     except (ValueError, OSError, sqlite3.Error) as exc:
         return Reading(None, str(exc))
 
@@ -173,8 +181,8 @@ def branch_impact(base_ref, head_ref, sources=()):
                     missing = (f"Moved to {moves[path]}. The suite still names {path}." if path in moves
                                else "The proposed commit removed the signed report.")
                     new = read_result(db, after.get(path), load_sql, missing)
-                report.findings.append(Finding(suite, path, **fields, fixture=fixture,
-                                               expected=expected, before=old, after=new))
+                report.findings.append(Finding(suite, path, **fields, fixture=fixture, expected=expected,
+                                               before=old, after=new, number=index, schema=contract["schema"]))
             except (ValueError, OSError, sqlite3.Error) as exc:
                 report.problems.append(f"{context}: {exc}")
 

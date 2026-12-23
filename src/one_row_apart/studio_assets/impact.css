@@ -60,6 +60,15 @@ tbody tr + tr { border-top: 1px solid #e0e6dd; }
 .diagnostic, #errors li { color: #882f23; }
 .file-list { padding-left: 1.3rem; }
 .file-list li { margin: .35rem 0; }
+.handoff, .decision { margin-top: 1rem; border-top: 1px solid var(--rule); padding-top: .9rem; }
+.handoff { display: flex; align-items: baseline; gap: .45rem .85rem; flex-wrap: wrap; }
+.handoff a { font-size: .9rem; font-weight: 650; }
+.handoff span, .response-count { font-size: .85rem; color: var(--muted); }
+.response-count { margin: 0 0 1rem; }
+.response-count strong { margin-left: .35rem; color: #264e37; }
+.decision { border-left: .2rem solid #56745b; background: #f0f5ed; padding: .85rem 1rem; }
+.decision h4 { margin: .75rem 0 .15rem; }
+.verbatim { white-space: pre-wrap; }
 @media (max-width: 44rem) { .totals { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media print {
   :root, .bar { background: white; color: black; }

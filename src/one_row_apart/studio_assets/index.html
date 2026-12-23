@@ -110,7 +110,7 @@
   <dialog id="impact-dialog" aria-labelledby="impact-title">
     <form action="/impact" method="get" target="_blank" rel="noopener">
       <h2 id="impact-title">Branch impact</h2>
-      <p>See which owners’ signed examples a proposed branch breaks, fixes or preserves.</p>
+      <p>Review changed results and send each failed example to its owner for a decision.</p>
       <p class="hint"><a href="/impact/example" target="_blank" rel="noopener">Open the two-owner example report</a></p>
       <label for="impact-base">Base branch or commit</label>
       <input id="impact-base" type="text" name="base" value="main" required>
@@ -123,6 +123,16 @@
         <button type="submit" class="primary">Open report in new tab</button>
         <button type="button" id="download-impact">Download HTML</button></div>
     </form>
+    <details class="returned-response"><summary>Read a returned owner response</summary>
+      <form id="response-form">
+        <p>Download a receipt from the saved evidence, or attach the response to the branch and suite above.</p>
+        <label for="response-file">Owner response JSON</label>
+        <input id="response-file" type="file" accept=".json,application/json" required>
+        <p id="response-error" class="error-text" role="alert" hidden></p>
+        <div class="dialog-actions"><button type="submit">Verify &amp; download receipt</button>
+          <button type="submit" class="primary" id="attach-owner-response">Add to branch report</button></div>
+      </form>
+    </details>
   </dialog>
   <dialog id="approval" aria-labelledby="approval-title">
     <form id="export-form">

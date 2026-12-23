@@ -12,6 +12,7 @@ from .examples import DEMO_CASE, DEMO_ROWS, case_files, load_case
 from .impact import branch_impact
 from .impact_report import write_impact
 from .offline import MAX_FIXTURES, search_offline
+from .owner_response import ACTION_LABELS, attach_responses, display_response, load_response
 from .reader import InputError, replay
 from .review import review_branch
 from .search import DEFAULT_TOKENS, MAX_ATTEMPTS, MAX_TOKENS, MISS, search, search_request
@@ -37,7 +38,11 @@ def parser() -> argparse.ArgumentParser:
     impact.add_argument("--head", default="HEAD", help="proposed branch or commit (default HEAD)")
     impact.add_argument("--suite", metavar="PATH", action="append",
                         help="suite file or directory in the merge base (repeatable, default: contracts/)")
+    impact.add_argument("--response", type=Path, metavar="FILE", action="append", default=[],
+                        help="attach an owner's returned JSON to its exact failed example (repeatable)")
     impact.add_argument("--out", type=Path, default=Path("metric-impact"), help="directory for the HTML report")
+    response = commands.add_parser("response", help="read an owner's fix request or revised expectation outside Git")
+    response.add_argument("file", type=Path, help="owner response JSON downloaded from a worksheet")
     review = commands.add_parser("review", help="compare a Git branch's changed SQL and write a review report")
     review.add_argument("--base", required=True, help="target branch or commit used to find the merge base")
     review.add_argument("--head", default="HEAD", help="branch or commit to review (default HEAD)")
@@ -86,11 +91,18 @@ def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
                          room=opts.room)
         if opts.command == "check":
             return check_suite(opts.suite, opts.root)
+        if opts.command == "response":
+            print(display_response(load_response(opts.file)))
+            return 0
         if opts.command == "impact":
             report = branch_impact(opts.base, opts.head, opts.suite)
+            attach_responses(report, ((path, load_response(path)) for path in opts.response))
             path = write_impact(report, opts.out)
             for finding in report.findings:
                 print(f"{finding.status}  {finding.metric} · {finding.suite.owner}  ({finding.path})")
+                if finding.response:
+                    answer = finding.response
+                    print(f"  {ACTION_LABELS[answer['action']]} · {answer['reviewer']} · {answer['reason']}")
             for problem in report.problems:
                 print(f"Error  {problem}")
             for label in report.uncovered:

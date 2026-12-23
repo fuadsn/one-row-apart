@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Send a failed metric's owner a standalone HTML worksheet from **Branch impact**. The owner can request a fix or propose the displayed result as a revised expectation, with their name and reason. Studio replays the returned JSON to produce a receipt or attach the decision to the matching branch report. The same handoff works in the terminal with `one-row-apart response FILE` and `impact --response FILE`.
 - Open **Branch impact** in Studio or run `one-row-apart impact --base main` to review the signed promises a branch touches across owner suites. One offline HTML report shows new and existing failures, restored and held promises, and changed SQL files that need an example. Each finding includes its owner, fixture and signed, merge-base and proposed row counts. Studio includes a two-owner example review.
 - Report owners can open **Metric sign-off**, review the recorded input and expected rows, name the metrics and select the promises to protect. One JSON suite captures their name, sign-off time, fixtures and repository-relative report paths.
 - Run `one-row-apart check SUITE.json` against the current checkout, or choose one with `--root`. A failure identifies the metric and promise and prints the input rows and differences, including duplicate counts. The included `examples/metric-suite.json` checks two reports immediately.

@@ -10,7 +10,8 @@ from urllib.parse import parse_qs
 
 from .contract import export_contract
 from .impact import branch_impact
-from .impact_report import REPORT_POLICY, impact_error, render_impact
+from .impact_report import REPORT_POLICY, impact_error, render_impact, render_receipt
+from .owner_response import RESPONSE_BYTES, attach_responses, replay_response
 from .reader import InputError
 from .room import ROOM_BYTES, load_room, review_record, review_room, room_file
 from .suite import publish_suite
@@ -26,6 +27,13 @@ RECORD_ACTIONS = {"/api/room/save", "/api/room/open", "/api/record", "/api/expor
 ACTIONS = {"/api/run", "/api/find", "/api/minimize", "/api/branch"} | RECORD_ACTIONS
 STUDIO_POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
                  "base-uri 'none'; form-action 'self'")
+
+
+def impact_for(args):
+    base = args.get("base", [""])[0]
+    if not base:
+        raise InputError("Enter the base branch or commit.")
+    return branch_impact(base, args.get("head", ["HEAD"])[0], args.get("suite"))
 
 
 class StudioHandler(BaseHTTPRequestHandler):
@@ -83,10 +91,7 @@ class StudioHandler(BaseHTTPRequestHandler):
     def impact_page(self, query):
         try:
             args = parse_qs(query, keep_blank_values=True)
-            base = args.get("base", [""])[0]
-            if not base:
-                raise InputError("Enter the base branch or commit.")
-            report = branch_impact(base, args.get("head", ["HEAD"])[0], args.get("suite"))
+            report = impact_for(args)
             attachment = "impact.html" if args.get("download") == ["1"] else None
             self.send(200, render_impact(report), "text/html; charset=utf-8",
                       attachment=attachment, policy=REPORT_POLICY)
@@ -96,7 +101,9 @@ class StudioHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.local_request():
             return
-        if self.path not in ACTIONS:
+        path, _, query = self.path.partition("?")
+        owner_reply = path == "/api/owner-response"
+        if self.path not in ACTIONS and not owner_reply:
             self.send_json(404, {"error": "Unknown Studio action."})
             return
         if self.headers.get_content_type() != "application/json":
@@ -106,10 +113,22 @@ class StudioHandler(BaseHTTPRequestHandler):
         try:
             length = int(self.headers.get("Content-Length", ""))
             limit = ROOM_BYTES if self.path in RECORD_ACTIONS else MAX_BODY
+            if owner_reply:
+                limit = RESPONSE_BYTES
             if not 0 < length <= limit:
                 self.send_json(413, {"error": f"The request must fit in {limit // (1024 * 1024)} MiB."})
                 return
             data = json.loads(self.rfile.read(length).decode("utf-8"))
+            if owner_reply:
+                receipt = replay_response(data)
+                if query:
+                    report = impact_for(parse_qs(query, keep_blank_values=True))
+                    attach_responses(report, [("Owner response", receipt)])
+                    name, html = "reviewed-impact.html", render_impact(report)
+                else:
+                    name, html = "owner-receipt.html", render_receipt(receipt)
+                self.send(200, html, "text/html; charset=utf-8", attachment=name, policy=REPORT_POLICY)
+                return
             if self.path == "/api/room/save":
                 self.send(200, room_file(data), "application/json", attachment="review-room.json")
                 return

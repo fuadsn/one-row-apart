@@ -1,6 +1,6 @@
 # One Row Apart Studio
 
-One Row Apart Studio shows report owners what a SQL change will do to the numbers they signed off on. A branch impact report gathers the affected promises across teams, runs the old and proposed SQL on each signed example, and shows who needs to review a changed result. The whole report travels as one HTML file.
+One Row Apart Studio lets report owners decide what a changed number should mean before a release. A branch impact report runs the old and proposed SQL on each team's signed examples. For every failed promise, the release lead can send its owner one HTML worksheet. The owner sees the actual rows, requests a fix or proposes a revised expectation, and returns their reason with the evidence.
 
 Teams build those promises in Studio. An engineer finds a small SQLite example where two queries disagree. The owner approves the intended result and saves an executable metric suite alongside the reports.
 
@@ -15,15 +15,20 @@ one-row-apart studio
 
 Studio opens your browser on an available loopback port. Python and SQLite run the whole review locally, including the search for example rows. The example library works outside Git and without an API key. To install directly from GitHub, use `pipx install 'git+https://github.com/fuadsn/one-row-apart.git'`.
 
-Choose **Branch impact → Open the two-owner example report** to try a release review immediately. Mira sees that Ada's order count went from zero to one. Sam and Jo's store total still holds. The new forecast appears under uncovered SQL files. You can also open the saved example directly in a browser. [Example impact report](src/one_row_apart/studio_assets/branch-impact-example.html)
+### Try an owner decision
 
-To try a signed suite right away, run this from the root of this checkout. It checks two live reports with a customer who has no orders and two stores that carry the same SKU.
+1. Choose **Branch impact → Open the two-owner example report**. Ada has placed zero orders, yet the proposed report counts one. Under **Orders per customer**, choose **Download owner worksheet**. Give this HTML file to Mira, the customer reporting owner. The worksheet contains just her failed example. You can also start by opening the saved example report in a browser. [Example impact report](src/one_row_apart/studio_assets/branch-impact-example.html)
+2. Open the worksheet in a browser, even offline. Inspect Ada's input row, her empty orders table, the signed result `[1, 0]` and the proposed result `[1, 1]`. Choose **Request a fix** to keep zero. To propose counting the joined row, choose **Propose a new expectation** and write the revised promise. Enter your name and reason, then choose **Download response**. Return `orders-per-customer-response.json` to the release lead.
+3. In Studio, choose **Branch impact → Read a returned owner response**. Select the JSON file and choose **Verify & download receipt**. Open the receipt to read the decision beside the original evidence. Studio replays both saved queries on the signed fixture. This works outside the reporting checkout. For a real reporting branch, select its refs and suite in the same dialog and choose **Add to branch report** to verify the response against Git.
+
+You can also read the response in a terminal. For a worksheet from your own branch, add the returned file to the impact command that generated the review.
 
 ```sh
-one-row-apart check examples/metric-suite.json
+one-row-apart response orders-per-customer-response.json
+one-row-apart impact --base main --head feature/weekly --response orders-per-customer-response.json
 ```
 
-![A saved review room showing the approved zero-order count, its SQLite results and an open question for the report owner](docs/studio.png)
+The first command prints the fixture, the rows that differ and the rows the owner wants, including duplicate counts. The second checks the reply against the exact merge base, proposed commit, signed suite entry and SQLite evidence. The refreshed report shows the owner's decision beside the finding. Repeat `--response` to include more owners. A stale, conflicting or mismatched response exits 2. A replacement is a proposal for the team to sign. The current signed expectation still determines the impact exit status.
 
 ### Review the impact of a reporting branch
 
@@ -61,6 +66,12 @@ Fixture cells take JSON literals such as `7`, `"Ada"`, `null` and `{"$blob":"ff"
 
 ### Sign off on the metrics your team ships
 
+To try a signed suite right away, run this from the root of this checkout. It checks two live reports with a customer who has no orders and two stores that carry the same SKU.
+
+```sh
+one-row-apart check examples/metric-suite.json
+```
+
 1. In the zero-order example, choose **Approve & export → Baseline**. Enter “Customers with no orders count as zero” and select **Record decision**. You can also start with decisions in a saved review room.
 2. Open **Metric sign-off** in the sidebar. Each decision has its original input rows and full expected result. Reviewers can see the duplicate counts and empty tables without reading SQL. Select the decisions to include. If a later decision reversed an earlier one for the same file and fixture, select the one to protect. Open questions are listed separately and stay in the room.
 3. Enter a suite name and the report owner's name under **Signed by**. For each selected decision, give the metric a name, state its promise, and confirm its maintained SQL file relative to the checkout root. Branch decisions start with the recorded path. To try the zero-order decision in this repository, use `examples/left_join_count/a.sql`.
@@ -86,6 +97,8 @@ FAIL  1. Orders per customer  (reports/customer orders.sql)
 The checker runs every decision. Exit status 0 means all passed, 1 means a result differed, and 2 means an error such as a missing file or invalid SQL. Errors take precedence. The suite uses the same unordered row counts as Studio. A fresh checkout needs Python 3.11+ and One Row Apart to run it.
 
 ### Hand off a review room
+
+![A saved review room showing the approved zero-order count, its SQLite results and an open question for the report owner](docs/studio.png)
 
 1. In **Counting orders after a left join**, choose **Approve & export → Baseline**, enter “Customers with no orders count as zero,” and select **Record decision**. The decision keeps both queries, the fixture and their results even if you edit the comparison afterward.
 2. Open **Counting repeated readings**. Choose **Ask a question**, enter “Should two identical readings count twice?”, then **Record question**. You can also ask about a search miss or an unfinished draft. The sidebar shows which comparisons have open questions.

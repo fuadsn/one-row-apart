@@ -314,3 +314,15 @@ dialogSubmit("open-form", "open-error", async () => {
   const room = await (await post("room/open", byId("room-file").files[0])).json();
   return () => registerWorkspace(room);
 });
+
+dialogSubmit("response-form", "response-error", async (event) => {
+  const attach = event.submitter?.id === "attach-owner-response";
+  const params = new URLSearchParams(new FormData(byId("impact-base").form));
+  const route = attach ? "owner-response?" + params : "owner-response";
+  const file = await (await post(route, byId("response-file").files[0])).blob();
+  return () => {
+    downloadFile(file, attach ? "reviewed-impact.html" : "owner-receipt.html");
+    byId("room-status").textContent = attach ? "Owner response attached. Open reviewed-impact.html to read the review."
+      : "Both queries replayed. Open owner-receipt.html to read the response.";
+  };
+});

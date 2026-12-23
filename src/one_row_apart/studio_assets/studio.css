@@ -155,6 +155,8 @@ dialog { color: var(--ink); width: min(92vw, 32rem); border: 1px solid var(--lin
 dialog::backdrop { background: #182f28aa; }
 dialog h2 { font: 500 2.15rem/1.2 Georgia, serif; margin: .4rem 0 .55rem; letter-spacing: -.04em; }
 dialog p { font-size: .88rem; color: var(--muted); }
+.returned-response { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.returned-response summary { cursor: pointer; font-weight: 600; }
 fieldset { border: 0; padding: 0; margin: 1.2rem 0; }
 .choices { display: flex; gap: .6rem; margin-top: .4rem; }
 .choices label { flex: 1; display: flex; align-items: center; gap: .45rem; padding: .65rem; border: 1px solid var(--line); border-radius: 6px; }

@@ -63,6 +63,49 @@ def test_owner_opens_a_branch_impact_report_and_reads_a_copy_offline(metric_bran
     expect(report.get_by_role("table", name="Copies of each result row").first).to_contain_text("order_count")
 
 
+@pytest.mark.parametrize("choice,outcome", [("Request a fix", "Fix requested"),
+                                           ("Propose a new expectation", "Replacement proposed")])
+def test_owner_answers_offline_and_lead_opens_the_replayed_receipt(page, tmp_path, choice, outcome):
+    page.get_by_role("button", name="Branch impact").click()
+    dialog = page.get_by_role("dialog", name="Branch impact")
+    with page.context.expect_page() as opened:
+        dialog.get_by_role("link", name="Open the two-owner example report").click()
+    report = opened.value
+    with report.expect_download() as download:
+        report.get_by_role("link", name="Download owner worksheet").click()
+    worksheet = tmp_path / download.value.suggested_filename
+    download.value.save_as(worksheet)
+
+    page.context.set_offline(True)
+    report.goto(worksheet.as_uri())
+    expect(report.get_by_role("heading", name="Orders per customer")).to_be_visible()
+    expect(report.get_by_role("table", name="customers input rows")).to_contain_text("Ada")
+    report.get_by_role("radio", name=choice).check()
+    if outcome == "Replacement proposed":
+        report.get_by_label("Revised promise").fill("Count each customer's joined row.")
+    else:
+        expect(report.get_by_label("Revised promise")).to_be_hidden()
+    report.get_by_label("Reason", exact=True).fill("Support needs to explain Ada's weekly statement.")
+    report.get_by_label("Your name").fill("Mira")
+    with report.expect_download() as returned:
+        report.get_by_role("button", name="Download response").click()
+    response = tmp_path / returned.value.suggested_filename
+    returned.value.save_as(response)
+    assert json.loads(response.read_bytes())["evidence"]["proposed"]["rows"] == [[1, 1]]
+
+    page.context.set_offline(False)
+    dialog.get_by_text("Read a returned owner response").click()
+    dialog.get_by_label("Owner response JSON").set_input_files(response)
+    with page.expect_download() as verified:
+        dialog.get_by_role("button", name="Verify & download receipt").click()
+    receipt = tmp_path / verified.value.suggested_filename
+    verified.value.save_as(receipt)
+    report.goto(receipt.as_uri())
+    expect(report.get_by_role("heading", name=outcome)).to_be_visible()
+    expect(report.get_by_role("region", name="Owner response")).to_contain_text("Ada's weekly statement")
+    expect(report.get_by_text("Customers with no orders count as zero.", exact=True).first).to_be_visible()
+
+
 def test_reviewer_edits_a_customer_fixture_and_downloads_a_working_contract(page, tmp_path):
     expect(page.get_by_role("navigation", name="Comparisons").get_by_role("button")).to_have_count(6)
     assert page.locator("#outputs tbody tr").all_inner_texts() == ["×1\t1\t0", "×1\t1\t1"]
