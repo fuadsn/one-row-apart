@@ -28,11 +28,11 @@ class Assets(HTMLParser):
             self.paths.append(attrs["href"])
 
 
-def test_default_opens_complete_editor_from_disk_outside_checkout(monkeypatch, tmp_path, capsys):
+def test_radio_opens_complete_editor_from_disk_outside_checkout(monkeypatch, tmp_path, capsys):
     monkeypatch.chdir(tmp_path)
     opened = []
     monkeypatch.setattr(webbrowser, "open", opened.append)
-    assert main([]) == 0
+    assert main(["radio"]) == 0
     url, = opened
     assert "Roomtone" in capsys.readouterr().out
     parts = urlparse(url)
@@ -45,9 +45,8 @@ def test_default_opens_complete_editor_from_disk_outside_checkout(monkeypatch, t
     assert {"audio.js", "editor.js", "project.js", "roomtone.css"} <= set(assets.paths)
     for path in assets.paths:
         assert page.with_name(path).is_file()
-    for args in (["--no-browser"], ["radio", "--no-browser"]):
-        assert main(args) == 0
-        assert "Radio editor  " + url in capsys.readouterr().out
+    assert main(["radio", "--no-browser"]) == 0
+    assert "Radio editor  " + url in capsys.readouterr().out
     assert opened == [url]
     assert list(tmp_path.iterdir()) == []
 

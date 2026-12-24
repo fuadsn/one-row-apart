@@ -1,1 +1,1 @@
-"""Roomtone, an offline audio editor for community radio producers."""
+"""Shuttleloom, an offline handweaving workbench and pick-by-pick loom guide."""

@@ -2,9 +2,16 @@
 
 ## Unreleased
 
+### Shuttleloom · 2026-12-24
+
+- Running `one-row-apart` opens an offline handweaving workbench. Its first draft, **Breakwater twill**, draws 48 warp ends and 36 weft picks from a four-shaft rising-shed tie-up.
+- Edit the threading, tie-up, treadling and yarns. Inspect the cloth in color or trace its structure. Select a face float to locate the longest stretch of exposed warp or weft, including across repeat boundaries.
+- Dress a loom from the threading order, yarn counts, heddle counts and treadle ties. Start a piece to fix its draft, then follow the shaft and yarn instructions for each pick. Undo a throw or hand off a saved project with the current piece, its pick count and the next working draft.
+- The radio editor has its own entrance at `one-row-apart radio`. [Roomtone guide](docs/roomtone.md)
+
 ### Roomtone · 2026-12-23
 
-- The default launcher opens an offline audio editor for community radio producers. The first piece, **The last ferry**, plays a spoken pier announcement between two bell strikes over a running engine.
+- Roomtone introduced an offline audio editor for community radio producers. The first piece, **The last ferry**, plays a spoken pier announcement between two bell strikes over a running engine.
 - Import PCM WAV recordings, select passages on their waveforms and assemble them into a sequence. Trim, reorder and undo cuts, crossfade adjacent clips and loop a sound bed under the program. Audition a passage or hear the complete mix.
 - Download a 48 kHz mono WAV master. Save a portable Roomtone project with the full converted source tapes and sample-accurate edits, then reopen it on another machine.
 - Use `one-row-apart host` for the supper board and `one-row-apart studio` for SQL reviews.

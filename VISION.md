@@ -1,13 +1,11 @@
-# Roomtone
+# Shuttleloom
 
-The ferry has gone and the reporter is back at the library with a pocket recorder. On the tape are a bell, an interview and the sound of the water. The community station has a short opening tonight. Roomtone gives the reporter a way to make something the town can hear.
+A handweaver sits down at a guild loom that someone else threaded yesterday. There are four shafts, four treadles and a half-woven sample. The person taking the next shift needs to know which yarn to put in the shuttle, which shafts to lift and exactly where to start. Shuttleloom should let them throw the next pick with confidence.
 
-Our first user is the volunteer who cuts the piece. They listen for a good line, mark the part to keep and decide where the next sound should come in. They can bring the water up under the voice, hear the entire sequence and give the presenter a playable master. A second producer can take the edit home with the source recordings still inside it.
+The unit of work is a piece of cloth. At the workbench, a weaver changes the threading, ties shafts to treadles and decides the order of the weft. The cloth on screen comes from those decisions. At the loom, the weaver works from a fixed copy, marks each completed pick and can hand the piece to someone else mid-repeat. Both people can work offline.
 
-## A station in a suitcase by December 31
+## By December 31
 
-A field contributor brings back a voice from the neighborhood. A producer turns it into a segment. A presenter puts that segment on a running order, takes a live cue and plays it to a room of listeners. The station should be able to do all of this at a borrowed table with a laptop and speakers, even when the internet is down.
+A guild member should be able to bring yarn to a workshop, prepare a warp, weave part of a sampler and leave the loom for the afternoon group. A second member should be able to finish the physical piece and put it in the guild's sample collection with enough information for another loom to reproduce it.
 
-Each delivery puts another part of that broadcast in someone's hands. The test at year end is an actual listening session. Follow a recording from the contributor through the edit and the running order to the sound coming out of the speakers.
-
-The project's earlier audiences have their own entrances. Supper hosts use Table Relay and report reviewers use SQL Studio. Roomtone's front door opens on the audio.
+Count progress in work someone can do with their hands. Today's proof is a draft that drives a loom guide. The year-end proof belongs on a table at the guild, beside the yarn and the finished cloth.

@@ -1,19 +1,18 @@
-# Roomtone roadmap
+# Shuttleloom roadmap
 
-The December 31 destination is a pop-up community radio station that a small crew can run offline. Each day has a listening test and a person who can use what shipped. [Vision](VISION.md)
+By December 31 a weaving guild should be able to make a physical sampler across two shifts and teach the same weave on a second loom. Each milestone ends with a job a different person can take on. [Vision](VISION.md)
 
-| Date | Who takes over | What they must be able to do |
+| Date | Who uses it | Acceptance at the workshop |
 | --- | --- | --- |
-| Dec 23, 2026 · in this checkout | The radio producer | Cut a voice and a bell into a short piece, loop harbor sound underneath and deliver a WAV. On a second machine, reopen the editable project, change the order and make a different master. |
-| Dec 24 · planned | The field reporter | Take a phone to an interview, record two takes, mark the usable quote and hand the recordings and marks to the producer. Hear that quote in the next cut. |
-| Dec 25 · planned | The assignment editor | Commission dispatches from two correspondents. Receive both recordings, audition their proposed cuts together and send the chosen lead story into production. |
-| Dec 26 · planned | The program director | Assemble a ten-minute edition from finished pieces, station IDs and a live link. Rehearse it against the clock and give the presenter a show cued to its opening sound. |
-| Dec 27 · planned | The presenter | Run the show through speakers. Start a piece, hold for a live guest, then bring in the next item on cue while the audience listens. |
-| Dec 28 · planned | The library listener | Walk up to an offline listening station, pick a neighborhood story, listen on headphones and leave the station ready for the next person. |
-| Dec 29 · planned | The venue sound operator | Put the presenter's live program on the venue's local network. Two listeners can join from ordinary phones and hear the next cue together with the room. |
-| Dec 30 · planned | The rebroadcast producer | Capture the show as it actually played, including the live guest. Cut a repeat edition from that recording and play it after the crew has gone home. |
-| Dec 31 · planned | The volunteer station crew | Carry a complete show to an offline venue. Switch to a second presenter's laptop mid-show, take a late field dispatch there and play the last item through the speakers exactly once. |
+| Dec 24, 2026 · in this checkout | Sample weaver | Change a threading and see the new interlacement. Set up a four-shaft loom from the draft. Weave six picks of Breakwater twill, save the project and hand it to someone who can start on pick seven, even after a different draft has been drawn for the next piece. |
+| Dec 25 · planned | Yarn-room steward | Kit two projects from the yarn actually on the shelf. Weigh the cones, allow for loom waste and divide the supply between the warps and shuttles. If both projects need the last of the flax, resize one and hand out two kits the room can fill. |
+| Dec 26 · planned | Warp-room volunteer | Start with cones of yarn, a reed and a target cloth size. Work through a winding session in counted bouts, then give the loom dresser a warp with a matching threading order. Check the physical end count against the plan. |
+| Dec 27 · planned | Loom dresser | Take a wound warp through the heddles and reed. Work a sequence of test lifts on the dressed loom. Use the lifted ends to locate one thread on the wrong shaft, correct it and give the weaver a checked warp. |
+| Dec 28 · planned | Weaving instructor and learner | Run a practice loom where a learner chooses the shafts and throws the shuttle. Weave a short motif from a supplied example, inspect a missed lift in the learner's own cloth and try it again. |
+| Dec 29 · planned | Cloth finisher | Measure the sampler on the loom, off the loom and after washing. Use the change in each direction to size a companion piece for a specified finished width and length. Put the revised warp into winding. |
+| Dec 30 · planned | Workshop coordinator | Run two occupied looms and a practice bench through a class change. Move a learner from practice to a dressed loom and give a relief weaver the piece already under way, with the right warp, yarn and next pick at each seat. |
+| Dec 31 · planned | The two shifts at a guild sample exchange | Prepare yarn, share a loom mid-repeat and finish the sampler. Attach the actual sett, measurements and yarn substitutions to the physical sample. A second team should be able to take the sample to another loom and weave its companion. |
 
-## Earlier products
+## How we got here
 
-v0.2.0 searched for small SQLite counterexamples. The reporting release desk grew out of that work. Table Relay later made rotating-table suppers the default. Both still have dedicated entry points and guides. [SQL Studio](docs/sql-studio.md) · [Table Relay](docs/table-relay.md)
+v0.2.0 found small SQLite fixtures that made two queries disagree. SQL Studio grew into a reporting release desk. Table Relay moved the project to community suppers and Roomtone to community radio. Their named commands live on. The default now belongs to the weaver at the loom.

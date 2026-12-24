@@ -23,7 +23,7 @@ def browser():
 
 @pytest.fixture
 def desk(browser, capsys):
-    assert main(["--no-browser"]) == 0
+    assert main(["radio", "--no-browser"]) == 0
     url = capsys.readouterr().out.split("Radio editor  ")[1].strip()
     with browser.new_context(offline=True) as context:
         page = context.new_page()

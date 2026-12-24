@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#234b48">
+  <title>Shuttleloom · Handweaving workbench</title>
+  <link rel="stylesheet" href="workbench.css">
+  <script defer src="draft.js"></script>
+  <script defer src="loom.js"></script>
+  <script defer src="cloth.js"></script>
+  <script defer src="workbench.js"></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="mast-inner">
+      <div class="brand"><span class="woven-mark" aria-hidden="true"></span><h1>Shuttleloom</h1></div>
+      <span class="purpose">Handweaving workbench</span>
+      <div class="file-actions">
+        <button id="open" type="button">Open project</button>
+        <input hidden id="project-file" type="file" accept=".shuttleloom,.json,application/json">
+        <button class="primary" id="save" type="button">Save project</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="workbench">
+    <nav class="modes" aria-label="Workbench">
+      <button id="mode-draft" aria-pressed="true">Drafting table</button>
+      <button id="mode-loom" aria-pressed="false">At the loom</button>
+    </nav>
+    <noscript>Enable JavaScript to draw a draft and follow its picks.</noscript>
+    <p role="status" id="notice"></p>
+
+    <div id="draft-view">
+      <div class="project-line">
+        <div class="project-name">
+          <label class="caption" for="title">Working draft</label>
+          <input id="title" aria-label="Draft name" maxlength="64" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="project-tools">
+          <button id="undo-edit" disabled>Undo edit</button>
+          <select id="starter" aria-label="Load a starter draft">
+            <option value="">Load a starter…</option>
+            <option value="twill">Breakwater twill</option>
+            <option value="plain">Gingham study</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="columns">
+        <section class="panel cloth-panel" aria-labelledby="cloth-title">
+          <div class="panel-head">
+            <h2 id="cloth-title">Cloth preview</h2>
+            <div class="switch" role="group" aria-label="Preview">
+              <button id="view-yarn" aria-pressed="true">Yarn</button>
+              <button id="view-structure" aria-pressed="false">Structure</button>
+            </div>
+          </div>
+          <figure>
+            <div class="cloth-stage">
+              <div class="cloth-holder"><canvas id="cloth" role="img" aria-label="Woven cloth"></canvas></div>
+              <span class="weft-axis">Picks ↑</span><span class="warp-axis">Ends →</span>
+            </div>
+            <figcaption><strong id="dimensions"></strong><span id="cloth-key">Face up · first pick at the bottom</span></figcaption>
+          </figure>
+          <div class="float-line">
+            <span class="caption">Longest face floats</span>
+            <div class="float-actions" role="group" aria-label="Locate the longest float">
+              <button id="warp-float" aria-pressed="false">Warp <b id="warp-length"></b></button>
+              <button id="weft-float" aria-pressed="false">Weft <b id="weft-length"></b></button>
+            </div>
+          </div>
+          <p class="help" id="float-position" aria-live="polite"></p>
+        </section>
+
+        <section class="panel draft-panel" aria-labelledby="repeat-title">
+          <div class="panel-head"><h2 id="repeat-title">Draft repeat</h2><span class="loom-type">4-shaft rising shed</span></div>
+          <div class="chart-tabs" role="group" aria-label="Edit a draft grid">
+            <button id="tab-warp" aria-pressed="true">Threading</button>
+            <button id="tab-tieup" aria-pressed="false">Tie-up</button>
+            <button id="tab-weft" aria-pressed="false">Treadling</button>
+          </div>
+          <p class="help" id="grid-help"></p>
+          <div class="grid-scroll"><table id="chart" class="peg-chart" aria-describedby="grid-help"></table></div>
+          <div class="length-actions" id="length-actions">
+            <button id="add-step"></button><button id="remove-step"></button>
+          </div>
+          <div class="repeat-inputs">
+            <label>Warp repeats <input id="across" type="number" min="1" max="12" step="1"></label>
+            <label>Weft repeats <input id="along" type="number" min="1" max="12" step="1"></label>
+          </div>
+          <div class="yarn-head"><h3>Yarn palette</h3><span class="help">Select a yarn to apply</span></div>
+          <div id="palette" class="palette" role="group" aria-label="Working yarn"></div>
+          <details class="yarn-edit"><summary>Edit selected yarn</summary>
+            <div class="yarn-fields">
+              <label>Yarn name <input id="yarn-name" maxlength="24"></label>
+              <label>Yarn color <input id="yarn-color" type="color"></label>
+            </div>
+          </details>
+        </section>
+      </div>
+    </div>
+
+    <div id="loom-view" hidden>
+      <div class="project-line">
+        <div class="project-name"><p class="caption" id="loom-label">Loom setup</p><h2 id="loom-title"></h2></div>
+        <button id="clear-piece" hidden>Clear loom</button>
+      </div>
+      <div class="columns loom-columns">
+        <section class="cue-panel" aria-label="Weaving guide">
+          <div aria-live="polite" aria-atomic="true">
+            <p class="caption" id="cue-count"></p>
+            <h3 id="cue-title"></h3>
+            <p id="cue-detail"></p>
+            <div id="cue-yarn" hidden><span id="cue-swatch" class="chip"></span><span id="cue-yarn-name"></span></div>
+          </div>
+          <progress id="woven" aria-label="Woven picks" value="0" max="1"></progress>
+          <p id="progress-text"></p>
+          <div class="cue-actions">
+            <button class="action" id="start">Start weaving</button>
+            <button class="action" id="mark" hidden>Mark pick woven</button>
+            <button id="undo-pick" hidden>Undo last pick</button>
+          </div>
+          <p id="shed-problem" class="warning" role="status"></p>
+        </section>
+        <section class="panel setup-panel" aria-labelledby="setup-title">
+          <h2 id="setup-title">Warp setup</h2>
+          <p id="thread-order"></p>
+          <ol id="threading" class="thread-strip" aria-label="Thread one warp repeat from left to right"></ol>
+          <p class="small" id="end-counts"></p>
+          <p class="small" id="heddle-counts"></p>
+          <h3>Treadle ties</h3>
+          <table class="ties"><thead><tr><th scope="col">Treadle</th><th scope="col">Raise shafts</th></tr></thead><tbody id="ties"></tbody></table>
+        </section>
+      </div>
+    </div>
+    <footer id="storage-note">Save a project to keep your place after closing this tab.</footer>
+  </main>
+</body>
+</html>

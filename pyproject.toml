@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "one-row-apart"
 version = "0.5.0.dev0"
-description = "Cut recordings, mix a sound bed and master short community radio pieces offline with Roomtone."
+description = "Design woven cloth and work a four-shaft loom pick by pick with Shuttleloom."
 readme = "README.md"
 requires-python = ">=3.11"
 license = {file = "LICENSE"}
@@ -24,7 +24,7 @@ package-dir = {"one_row_apart" = "src/one_row_apart", "one_row_apart.cases" = "c
 packages = ["one_row_apart", "one_row_apart.cases"]
 
 [tool.setuptools.package-data]
-"one_row_apart" = ["roomtone_assets/*", "table_relay_assets/*", "studio_assets/*"]
+"one_row_apart" = ["shuttleloom_assets/*", "roomtone_assets/*", "table_relay_assets/*", "studio_assets/*"]
 "one_row_apart.cases" = ["*.json"]
 
 [tool.pytest.ini_options]
