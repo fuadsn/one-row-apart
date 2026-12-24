@@ -1,46 +1,46 @@
-# Shuttleloom
+# Stillturn
 
-Design a piece of cloth, then take it to a four-shaft loom. Shuttleloom lets a handweaver thread the warp, tie shafts to treadles and see which yarn comes to the surface at every crossing. For each pick, the loom guide shows which treadle to press, which shafts to raise and which yarn to put in the shuttle. A second weaver can pick up halfway through a repeat.
+Make a stop-motion film on your kitchen table. Put a paper plane in front of the camera, take a frame, and move it a little. Stillturn lets you line up each pose against the last one and hold the landing as long as it needs. The film you give your audience is also the file another animator can open and edit.
 
-<img src="docs/breakwater-twill.png" width="384" alt="Breakwater twill drawn from its draft. Narrow madder stripes run through a petrol warp, with flax and sage crossing in stepped diamonds.">
+<img src="docs/air-mail.png" width="480" height="320" alt="A folded coral and cream paper plane flies over a row of rooftops toward a yellow sun.">
 
-*Breakwater twill, the opening draft. The 48 warp ends run vertically. The first of its 36 weft picks runs along the bottom.*
+*Air Mail* is an actual Stillturn export. Its eight poses play for twelve ticks at eight frames per second. Download the original PNG and choose **Open film** to take it apart. [Air Mail](docs/air-mail.png)
 
-## Open the workbench
+## Open the camera desk
 
-Open the workbench file in a browser. The draft, cloth preview and loom guide all run from disk with the network off. [Open Shuttleloom](src/one_row_apart/shuttleloom_assets/index.html)
+From a local checkout, open the desk file in a browser. The camera, filmstrip and export run on your device. [Open Stillturn](src/one_row_apart/stillturn_assets/index.html)
 
-Or install the launcher with Python 3.11 or newer and run it from any directory.
+For the installed launcher, use Python 3.11 or newer.
 
 ```sh
 python3 -m pip install -e .
 one-row-apart
 ```
 
-`one-row-apart weave` opens the same workbench. Add `--no-browser` to print the local file URL.
+`one-row-apart animate` opens the same desk. Use `one-row-apart --no-browser` to print its local file URL.
 
-## Try the first shift
+## Make the landing last
 
-1. On the **Drafting table**, choose **Structure**. In **Threading**, move the first end from shaft 1 to shaft 3. The bottom-left crossing changes from raised warp to exposed weft. Choose **Undo edit** to restore the sample.
-2. Choose **Warp 3 picks** under **Longest face floats**. The outline marks end 4 where it passes over picks 3 through 5. Switch back to **Yarn** to see that stretch in color.
-3. Open **At the loom**. Thread the twelve ends in the displayed order four times, giving 40 petrol and 8 madder ends. Connect the treadles as shown. Choose **Start weaving**. For pick 1, press treadle 1, raise shafts 1 and 2 and throw the flax weft. Choose **Mark pick woven** after each throw.
-4. After six picks, return to **Drafting table** and load **Gingham study** for the next piece. Choose **Save project**. Open the downloaded `.shuttleloom` file on a second computer with Shuttleloom. **At the loom** resumes Breakwater at pick 7, with treadle 1 and flax. **Drafting table** holds Gingham.
+1. Press **Play loop** to screen *Air Mail*. Stop playback and select frame 8 in the filmstrip. Its exposure is four ticks, or half a second.
+2. Change **Selected exposure** to 8. The film now lasts two seconds. **Film speed** changes the pace of the whole film. **Move earlier**, **Move later** and **Remove frame** act on the selected picture. **Undo edit** restores the last edit.
+3. Choose **Save film**. Open the downloaded PNG in a browser to screen it. On a second device running Stillturn, choose **Open film** and select frame 8. Its eight-tick hold is there to edit again.
 
-## Draft and weave your own sample
+## Shoot your own
 
-- Name the working draft. The **Threading** grid assigns each warp end to a shaft. **Tie-up** sets the shafts raised by each of four treadles. **Treadling** chooses the treadle for each weft pick. Both sequences read from left to right in working order. A filled tie-up square means that shaft rises. [Guide to reading weaving drafts](https://schachtspindle.com/blogs/faqs/what-is-a-weaving-draft-and-how-do-i-use-it)
-- Choose one of the four yarns and click a yarn square beneath an end or pick to apply it. **Edit selected yarn** changes its name and dye color throughout the draft. Add or remove ends and picks to change the repeat. A repeat supports 1–16 positions in each direction and can run 1–12 times across and along.
-- The preview shows the face of the whole piece. Warp floats count consecutive picks under one raised end. Weft floats count consecutive ends under one passing pick. Both measurements span internal repeat boundaries and stop at the cloth edges.
-- **At the loom** gives the threading order, end counts by yarn, heddle counts and treadle ties. If a used treadle raises every threaded end or none of them, the guide identifies it so you can open a shed before starting. **Start weaving** fixes the draft for that piece. Further design edits belong to the next piece.
-- **Undo last pick** backs up one throw, including after the last pick. **Save project** carries both drafts and the exact woven count in one file. Reloading normally restores the current tab. Save the file before closing the tab, moving to another loom or clearing a piece.
+- Choose **New film** and give it a title. **Start camera** asks the browser to use your camera. Take a frame, turn on **Onion skin**, then move the object. A faint copy of the last capture helps you judge the distance. **Take frame** records the clean camera picture. **Stop camera** releases the device.
+- **Add photos** brings in JPEG, PNG or WebP stills from a phone or camera. The pictures append in file-picker order. The entire image fits inside a 480 × 320 frame, with a dark matte around narrower or wider shots. Select any two consecutive poses in turn, or enable **Onion skin** while editing to compare them on the same screen.
+- A film holds up to 72 pictures. Each exposure lasts 1–24 ticks, at a film speed of 1–24 fps. Imported photos may be up to 20 MiB each.
+- Save before closing the tab. The looping PNG contains the film-resolution pictures, title and timings. Keep the downloaded original for editing. **Open film** reads Stillturn exports. For an individual photo, use **Add photos**. The file uses standard animation frames and delays. [PNG animation format](https://www.w3.org/TR/png-3/)
+- Use a browser with Canvas, image decoding and Compression Streams support. When a browser or device cannot supply a camera, the photo workflow works from disk with the network off.
 
 ## Earlier tools
 
 | Command | What it opens |
 | --- | --- |
-| `one-row-apart radio` | Roomtone, the offline community radio editor. [Radio guide](docs/roomtone.md) |
+| `one-row-apart weave` | Shuttleloom, the four-shaft handweaving workbench. [Weaving guide](docs/shuttleloom.md) |
+| `one-row-apart radio` | Roomtone, the community radio editor. [Radio guide](docs/roomtone.md) |
 | `one-row-apart host` | Table Relay, the rotating-table supper board. [Host guide](docs/table-relay.md) |
-| `one-row-apart studio` | SQL Studio for query reviews, metric sign-off and branch impact. The original search and replay commands are also available. [SQL guide](docs/sql-studio.md) |
+| `one-row-apart studio` | SQL Studio for query reviews, metric sign-off and branch impact. The original search and replay commands also run by name. [SQL guide](docs/sql-studio.md) |
 
 ## Development
 
@@ -49,6 +49,6 @@ python3 -m pip install -e '.[test]'
 python3 -m pytest -q
 ```
 
-With Node.js 18+ on PATH, pytest exercises the weaving, audio and seating engines. The optional `browser-test` extra and Chromium drive the workbench from its local file, inspect the cloth pixels and transfer a piece between two offline browser sessions. [Roadmap](ROADMAP.md)
+Node.js 18+ runs the film engine and file-handoff tests. The optional `browser-test` extra and Chromium exercise the shooting and editing controls offline. [Roadmap](ROADMAP.md)
 
 MIT © 2026 Fuad Sanin. [License](LICENSE)

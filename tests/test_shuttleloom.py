@@ -1,4 +1,4 @@
-"""The default entrance and a two-weaver handoff from separate working directories."""
+"""The named weaving entrance and a two-weaver handoff from separate working directories."""
 
 import json
 import shutil
@@ -13,14 +13,13 @@ import pytest
 from one_row_apart.cli import main
 
 
-def test_default_and_weave_open_the_complete_local_workbench(tmp_path, monkeypatch, capsys):
+def test_weave_opens_the_complete_local_workbench(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     opened = []
     monkeypatch.setattr(webbrowser, "open", opened.append)
-    for args in ([], ["weave"]):
-        assert main(args) == 0
-        assert "Shuttleloom" in capsys.readouterr().out
-    assert len(opened) == 2 and opened[0] == opened[1]
+    assert main(["weave"]) == 0
+    assert "Shuttleloom" in capsys.readouterr().out
+    assert len(opened) == 1
     url = urlparse(opened[0])
     assert url.scheme == "file"
     page = Path(url2pathname(url.path))
@@ -29,10 +28,9 @@ def test_default_and_weave_open_the_complete_local_workbench(tmp_path, monkeypat
     for asset in ("workbench.css", "draft.js", "loom.js", "cloth.js", "workbench.js"):
         assert f'"{asset}"' in html
         assert page.with_name(asset).is_file()
-    for args in (["--no-browser"], ["weave", "--no-browser"]):
-        assert main(args) == 0
-        assert "Weaving workbench  " + opened[0] in capsys.readouterr().out
-    assert len(opened) == 2
+    assert main(["weave", "--no-browser"]) == 0
+    assert "Weaving workbench  " + opened[0] in capsys.readouterr().out
+    assert len(opened) == 1
     assert list(tmp_path.iterdir()) == []
 
 

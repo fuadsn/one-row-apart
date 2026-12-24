@@ -21,7 +21,7 @@ def browser():
 
 @pytest.fixture
 def bench(browser, capsys):
-    assert main(["--no-browser"]) == 0
+    assert main(["weave", "--no-browser"]) == 0
     url = capsys.readouterr().out.split("Weaving workbench  ")[1].strip()
     with browser.new_context(offline=True) as context:
         page = context.new_page()

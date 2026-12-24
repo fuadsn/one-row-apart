@@ -2,9 +2,16 @@
 
 ## Unreleased
 
+### Stillturn · 2026-12-24
+
+- Running `one-row-apart` opens a tabletop stop-motion camera for animators. The desk opens with *Air Mail*, an eight-pose paper flight ready to screen and recut. [Play the film](docs/air-mail.png)
+- Capture stills from a live camera or bring in a sequence of photos. Onion skin overlays the last pose in the viewfinder. Set the exposure of each frame, reorder the filmstrip and screen the result at the chosen frame rate.
+- Save a looping, full-color animated PNG. A second animator can open the same file offline, recover every film-resolution picture and exposure, and cut a different ending.
+- The weaving workbench opens with `one-row-apart weave`. [Weaving guide](docs/shuttleloom.md)
+
 ### Shuttleloom · 2026-12-24
 
-- Running `one-row-apart` opens an offline handweaving workbench. Its first draft, **Breakwater twill**, draws 48 warp ends and 36 weft picks from a four-shaft rising-shed tie-up.
+- Shuttleloom introduced an offline handweaving workbench. Its first draft, **Breakwater twill**, draws 48 warp ends and 36 weft picks from a four-shaft rising-shed tie-up.
 - Edit the threading, tie-up, treadling and yarns. Inspect the cloth in color or trace its structure. Select a face float to locate the longest stretch of exposed warp or weft, including across repeat boundaries.
 - Dress a loom from the threading order, yarn counts, heddle counts and treadle ties. Start a piece to fix its draft, then follow the shaft and yarn instructions for each pick. Undo a throw or hand off a saved project with the current piece, its pick count and the next working draft.
 - The radio editor has its own entrance at `one-row-apart radio`. [Roomtone guide](docs/roomtone.md)

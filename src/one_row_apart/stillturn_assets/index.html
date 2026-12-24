@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#182d2b">
+  <title>Stillturn · Tabletop stop motion</title>
+  <link rel="stylesheet" href="desk.css">
+  <script defer src="reel.js"></script>
+  <script defer src="apng.js"></script>
+  <script defer src="starter.js"></script>
+  <script defer src="desk.js"></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="identity"><span class="film-mark" aria-hidden="true"></span><h1>Stillturn</h1><span class="tag">Tabletop stop motion</span></div>
+    <nav aria-label="Film files">
+      <button id="new">New film</button>
+      <button id="open">Open film</button>
+      <button id="save" class="primary">Save film <span aria-hidden="true">↓</span></button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="title-row">
+      <label class="title-field"><span class="label">Film title</span><input id="title" value="Air Mail" maxlength="100" autocomplete="off"></label>
+      <p id="stats" class="stats"></p>
+    </div>
+
+    <div class="table">
+      <section class="monitor" aria-label="Viewfinder">
+        <div class="monitor-head"><span id="mode">Frame viewer</span><span>480 × 320</span></div>
+        <div class="screen">
+          <canvas id="stage" width="480" height="320" aria-label="Current film image"></canvas>
+          <p id="empty" hidden>Add photos or take your first frame.</p>
+        </div>
+        <div class="transport">
+          <button id="play" class="play"><span id="play-symbol" aria-hidden="true">▶</span> <span id="play-label">Play loop</span></button>
+          <output id="counter" aria-live="off"></output>
+        </div>
+      </section>
+
+      <aside class="tools" aria-label="Shooting and timing">
+        <section>
+          <h2>Shoot a pose</h2>
+          <p>Add pictures in sequence, or move the set a little between camera takes.</p>
+          <div class="actions"><button id="photos" class="dark">Add photos</button><button id="camera">Start camera</button></div>
+          <button id="shutter" class="shutter" hidden><span aria-hidden="true">●</span> Take frame</button>
+          <label class="onion"><input type="checkbox" id="onion"> Onion skin</label>
+          <p class="hint">Overlay the previous pose to line up the next one.</p>
+        </section>
+        <section>
+          <h2>Timing</h2>
+          <div class="timing"><label for="fps">Film speed</label><div><input type="number" id="fps" min="1" max="24" step="1" value="8"><span>fps</span></div></div>
+          <div class="timing"><label for="hold">Selected exposure</label><div><input type="number" id="hold" min="1" max="24" step="1"><span>ticks</span></div></div>
+          <p class="hint">One tick lasts one frame at the chosen speed.</p>
+        </section>
+      </aside>
+    </div>
+
+    <section class="edit" aria-labelledby="strip-title">
+      <div class="strip-head"><h2 id="strip-title">Filmstrip</h2>
+        <div class="actions" aria-label="Edit selected frame"><button id="earlier">Move earlier</button><button id="later">Move later</button><button id="remove">Remove frame</button><button id="undo">Undo edit</button></div>
+      </div>
+      <div id="strip" class="strip" role="group" aria-label="Frames in screening order"></div>
+    </section>
+    <footer><p id="notice" role="status"></p><p>Save film downloads an editable animated PNG.</p></footer>
+  </main>
+  <input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+  <input type="file" id="film-file" accept=".png,.apng,image/png,image/apng" hidden>
+  <video id="feed" autoplay muted playsinline hidden></video>
+  <noscript>Enable JavaScript to capture and animate frames in Stillturn.</noscript>
+</body>
+</html>

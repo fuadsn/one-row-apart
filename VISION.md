@@ -1,11 +1,11 @@
-# Shuttleloom
+# Stillturn
 
-A handweaver sits down at a guild loom that someone else threaded yesterday. There are four shafts, four treadles and a half-woven sample. The person taking the next shift needs to know which yarn to put in the shuttle, which shafts to lift and exactly where to start. Shuttleloom should let them throw the next pick with confidence.
+Set a paper plane on the kitchen table. Take a picture, move it the width of a fingernail, and take another. When the plane finally clears the rooftops, the filmmaker should be able to hold it in the air for a beat and show the flight to someone across the room.
 
-The unit of work is a piece of cloth. At the workbench, a weaver changes the threading, ties shafts to treadles and decides the order of the weft. The cloth on screen comes from those decisions. At the loom, the weaver works from a fixed copy, marks each completed pick and can hand the piece to someone else mid-repeat. Both people can work offline.
+Stillturn is for tabletop animators and the people who teach them. The basic unit is a photographed pose. An animator can see a trace of the last pose through the camera, decide how far the next one should move, and give each pose time on screen. A film leaves the table as an animated image. The very same file can come back for a reshoot.
 
-## By December 31
+## By December 31, 2026
 
-A guild member should be able to bring yarn to a workshop, prepare a warp, weave part of a sampler and leave the loom for the afternoon group. A second member should be able to finish the physical piece and put it in the guild's sample collection with enough information for another loom to reproduce it.
+A library should be able to turn a few tables into a tiny animation festival. One group builds a set and shoots the opening, another directs the next scene, and a projectionist screens the finished program on a disconnected laptop. Judge the work by what moves on that screen and by whether a second group can take a film apart and change its ending.
 
-Count progress in work someone can do with their hands. Today's proof is a draft that drives a loom guide. The year-end proof belongs on a table at the guild, beside the yarn and the finished cloth.
+The first piece of that festival is here today. One table can shoot, edit and screen a complete silent loop.

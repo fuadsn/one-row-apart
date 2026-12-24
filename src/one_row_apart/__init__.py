@@ -1,1 +1,1 @@
-"""Shuttleloom, an offline handweaving workbench and pick-by-pick loom guide."""
+"""Stillturn, an offline camera and editing table for stop-motion filmmakers."""
