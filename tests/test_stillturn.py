@@ -32,14 +32,14 @@ class LocalAssets(HTMLParser):
             self.names.append(attrs["href"])
 
 
-def test_default_named_and_headless_launchers_locate_the_complete_desk(tmp_path, monkeypatch, capsys):
+def test_animate_launcher_locates_the_complete_desk(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     opened = []
     monkeypatch.setattr(webbrowser, "open", opened.append)
-    for args in ([], ["animate"], ["--no-browser"], ["animate", "--no-browser"]):
+    for args in (["animate"], ["animate", "--no-browser"]):
         assert main(args) == 0
         assert capsys.readouterr().out == f"Stillturn · Tabletop stop motion\nCamera desk  {opened[0]}\n"
-    assert opened == [opened[0], opened[0]]
+    assert len(opened) == 1
     url = urlparse(opened[0])
     assert url.scheme == "file"
     page = Path(url2pathname(url.path))

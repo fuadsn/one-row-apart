@@ -1,1 +1,1 @@
-"""Stillturn, an offline camera and editing table for stop-motion filmmakers."""
+"""Pennyfold, an offline pocket gamebook press for writers and readers."""

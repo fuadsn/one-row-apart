@@ -2,9 +2,16 @@
 
 ## Unreleased
 
+### Pennyfold · 2026-12-25
+
+- Running `one-row-apart` now opens a pocket gamebook for library zine clubs. In *The Night Post*, the reader carries a blue envelope to one of three endings. Taking the tram changes which door opens on the lamp stairs. [Printable first edition](docs/the-night-post.pdf)
+- Write a cover and seven passages, link them with choices and decide where readers must show or turn their coin. Retracing a choice restores the coin side. Save an unfinished book and reopen it on another writer’s laptop.
+- The press follows each reachable page and coin side, finds routes that strand a reader and checks that the type fits the selected paper. It lays out a complete eight-page book with a centre slit on one A4 or US Letter sheet. The print copy travels as a self-contained HTML file.
+- Stillturn opens with `one-row-apart animate`. [Filmmaking guide](docs/stillturn.md)
+
 ### Stillturn · 2026-12-24
 
-- Running `one-row-apart` opens a tabletop stop-motion camera for animators. The desk opens with *Air Mail*, an eight-pose paper flight ready to screen and recut. [Play the film](docs/air-mail.png)
+- Stillturn introduced a tabletop stop-motion camera for animators. The desk opens with *Air Mail*, an eight-pose paper flight ready to screen and recut. [Play the film](docs/air-mail.png)
 - Capture stills from a live camera or bring in a sequence of photos. Onion skin overlays the last pose in the viewfinder. Set the exposure of each frame, reorder the filmstrip and screen the result at the chosen frame rate.
 - Save a looping, full-color animated PNG. A second animator can open the same file offline, recover every film-resolution picture and exposure, and cut a different ending.
 - The weaving workbench opens with `one-row-apart weave`. [Weaving guide](docs/shuttleloom.md)

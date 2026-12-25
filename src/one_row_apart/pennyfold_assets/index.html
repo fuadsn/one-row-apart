@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pennyfold · Pocket gamebook press</title>
+  <link rel="stylesheet" href="bindery.css">
+  <style id="paper-format">@page { size: 297mm 210mm; margin: 0; }</style>
+  <script defer src="book.js"></script>
+  <script defer src="night-post.js"></script>
+  <script defer src="press.js"></script>
+  <script defer src="bindery.js"></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="brand"><h1>Pennyfold</h1><p>Pocket gamebook press</p></div>
+    <nav aria-label="Workshop">
+      <button data-view="read" aria-pressed="true">Read</button>
+      <button data-view="write" aria-pressed="false">Write</button>
+      <button data-view="print" aria-pressed="false">Print</button>
+    </nav>
+  </header>
+  <main>
+    <section id="read" aria-label="Read the book">
+      <div class="mat">
+        <div class="spread">
+          <div class="cover">
+            <div class="imprint">Pennyfold pocket books</div>
+            <h2 id="cover-title"></h2><p id="cover-byline"></p>
+            <div class="cover-rule" aria-hidden="true"><span>◐</span></div>
+            <p class="setup" id="cover-setup"></p>
+          </div>
+          <article class="reading-page" aria-labelledby="passage-title">
+            <div class="folio"><span id="page-number"></span><span id="coin" class="coin"></span></div>
+            <h2 id="passage-title" tabindex="-1"></h2><p id="passage-body"></p>
+            <div id="reading-choices"></div>
+          </article>
+        </div>
+      </div>
+      <div class="reading-tools">
+        <div><span class="field-name">Your route</span><div id="trail" aria-label="Pages visited"></div></div>
+        <div class="actions"><button id="back">Back one choice</button><button id="restart">Start over</button></div>
+      </div>
+    </section>
+    <section id="write" aria-labelledby="write-title" hidden>
+      <div class="section-head"><h2 id="write-title">Write a pocket book</h2>
+        <div class="actions"><button id="new">New book</button><button id="open">Open draft</button>
+          <button class="primary" id="save">Save draft</button></div>
+      </div>
+      <input type="file" id="draft-file" accept=".json,.pennyfold" hidden>
+      <div class="work-grid">
+        <section class="card">
+          <h3>Cover</h3>
+          <label>Book title<input id="book-title" type="text"></label>
+          <label>Byline<input id="byline" type="text"></label>
+          <label>Starting coin<select id="start-side"><option value="heads">Heads up</option><option value="tails">Tails up</option></select></label>
+          <p class="note">Page 2 opens the story. Each choice can test the coin, turn it over and send the reader to another page.</p>
+        </section>
+        <section class="card">
+          <label>Passage to edit<select id="edit-page"></select></label>
+          <label>Passage title<input id="edit-title" type="text"></label>
+          <label>Passage text<textarea id="edit-body" rows="4"></textarea></label>
+          <div class="choice-header"><h3>Choices</h3><button id="add-choice">Add choice</button></div>
+          <div id="edit-choices"></div>
+        </section>
+      </div>
+    </section>
+    <section id="print" aria-labelledby="press-title" hidden>
+      <div class="section-head"><h2 id="press-title">Put it on paper</h2>
+        <label class="stock-label">Paper size<select id="stock"><option value="a4">A4</option><option value="letter">US Letter</option></select></label>
+      </div>
+      <div class="press-grid">
+        <div>
+          <div class="sheet-mat"><div id="sheet-port"></div></div>
+          <h3 class="fold-title">Fold the book</h3>
+          <ol class="fold-steps">
+            <li>Print one-sided in landscape at 100%. Crease and reopen along all four dashed folds.</li>
+            <li>Cut the solid line across the two middle panels. Fold the sheet lengthwise with the print facing out.</li>
+            <li>Push the short ends together until the slit opens into a diamond. Close it into a cross and wrap the pages around with the cover in front.</li>
+          </ol>
+        </div>
+        <section class="card proof">
+          <h3>Press check</h3><p id="proof-summary" aria-live="polite"></p><ul id="issues"></ul>
+          <button class="primary" id="print-sheet" disabled>Print sheet</button>
+          <button id="download-sheet" disabled>Download print sheet</button>
+        </section>
+      </div>
+    </section>
+    <p id="message" role="status"></p>
+  </main>
+</body>
+</html>

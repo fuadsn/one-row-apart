@@ -1,4 +1,4 @@
-"""Stillturn turns tabletop photos into editable stop-motion films."""
+"""Pennyfold turns one sheet of paper into a playable pocket gamebook."""
 
 import argparse
 import json
@@ -26,15 +26,17 @@ def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(
         prog="one-row-apart", usage="%(prog)s [-h] [COMMAND ...]",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        description=__doc__ + "\nRun one-row-apart to shoot, time and screen a silent loop.",
-        epilog="Earlier tools\n  weave   Shuttleloom handweaving workbench\n  radio   Roomtone community radio editor"
+        description=__doc__ + "\nRun one-row-apart to read, write and print an eight-page adventure.",
+        epilog="Earlier tools\n  animate Stillturn stop-motion camera\n  weave   Shuttleloom handweaving workbench\n  radio   Roomtone community radio editor"
                "\n  host    Table Relay supper seating\n  studio  SQL review workspace"
                "\n  check, impact, response, review, find, demo, replay, bench"
                "\n  Use one-row-apart COMMAND --help for an individual tool.",
     )
     commands = root.add_subparsers(prog=root.prog, dest="command", required=True,
-                                   title="Filmmaking", metavar="COMMAND")
-    animate = commands.add_parser("animate", help="open Stillturn, the stop-motion camera (default)")
+                                   title="Pocket gamebooks", metavar="COMMAND")
+    fold = commands.add_parser("fold", help="open Pennyfold, the pocket gamebook press (default)")
+    fold.add_argument("--no-browser", action="store_true", help="print the local book URL and exit")
+    animate = commands.add_parser("animate", description="Open the Stillturn stop-motion camera.")
     animate.add_argument("--no-browser", action="store_true", help="print the local camera desk URL and exit")
     weave = commands.add_parser("weave", description="Open the Shuttleloom handweaving workbench.")
     weave.add_argument("--no-browser", action="store_true", help="print the local workbench URL and exit")
@@ -102,11 +104,14 @@ def run_search(problem, opts, directory, transport):
 def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or args == ["--no-browser"]:
-        args.insert(0, "animate")
+        args.insert(0, "fold")
     elif args[0].startswith("-") and args[0] not in {"-h", "--help"}:
         args.insert(0, "find")
     opts = parser().parse_args(args)
     try:
+        if opts.command == "fold":
+            return open_page("pennyfold_assets", "Pennyfold · Pocket gamebook press", "Pocket book",
+                             open_browser=not opts.no_browser)
         if opts.command == "animate":
             return open_page("stillturn_assets", "Stillturn · Tabletop stop motion", "Camera desk",
                              open_browser=not opts.no_browser)
