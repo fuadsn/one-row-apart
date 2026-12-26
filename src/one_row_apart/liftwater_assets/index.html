@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#173c38">
+  <title>Liftwater · Working canal model</title>
+  <link rel="stylesheet" href="exhibit.css">
+  <script defer src="canal.js"></script>
+  <script defer src="crossings.js"></script>
+  <script defer src="section.js"></script>
+  <script defer src="exhibit.js"></script>
+</head>
+<body>
+<header class="mast">
+  <div class="mast-inner">
+    <div class="identity">
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <h1>Liftwater</h1><span class="kind">Working canal model</span>
+    </div>
+    <div class="picker"><label for="course">Crossing</label><select id="course">
+      <option value="alder">Alder Cut</option><option value="market">Market Morning</option>
+    </select></div>
+  </div>
+</header>
+<main>
+  <div class="opening">
+    <div><h2 id="course-title">Alder Cut</h2><p id="brief"></p></div>
+    <dl class="counters">
+      <div><dt>Boats delivered</dt><dd id="score-boats"></dd></div>
+      <div><dt>Upper water drawn</dt><dd id="score-water"></dd></div>
+    </dl>
+  </div>
+  <div class="deck">
+    <section class="model" aria-label="Canal model">
+      <div class="model-bar">
+        <h3 id="model-mode">Live crossing</h3>
+        <div class="clock-tools" id="clock-tools">
+          <button id="clock" type="button">Pause clock</button>
+          <button id="step" type="button">Step</button>
+        </div>
+        <span id="moment" hidden></span>
+      </div>
+      <div class="cutaway">
+        <canvas id="section" width="960" height="411" role="img" aria-label="Canal lock in side view" aria-describedby="model-reading">
+          The gauges below describe the water and boats in this model.
+        </canvas>
+      </div>
+      <div class="meters" id="model-reading">
+        <div><span>Chamber rise</span><strong id="chamber-reading"></strong><progress id="chamber-meter" aria-label="Chamber rise in metres" max="4"></progress></div>
+        <div><span>Side pond</span><strong id="pond-reading"></strong><progress id="pond-meter" aria-label="Side pond storage in cubic metres" max="80"></progress></div>
+        <div><span>Released below</span><strong id="released-reading"></strong></div>
+      </div>
+    </section>
+    <section class="panel" id="operating" aria-labelledby="controls-title">
+      <div class="panel-heading"><h3 id="controls-title">Lock controls</h3><button type="button" class="text-button" id="restart">Start over</button></div>
+      <fieldset><legend>Water paddles</legend><div class="paddles">
+        <button id="drain" type="button" data-command="drain">Drain to lower canal</button>
+        <button id="pond" type="button" data-command="pond">Exchange with side pond</button>
+        <button id="fill" type="button" data-command="fill">Fill from upper canal</button>
+      </div></fieldset>
+      <fieldset><legend>Gates</legend><div class="gates">
+        <button id="lower-gate" type="button" data-command="lower-gate">Open lower gate</button>
+        <button id="upper-gate" type="button" data-command="upper-gate">Open upper gate</button>
+      </div></fieldset>
+      <fieldset><legend>Boat passage</legend><button class="primary move" type="button" id="move" data-command="move">Move boat</button></fieldset>
+      <p id="guidance" role="status" class="guidance"></p>
+    </section>
+    <section class="panel replay" id="watching" aria-labelledby="replay-title" hidden>
+      <div class="panel-heading"><h3 id="replay-title">Direct run</h3></div>
+      <p id="replay-caption"></p>
+      <label for="timeline">Replay position</label><input id="timeline" type="range" min="0" value="0" step="1">
+      <div class="transport">
+        <button type="button" id="back">Previous step</button><button type="button" id="forward">Next step</button>
+      </div>
+      <button type="button" id="play">Play replay</button>
+      <div class="fork"><button type="button" class="primary" id="fork">Take over here</button>
+        <p>Keep the water, boats and moves up to this moment. Try your own next move.</p>
+      </div>
+      <button type="button" id="return" class="text-button">Return to live crossing</button>
+    </section>
+  </div>
+  <div class="lower-deck">
+    <section class="traffic" aria-labelledby="traffic-title">
+      <h3 id="traffic-title">Boat traffic</h3>
+      <table><thead><tr><th scope="col">Boat</th><th scope="col">Passage</th><th scope="col">Position</th></tr></thead><tbody id="boats"></tbody></table>
+    </section>
+    <section class="runs" aria-labelledby="runs-title">
+      <h3 id="runs-title">Compare crossings</h3>
+      <div class="run"><div><strong>Direct run</strong><p id="reference-use"></p></div><button type="button" id="reference">Watch direct run</button></div>
+      <div class="run"><div><strong>Your last run</strong><p id="last-use">Deliver every boat to record a crossing.</p></div><button type="button" id="last" hidden>Watch last run</button></div>
+    </section>
+  </div>
+  <details class="guide"><summary>How the lock works</summary>
+    <p>Both canals stay at a fixed level. The chamber rises four metres between them. Close the gates and open a water paddle to change its level. When the chamber matches a canal, its gate can open and a boat can pass.</p>
+    <p>The side pond and chamber have equal floor areas. Connecting them shares water until their levels meet. On the way down, store some water in the pond. On the way up, let some flow back before drawing fresh water. The gauges count volume above the low-water line.</p>
+    <p>Pause the clock and use <b>Step</b> to advance one movement. You can shut a working paddle between steps. Choose a recorded crossing to wind back or take over while water or a boat is moving.</p>
+  </details>
+  <noscript>Enable JavaScript to operate the canal model offline.</noscript>
+</main>
+</body>
+</html>

@@ -1,4 +1,4 @@
-"""Pennyfold turns one sheet of paper into a playable pocket gamebook."""
+"""Liftwater is a working canal lock for visitors to operate and experiment with."""
 
 import argparse
 import json
@@ -24,17 +24,19 @@ from .table_relay import open_board
 
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(
-        prog="one-row-apart", usage="%(prog)s [-h] [COMMAND ...]",
+        prog="one-row-apart", usage="%(prog)s [-h | --no-browser]\n       %(prog)s COMMAND ...",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        description=__doc__ + "\nRun one-row-apart to read, write and print an eight-page adventure.",
-        epilog="Earlier tools\n  animate Stillturn stop-motion camera\n  weave   Shuttleloom handweaving workbench\n  radio   Roomtone community radio editor"
+        description=__doc__ + "\nRun one-row-apart to take the controls at Alder Cut, or use --no-browser to print the exhibit URL.",
+        epilog="Earlier tools\n  fold    Pennyfold pocket gamebook press\n  animate Stillturn stop-motion camera\n  weave   Shuttleloom handweaving workbench\n  radio   Roomtone community radio editor"
                "\n  host    Table Relay supper seating\n  studio  SQL review workspace"
                "\n  check, impact, response, review, find, demo, replay, bench"
                "\n  Use one-row-apart COMMAND --help for an individual tool.",
     )
     commands = root.add_subparsers(prog=root.prog, dest="command", required=True,
-                                   title="Pocket gamebooks", metavar="COMMAND")
-    fold = commands.add_parser("fold", help="open Pennyfold, the pocket gamebook press (default)")
+                                   title="Canal exhibit", metavar="COMMAND")
+    canal = commands.add_parser("canal", help="operate Liftwater's offline canal model (default)")
+    canal.add_argument("--no-browser", action="store_true", help="print the local exhibit URL and exit")
+    fold = commands.add_parser("fold", description="Open Pennyfold, the pocket gamebook press.")
     fold.add_argument("--no-browser", action="store_true", help="print the local book URL and exit")
     animate = commands.add_parser("animate", description="Open the Stillturn stop-motion camera.")
     animate.add_argument("--no-browser", action="store_true", help="print the local camera desk URL and exit")
@@ -104,11 +106,14 @@ def run_search(problem, opts, directory, transport):
 def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or args == ["--no-browser"]:
-        args.insert(0, "fold")
+        args.insert(0, "canal")
     elif args[0].startswith("-") and args[0] not in {"-h", "--help"}:
         args.insert(0, "find")
     opts = parser().parse_args(args)
     try:
+        if opts.command == "canal":
+            return open_page("liftwater_assets", "Liftwater · Working canal model", "Canal exhibit",
+                             open_browser=not opts.no_browser)
         if opts.command == "fold":
             return open_page("pennyfold_assets", "Pennyfold · Pocket gamebook press", "Pocket book",
                              open_browser=not opts.no_browser)

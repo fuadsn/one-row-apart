@@ -30,14 +30,14 @@ class Dependencies(HTMLParser):
             self.files.append(attrs.get("src") or attrs["href"])
 
 
-def test_default_and_named_press_open_from_an_empty_directory(tmp_path, monkeypatch, capsys):
+def test_named_press_opens_from_an_empty_directory(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     opened = []
     monkeypatch.setattr(webbrowser, "open", opened.append)
-    for args in ([], ["--no-browser"], ["fold"], ["fold", "--no-browser"]):
+    for args in (["fold"], ["fold", "--no-browser"]):
         assert main(args) == 0
         assert capsys.readouterr().out == f"Pennyfold · Pocket gamebook press\nPocket book  {opened[0]}\n"
-    assert opened == [opened[0], opened[0]]
+    assert len(opened) == 1
     url = urlparse(opened[0])
     assert url.scheme == "file"
     path = Path(url2pathname(url.path))

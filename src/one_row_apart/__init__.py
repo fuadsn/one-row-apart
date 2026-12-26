@@ -1,1 +1,1 @@
-"""Pennyfold, an offline pocket gamebook press for writers and readers."""
+"""Liftwater, an offline working canal model for museum and classroom visitors."""

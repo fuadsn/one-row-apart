@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "one-row-apart"
 version = "0.5.0.dev0"
-description = "Read, write and print an eight-page pocket adventure with Pennyfold."
+description = "Operate a working canal lock and experiment with water conservation in Liftwater."
 readme = "README.md"
 requires-python = ">=3.11"
 license = {file = "LICENSE"}
@@ -24,7 +24,7 @@ package-dir = {"one_row_apart" = "src/one_row_apart", "one_row_apart.cases" = "c
 packages = ["one_row_apart", "one_row_apart.cases"]
 
 [tool.setuptools.package-data]
-"one_row_apart" = ["pennyfold_assets/*", "stillturn_assets/*", "shuttleloom_assets/*", "roomtone_assets/*", "table_relay_assets/*", "studio_assets/*"]
+"one_row_apart" = ["liftwater_assets/*", "pennyfold_assets/*", "stillturn_assets/*", "shuttleloom_assets/*", "roomtone_assets/*", "table_relay_assets/*", "studio_assets/*"]
 "one_row_apart.cases" = ["*.json"]
 
 [tool.pytest.ini_options]

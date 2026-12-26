@@ -2,9 +2,16 @@
 
 ## Unreleased
 
+### Liftwater · 2026-12-26
+
+- Opening `one-row-apart` puts visitors at Alder Cut, a working canal lock in a science museum exhibit. Lower Fern, bring Wren aboard and lift her to the upper reach. Market Morning adds a third boat and starts with water already in storage. [Alder Cut model](docs/alder-cut.png)
+- Operate the gates and paddles against moving water. The chamber and side pond exchange water until their surfaces meet. The upper feed and lower drain meter each transfer. Pause, advance one movement or shut a paddle mid-flow.
+- Watch a direct crossing or a visitor’s completed run. Wind back and take the controls with the boats, gates, water levels and meter restored to that moment. The last completed run for each course survives a reload where browser storage is available.
+- The pocket press opens with `one-row-apart fold`. [Pennyfold guide](docs/pennyfold.md)
+
 ### Pennyfold · 2026-12-25
 
-- Running `one-row-apart` now opens a pocket gamebook for library zine clubs. In *The Night Post*, the reader carries a blue envelope to one of three endings. Taking the tram changes which door opens on the lamp stairs. [Printable first edition](docs/the-night-post.pdf)
+- Pennyfold introduced a pocket gamebook for library zine clubs. In *The Night Post*, the reader carries a blue envelope to one of three endings. Taking the tram changes which door opens on the lamp stairs. [Printable first edition](docs/the-night-post.pdf)
 - Write a cover and seven passages, link them with choices and decide where readers must show or turn their coin. Retracing a choice restores the coin side. Save an unfinished book and reopen it on another writer’s laptop.
 - The press follows each reachable page and coin side, finds routes that strand a reader and checks that the type fits the selected paper. It lays out a complete eight-page book with a centre slit on one A4 or US Letter sheet. The print copy travels as a self-contained HTML file.
 - Stillturn opens with `one-row-apart animate`. [Filmmaking guide](docs/stillturn.md)

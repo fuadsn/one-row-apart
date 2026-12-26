@@ -21,7 +21,7 @@ def browser():
 
 @pytest.fixture
 def reader(browser, capsys):
-    assert main(["--no-browser"]) == 0
+    assert main(["fold", "--no-browser"]) == 0
     url = capsys.readouterr().out.split("Pocket book  ")[1].strip()
     with browser.new_context(offline=True, viewport={"width": 390, "height": 844}) as context:
         page = context.new_page()

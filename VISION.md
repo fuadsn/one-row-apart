@@ -1,9 +1,9 @@
-# Pennyfold
+# Liftwater
 
-A visitor leaves the library with a tiny book and a penny. They climb the lamp stairs, visit the pigeon loft and turn their coin over. Back on the stairs, the roof hatch opens. A friend can play the whole adventure on the bus home.
+Fern is floating four metres above the boat waiting on the other side of a gate. A visitor can lower Fern by sending water down the canal. A second visitor watching the same crossing spots another possibility. They wind back to the first paddle, send some water into the side pond, and use it again when it is Wren’s turn to rise.
 
-Pennyfold is for zine clubs, library workshop leaders and the readers who swap their books. The writer has one sheet, a cover and seven short passages. The coin gives the book a memory. Authors can try either route at the table, find a reader who would get stuck, change a choice and put the edition on paper. A reader needs only the folded book and a coin.
+Liftwater is a working canal model for science museum visitors, classroom experimenters and the people who set up their exhibits. A boat floats on the water the visitor actually moved. When the two water surfaces meet, the visitor can open the gate. The meter measures every cubic metre drawn from the upper reach. A question at the exhibit should lead to a second experiment within a few clicks.
 
 ## December 31, 2026
 
-Turn a library table into a lending shelf of playable paperbacks. One group writes and playtests, another runs the press, and visitors find an adventure and exchange it with someone who reached a different ending. The measure of success is a stranger reaching an ending using only the printed directions.
+Give a museum a water gallery it can run for a whole afternoon. Visitors operate a lock alone, negotiate a crossing together, then build a canal that the next group can operate. A facilitator can put two working models side by side and ask a child to explain where the water went. The test is whether that child can predict the next movement, take the controls and show it happening.

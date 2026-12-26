@@ -1,14 +1,14 @@
-# Pennyfold roadmap
+# Liftwater roadmap
 
-The December 31 destination is a library where visitors can borrow, play and trade pocket adventures. Each milestone ends with a different person able to run part of the library. [Vision](VISION.md)
+The destination for December 31 is a hands-on water gallery. Each milestone changes what a visitor can do on the museum floor. [Vision](VISION.md)
 
-| Date | Who takes over | Acceptance at the library |
+| Date | Experience | Acceptance on the floor |
 | --- | --- | --- |
-| Dec 25, 2026 · this checkout | Writer and first reader | Play *The Night Post*, revise a passage and follow a choice that turns the coin over. Prove that readers can get to an ending from every reachable position. Print the eight pages on a single sheet and follow the same choices in the folded book. |
-| Dec 26–27 · planned | Workshop editor | Seat two writers at separate tables with a shared premise. Exchange drafts, encounter the other writer’s choices as a blind reader, and return the exact path where the story stopped making sense. |
-| Dec 28–29 · planned | Print crew | Gather selected books into a print run for a real swap. Give a crew a collated job they can divide between printers and folding tables, then match folded copies back to the authors and editions. |
-| Dec 30–31 · planned | Lending librarian and visitors | Open a shelf of finished titles with playable samples. A visitor picks a story, borrows its paper edition and trades for a second book. Another librarian takes over the shelf for the next session. |
+| Dec 26, 2026 · this checkout | Operate the lock | Bring Fern down and Wren up. Replay a crossing, take over at an earlier moment, and deliver the same two boats with 60 m³ of upper water against the direct crossing’s 80 m³. |
+| Dec 27–28 · planned | Work a flight of locks in pairs | Two keepers operate adjacent chambers with a shared middle reach. One crew’s release changes the water available to the other. Pass one boat through the whole flight. |
+| Dec 29–30 · planned | Build the watercourse | A group lays out chambers and storage ponds on an empty exhibit table. Another group takes over their model, sets a boat afloat and tries to reach the far bank. |
+| Dec 31 · planned | Host the water gallery | A facilitator installs two visitor-built canals for a public challenge. The next group can run both, compare where each canal spent its water and leave a working exhibit for the afternoon shift. |
 
-## How the front door changed
+## Where this started
 
-In v0.2.0 a reviewer supplied two SQL queries and took home a tiny SQLite counterexample. Subsequent releases served report owners, supper hosts, radio producers, weavers and tabletop animators. Those workspaces have named commands. Pennyfold opens with a reader standing in the sorting room of a night post office, coin in hand.
+In v0.2.0 the visitor was an engineer with two SQL queries and the outcome was a SQLite counterexample. The release desk, supper board, radio editor, loom, animation camera and pocket press are accessible by their named commands. Opening the product today puts a visitor at a lock with a boat already afloat.
