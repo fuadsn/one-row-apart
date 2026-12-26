@@ -25,16 +25,16 @@ class ExhibitFiles(HTMLParser):
             self.files.append(attrs["href"])
 
 
-def test_default_launch_and_named_canal_reach_the_complete_exhibit(tmp_path, capsys, monkeypatch):
+def test_named_canal_reaches_the_complete_exhibit(tmp_path, capsys, monkeypatch):
     monkeypatch.chdir(tmp_path)
     opened = []
     monkeypatch.setattr(webbrowser, "open", opened.append)
-    for args in ([], ["--no-browser"], ["canal"], ["canal", "--no-browser"]):
+    for args in (["canal"], ["canal", "--no-browser"]):
         assert main(args) == 0
         assert capsys.readouterr().out.splitlines() == [
             "Liftwater · Working canal model", f"Canal exhibit  {opened[0]}"
         ]
-    assert opened == [opened[0]] * 2
+    assert opened == [opened[0]]
     url = urlparse(opened[0])
     assert url.scheme == "file"
     page = Path(url2pathname(url.path))

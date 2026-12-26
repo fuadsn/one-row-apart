@@ -1,4 +1,4 @@
-"""Liftwater is a working canal lock for visitors to operate and experiment with."""
+"""Crosscount is a rehearsal floor for dance captains to block a piece and teach each dancer their track."""
 
 import argparse
 import json
@@ -26,15 +26,17 @@ def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(
         prog="one-row-apart", usage="%(prog)s [-h | --no-browser]\n       %(prog)s COMMAND ...",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        description=__doc__ + "\nRun one-row-apart to take the controls at Alder Cut, or use --no-browser to print the exhibit URL.",
-        epilog="Earlier tools\n  fold    Pennyfold pocket gamebook press\n  animate Stillturn stop-motion camera\n  weave   Shuttleloom handweaving workbench\n  radio   Roomtone community radio editor"
+        description=__doc__ + "\nRun one-row-apart to rehearse Side Door, or use --no-browser to print the local floor URL.",
+        epilog="Earlier tools\n  canal   Liftwater working canal model\n  fold    Pennyfold pocket gamebook press\n  animate Stillturn stop-motion camera\n  weave   Shuttleloom handweaving workbench\n  radio   Roomtone community radio editor"
                "\n  host    Table Relay supper seating\n  studio  SQL review workspace"
                "\n  check, impact, response, review, find, demo, replay, bench"
                "\n  Use one-row-apart COMMAND --help for an individual tool.",
     )
     commands = root.add_subparsers(prog=root.prog, dest="command", required=True,
-                                   title="Canal exhibit", metavar="COMMAND")
-    canal = commands.add_parser("canal", help="operate Liftwater's offline canal model (default)")
+                                   title="Dance rehearsal", metavar="COMMAND")
+    block = commands.add_parser("block", help="open the Crosscount rehearsal floor (default)")
+    block.add_argument("--no-browser", action="store_true", help="print the local rehearsal URL and exit")
+    canal = commands.add_parser("canal", description="Operate Liftwater's offline canal model.")
     canal.add_argument("--no-browser", action="store_true", help="print the local exhibit URL and exit")
     fold = commands.add_parser("fold", description="Open Pennyfold, the pocket gamebook press.")
     fold.add_argument("--no-browser", action="store_true", help="print the local book URL and exit")
@@ -106,11 +108,14 @@ def run_search(problem, opts, directory, transport):
 def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or args == ["--no-browser"]:
-        args.insert(0, "canal")
+        args.insert(0, "block")
     elif args[0].startswith("-") and args[0] not in {"-h", "--help"}:
         args.insert(0, "find")
     opts = parser().parse_args(args)
     try:
+        if opts.command == "block":
+            return open_page("crosscount_assets", "Crosscount · Dance rehearsal floor", "Rehearsal floor",
+                             open_browser=not opts.no_browser)
         if opts.command == "canal":
             return open_page("liftwater_assets", "Liftwater · Working canal model", "Canal exhibit",
                              open_browser=not opts.no_browser)

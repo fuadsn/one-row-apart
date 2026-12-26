@@ -2,9 +2,16 @@
 
 ## Unreleased
 
+### Crosscount · 2026-12-26
+
+- Made Crosscount the default for dance captains. Open `one-row-apart` or `one-row-apart block` to rehearse *Side Door*, a sixteen-count quartet on a ten-by-six-metre floor. [The exchange at count four](docs/side-door.png)
+- Block an original piece for up to sixteen dancers. Place marks on the floor, insert a formation between counts already in the score, set the tempo and watch the cast travel. The spacing check locates each pair's closest approach and the interval they spend inside the captain's target.
+- Save and reopen the company score or give one dancer a standalone call card. On a phone they can step through their tape marks and travel directions. On paper they get the whole track.
+- Liftwater opens with `one-row-apart canal`. [Visitor guide](docs/liftwater.md)
+
 ### Liftwater · 2026-12-26
 
-- Opening `one-row-apart` puts visitors at Alder Cut, a working canal lock in a science museum exhibit. Lower Fern, bring Wren aboard and lift her to the upper reach. Market Morning adds a third boat and starts with water already in storage. [Alder Cut model](docs/alder-cut.png)
+- Liftwater introduced Alder Cut, a working canal lock in a science museum exhibit. Lower Fern, bring Wren aboard and lift her to the upper reach. Market Morning adds a third boat and starts with water already in storage. [Alder Cut model](docs/alder-cut.png)
 - Operate the gates and paddles against moving water. The chamber and side pond exchange water until their surfaces meet. The upper feed and lower drain meter each transfer. Pause, advance one movement or shut a paddle mid-flow.
 - Watch a direct crossing or a visitor’s completed run. Wind back and take the controls with the boats, gates, water levels and meter restored to that moment. The last completed run for each course survives a reload where browser storage is available.
 - The pocket press opens with `one-row-apart fold`. [Pennyfold guide](docs/pennyfold.md)

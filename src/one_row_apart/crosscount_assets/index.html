@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#242235">
+  <title>Crosscount · Dance rehearsal floor</title>
+  <link rel="stylesheet" href="rehearsal.css">
+  <script defer src="score.js"></script>
+  <script defer src="spacing.js"></script>
+  <script defer src="calls.js"></script>
+  <script defer src="floor.js"></script>
+  <script defer src="rehearsal.js"></script>
+</head>
+<body>
+<header class="mast">
+  <div class="mast-inner">
+    <div class="brand"><span class="spike" aria-hidden="true"></span><h1>Crosscount</h1><span class="tagline">Dance rehearsal floor</span></div>
+    <div class="file-tools">
+      <button type="button" id="new">New piece</button>
+      <button type="button" id="open">Open score</button>
+      <button type="button" id="save">Save score</button>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="piece">
+    <div><h2 id="title">Side Door</h2><p id="summary"></p></div>
+    <button id="undo" type="button" disabled>Undo edit</button>
+  </div>
+  <p role="status" id="notice"></p>
+  <div class="layout">
+    <div class="floor-column">
+      <section class="floor" aria-labelledby="floor-title">
+        <div class="floor-bar"><h3 id="floor-title">Rehearsal floor</h3><span id="leg"></span></div>
+        <canvas id="floor" width="800" height="380" role="img" aria-label="Cast positions on the metre grid" aria-describedby="floor-description">
+          Dancer positions are also available in Cast marks.
+        </canvas>
+        <div class="transport">
+          <button type="button" id="play">Run phrase</button>
+          <label for="cursor">Count <strong id="count">0</strong></label>
+          <input type="range" id="cursor" aria-label="Rehearsal count" min="0" max="16" step="0.25" value="0">
+          <span id="tempo-readout"></span>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="forms-title">
+        <h3 id="forms-title">Formations</h3>
+        <div id="forms" class="forms"></div>
+        <form id="formation-form" class="form-editor">
+          <label>Count<input id="form-count" type="number" min="0" max="256" step="1" value="0" required></label>
+          <label>Formation name<input id="form-name" maxlength="60" required></label>
+          <button id="form-submit">Add formation</button>
+          <button type="button" id="remove">Remove</button>
+        </form>
+        <p class="hint">Set a mark between formations to change a path. Enter a later count to extend the piece.</p>
+      </section>
+    </div>
+    <aside>
+      <section class="panel spacing" aria-labelledby="spacing-title">
+        <div class="section-head"><h3 id="spacing-title">Spacing check</h3><span class="measure" id="target"></span></div>
+        <div id="passes"></div>
+      </section>
+      <section class="panel marks" aria-labelledby="marks-title">
+        <div class="section-head"><h3 id="marks-title">Cast marks</h3><span id="mark-count" class="measure"></span></div>
+        <div id="cast" class="cast" aria-label="Choose a dancer"></div>
+        <p class="hint" id="floor-description"></p>
+        <form id="mark-form">
+          <div class="coords">
+            <label>From left tape (m)<input type="number" step="any" min="0" id="mark-x" required></label>
+            <label>From front tape (m)<input type="number" step="any" min="0" id="mark-y" required></label>
+          </div>
+          <button id="place">Place mark</button>
+        </form>
+        <button class="card-button" id="card" type="button">Get call card</button>
+      </section>
+    </aside>
+  </div>
+  <details class="settings">
+    <summary>Rehearsal settings</summary>
+    <form id="settings">
+      <label>Piece title<input id="piece-name" maxlength="80" required></label>
+      <label>Counts per minute<input id="tempo" type="number" min="30" max="240" step="1" required></label>
+      <label>Spacing target (m)<input id="spacing" type="number" min="0.25" max="4" step="any" required></label>
+      <button>Apply settings</button>
+    </form>
+    <p class="hint">Dancers travel at a steady pace in straight lines between marks. Spacing measures the distance between their centres throughout each move. Read left and right facing the floor from the audience.</p>
+  </details>
+</main>
+<dialog id="new-dialog" aria-labelledby="new-title">
+  <form id="new-form">
+    <h2 id="new-title">Block a new piece</h2>
+    <label>Piece title<input name="title" maxlength="80" required autofocus></label>
+    <div class="coords">
+      <label>Floor width (m)<input name="width" type="number" min="2" max="32" value="10" required></label>
+      <label>Floor depth (m)<input name="depth" type="number" min="2" max="32" value="6" required></label>
+    </div>
+    <label>Cast, one dancer per line<textarea name="cast" rows="4" maxlength="700" required></textarea></label>
+    <p class="hint">Start in places with eight counts to your next formation.</p>
+    <p id="new-error" role="alert"></p>
+    <div class="dialog-buttons"><button type="button" id="sample">Load Side Door</button><button type="button" id="cancel">Cancel</button><button class="primary">Create piece</button></div>
+  </form>
+</dialog>
+</body>
+</html>

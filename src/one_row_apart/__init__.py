@@ -1,1 +1,1 @@
-"""Liftwater, an offline working canal model for museum and classroom visitors."""
+"""Crosscount, an offline rehearsal floor for dance companies."""

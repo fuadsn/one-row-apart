@@ -1,9 +1,9 @@
-# Liftwater
+# Crosscount
 
-Fern is floating four metres above the boat waiting on the other side of a gate. A visitor can lower Fern by sending water down the canal. A second visitor watching the same crossing spots another possibility. They wind back to the first paddle, send some water into the side pond, and use it again when it is Wren’s turn to rise.
+Nia and Sol can both point to their tape marks for count eight. The trouble comes on count four, when they need the same patch of floor. A dance captain should be able to stop them there, give Nia a mark a metre and a half farther upstage, and run the phrase again. Nia should be able to walk the correction from her own copy after the captain closes the laptop.
 
-Liftwater is a working canal model for science museum visitors, classroom experimenters and the people who set up their exhibits. A boat floats on the water the visitor actually moved. When the two water surfaces meet, the visitor can open the gate. The meter measures every cubic metre drawn from the upper reach. A question at the exhibit should lead to a second experiment within a few clicks.
+Crosscount is a blocking tool for dance captains, choreographers and the people they put on stage. Its unit of work is a phrase the cast can walk. The captain sets the floor in metres and the entrances, crossings and holds in counts. Dancers can follow the whole company from the audience's point of view or take just their own calls into rehearsal.
 
-## December 31, 2026
+## The December 31 rehearsal
 
-Give a museum a water gallery it can run for a whole afternoon. Visitors operate a lock alone, negotiate a crossing together, then build a canal that the next group can operate. A facilitator can put two working models side by side and ask a child to explain where the water went. The test is whether that child can predict the next movement, take the controls and show it happening.
+A company arrives in a borrowed hall with a smaller floor and an understudy. The captain resets the spacing, the understudy learns the track independently, and the cast runs the program from places to curtain. Success is visible from the back row when the dancers make the change on the same count.

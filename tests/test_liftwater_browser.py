@@ -19,7 +19,7 @@ def browser():
 
 @pytest.fixture
 def visitor(browser, capsys):
-    assert main(["--no-browser"]) == 0
+    assert main(["canal", "--no-browser"]) == 0
     url = capsys.readouterr().out.split("Canal exhibit  ")[1].strip()
     with browser.new_context(offline=True, viewport={"width": 390, "height": 844}) as context:
         page = context.new_page()

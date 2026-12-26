@@ -1,14 +1,12 @@
-# Liftwater roadmap
+# Crosscount roadmap
 
-The destination for December 31 is a hands-on water gallery. Each milestone changes what a visitor can do on the museum floor. [Vision](VISION.md)
+By December 31 a dance company should be able to take a piece from a captain's floor plan into a different room and run it with a substitute dancer. [Vision](VISION.md)
 
-| Date | Experience | Acceptance on the floor |
+| Date | Company job | Rehearsal test |
 | --- | --- | --- |
-| Dec 26, 2026 · this checkout | Operate the lock | Bring Fern down and Wren up. Replay a crossing, take over at an earlier moment, and deliver the same two boats with 60 m³ of upper water against the direct crossing’s 80 m³. |
-| Dec 27–28 · planned | Work a flight of locks in pairs | Two keepers operate adjacent chambers with a shared middle reach. One crew’s release changes the water available to the other. Pass one boat through the whole flight. |
-| Dec 29–30 · planned | Build the watercourse | A group lays out chambers and storage ponds on an empty exhibit table. Another group takes over their model, sets a boat afloat and tries to reach the far bank. |
-| Dec 31 · planned | Host the water gallery | A facilitator installs two visitor-built canals for a public challenge. The next group can run both, compare where each canal spent its water and leave a working exhibit for the afternoon shift. |
+| Dec 26, 2026 · this checkout | Block a phrase and teach each track | In *Side Door*, find where Nia and Sol meet between formations. Set a passing mark on count four, rerun the phrase at tempo, and give Nia her revised calls in a file she can open at the tape line. |
+| Dec 27–28 · planned | Lead a roomful of dancers | Project a count-in and the next formation at the front of the room. The dance captain can call a difficult eight repeatedly while the cast watches from its places. |
+| Dec 29–30 · planned | Transfer the piece to a new venue | Fit the same cast on a shallower floor, keep the agreed entrances, and walk the crossings that need new marks before the first full run. |
+| Dec 31 · planned | Call a program with a change of cast | Give an understudy their track across two pieces. From the wings, call places, the changeover and the final formation while the understudy follows their own copy. |
 
-## Where this started
-
-In v0.2.0 the visitor was an engineer with two SQL queries and the outcome was a SQLite counterexample. The release desk, supper board, radio editor, loom, animation camera and pocket press are accessible by their named commands. Opening the product today puts a visitor at a lock with a boat already afloat.
+In v0.2.0 an engineer supplied two queries and received a SQLite fixture on which they disagreed. Liftwater's museum lock was the default immediately before Crosscount. Both have named entrances. [Launcher guide](README.md#earlier-tools)
