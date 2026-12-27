@@ -19,7 +19,7 @@ def browser():
 
 @pytest.fixture
 def floor_url(capsys):
-    assert main(["--no-browser"]) == 0
+    assert main(["block", "--no-browser"]) == 0
     return capsys.readouterr().out.splitlines()[1].split("  ", 1)[1]
 
 

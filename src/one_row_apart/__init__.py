@@ -1,1 +1,1 @@
-"""Crosscount, an offline rehearsal floor for dance companies."""
+"""Slot Atlas, a cardboard terrain workshop for geography classrooms and makers."""

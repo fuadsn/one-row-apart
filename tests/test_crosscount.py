@@ -42,16 +42,16 @@ class Page(HTMLParser):
             self.calls[-1].append(data.strip())
 
 
-def test_default_and_block_launch_from_outside_the_checkout(tmp_path, monkeypatch, capsys):
+def test_named_block_launches_from_outside_the_checkout(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     opened = []
     monkeypatch.setattr(webbrowser, "open", opened.append)
-    for args in ([], ["--no-browser"], ["block"], ["block", "--no-browser"]):
+    for args in (["block"], ["block", "--no-browser"]):
         assert main(args) == 0
         assert capsys.readouterr().out.splitlines() == [
             "Crosscount · Dance rehearsal floor", f"Rehearsal floor  {opened[0]}"
         ]
-    assert opened == [opened[0]] * 2
+    assert len(opened) == 1
     url = urlsplit(opened[0])
     assert url.scheme == "file"
     page = Path(url2pathname(url.path))

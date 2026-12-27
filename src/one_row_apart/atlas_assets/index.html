@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#183e35">
+  <title>Slot Atlas · Cardboard terrain workshop</title>
+  <link rel="stylesheet" href="workshop.css">
+  <script defer src="terrain.js"></script>
+  <script defer src="relief.js"></script>
+  <script defer src="patterns.js"></script>
+  <script defer src="workshop.js"></script>
+</head>
+<body>
+<header>
+  <div class="mast">
+    <div class="brand"><span class="stamp" aria-hidden="true"></span><h1>Slot Atlas</h1><span class="tag">Cardboard terrain workshop</span></div>
+    <nav aria-label="Design files">
+      <button id="open" type="button">Open terrain</button>
+      <button id="save" type="button">Save design</button>
+      <input id="file" type="file" accept=".csv,.json,text/csv,application/json" hidden>
+    </nav>
+  </div>
+</header>
+<main>
+  <div class="terrain-title">
+    <div><h2 id="name">Kestrel Saddle</h2><p id="survey-summary"></p></div>
+    <button id="undo" type="button" disabled>Undo edit</button>
+  </div>
+  <p id="notice" role="status"></p>
+  <div class="bench">
+    <section class="model panel" aria-labelledby="model-title">
+      <div class="bar">
+        <h3 id="model-title">Model table</h3>
+        <div class="switch" role="group" aria-label="Assembly view">
+          <button id="joined" aria-pressed="true">Assembled</button>
+          <button id="lifted" aria-pressed="false">Lift columns</button>
+        </div>
+      </div>
+      <canvas id="model" width="700" height="340" role="img" aria-label="Cardboard relief viewed from the southeast" aria-describedby="model-description"></canvas>
+      <div class="model-foot"><span id="footprint"></span><span id="model-description"></span></div>
+    </section>
+    <section class="panel settings" aria-labelledby="settings-title">
+      <h3 id="settings-title">Cut settings</h3>
+      <form id="settings">
+        <label>Grid pitch (mm)<input type="number" id="pitch" min="12" max="36" step="any" required></label>
+        <label>Slot width (mm)<input type="number" id="stock" min="0.5" max="5" step="any" required></label>
+        <label>Vertical relief (mm)<input type="number" id="relief" min="0" max="80" step="any" required></label>
+        <label>Paper<select id="paper"><option value="a4">A4</option><option value="letter">US Letter</option></select></label>
+      </form>
+      <p class="hint">Set the slot width to the thickness of your card. Try the fit pair on a scrap before cutting the model.</p>
+      <div class="press">
+        <p id="kit-summary" aria-live="polite"></p>
+        <button class="primary" id="download" type="button">Download cut kit</button>
+        <p id="kit-error" role="alert"></p>
+      </div>
+    </section>
+    <section class="panel readings" aria-labelledby="grid-title">
+      <div class="bar"><h3 id="grid-title">Survey elevations</h3><span class="unit">metres</span></div>
+      <p class="hint">North at the top, west at the left. Select a reading to inspect its joint.</p>
+      <div class="grid-scroll"><table id="grid" aria-label="Elevation readings in metres"></table></div>
+      <details>
+        <summary>Bring a survey</summary>
+        <p>Use Open terrain for a CSV with 3–12 rows and 3–12 columns of numbers. Enter elevations in metres, one west-to-east strip per line. A saved design also carries the cutting dimensions.</p>
+        <button id="sample" type="button">Load Kestrel Saddle</button>
+      </details>
+    </section>
+    <section class="panel joint" aria-labelledby="joint-title">
+      <div class="bar"><h3 id="joint-title">Selected joint</h3><span id="address" class="unit"></span></div>
+      <form id="edit">
+        <label>Elevation (m)<input id="elevation" type="number" min="-12000" max="12000" step="any" required></label>
+        <button>Set elevation</button>
+      </form>
+      <dl><div><dt>Crest above table</dt><dd id="crest"></dd></div><div><dt>Slots meet at</dt><dd id="seam"></dd></div></dl>
+      <p class="hint">The row opens at the crest. The column opens at the base. Both slots stop halfway up this crossing.</p>
+    </section>
+  </div>
+</main>
+</body>
+</html>

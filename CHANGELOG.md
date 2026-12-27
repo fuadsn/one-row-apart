@@ -2,9 +2,16 @@
 
 ## Unreleased
 
+### Slot Atlas · 2026-12-27
+
+- Made Slot Atlas the default for geography teachers and makers. Open `one-row-apart` to turn a survey into a cardboard terrain model. *Kestrel Saddle* spans 168 × 120 mm with 35 interlocking joints. [Model and cross-sections](docs/kestrel-saddle.png)
+- Import elevations from CSV, lift the columns to inspect the assembly and change a reading to reshape the crossing ribs. Save the survey and its cutting dimensions in one editable design.
+- Make a full-size A4 or US Letter PDF in the browser or with `one-row-apart cut SURVEY.csv`. The kit includes a keyed assembly map, a test pair for the card stock, a 50 mm scale line and every labelled outline. [Printable sample kit](docs/kestrel-saddle.pdf)
+- Crosscount opens with `one-row-apart block`. [Captain's guide](docs/crosscount.md)
+
 ### Crosscount · 2026-12-26
 
-- Made Crosscount the default for dance captains. Open `one-row-apart` or `one-row-apart block` to rehearse *Side Door*, a sixteen-count quartet on a ten-by-six-metre floor. [The exchange at count four](docs/side-door.png)
+- Crosscount introduced a rehearsal floor for dance captains. In *Side Door*, a quartet exchanges places over sixteen counts on a ten-by-six-metre floor. [The exchange at count four](docs/side-door.png)
 - Block an original piece for up to sixteen dancers. Place marks on the floor, insert a formation between counts already in the score, set the tempo and watch the cast travel. The spacing check locates each pair's closest approach and the interval they spend inside the captain's target.
 - Save and reopen the company score or give one dancer a standalone call card. On a phone they can step through their tape marks and travel directions. On paper they get the whole track.
 - Liftwater opens with `one-row-apart canal`. [Visitor guide](docs/liftwater.md)

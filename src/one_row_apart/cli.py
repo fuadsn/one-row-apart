@@ -1,4 +1,4 @@
-"""Crosscount is a rehearsal floor for dance captains to block a piece and teach each dancer their track."""
+"""Slot Atlas turns a grid of elevations into an interlocking cardboard landscape."""
 
 import argparse
 import json
@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from . import api
+from .atlas import cut
 from .engine import Problem, evaluate
 from .examples import DEMO_CASE, DEMO_ROWS, case_files, load_case
 from .impact import branch_impact
@@ -26,15 +27,24 @@ def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(
         prog="one-row-apart", usage="%(prog)s [-h | --no-browser]\n       %(prog)s COMMAND ...",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        description=__doc__ + "\nRun one-row-apart to rehearse Side Door, or use --no-browser to print the local floor URL.",
-        epilog="Earlier tools\n  canal   Liftwater working canal model\n  fold    Pennyfold pocket gamebook press\n  animate Stillturn stop-motion camera\n  weave   Shuttleloom handweaving workbench\n  radio   Roomtone community radio editor"
+        description=__doc__ + "\nRun one-row-apart to open the terrain workshop, or use --no-browser to print its local URL.",
+        epilog="Earlier tools\n  block   Crosscount dance rehearsal floor\n  canal   Liftwater working canal model\n  fold    Pennyfold pocket gamebook press\n  animate Stillturn stop-motion camera\n  weave   Shuttleloom handweaving workbench\n  radio   Roomtone community radio editor"
                "\n  host    Table Relay supper seating\n  studio  SQL review workspace"
                "\n  check, impact, response, review, find, demo, replay, bench"
                "\n  Use one-row-apart COMMAND --help for an individual tool.",
     )
     commands = root.add_subparsers(prog=root.prog, dest="command", required=True,
-                                   title="Dance rehearsal", metavar="COMMAND")
-    block = commands.add_parser("block", help="open the Crosscount rehearsal floor (default)")
+                                   title="Cardboard terrain workshop", metavar="COMMAND")
+    atlas = commands.add_parser("atlas", help="build a landscape in the offline workshop (default)")
+    atlas.add_argument("--no-browser", action="store_true", help="print the local workshop URL and exit")
+    patterns = commands.add_parser("cut", help="make a full-size PDF kit from a survey or saved design")
+    patterns.add_argument("survey", type=Path, help="CSV of elevations in metres, or a Slot Atlas JSON design")
+    patterns.add_argument("--out", type=Path, help="output PDF (default: alongside the input)")
+    patterns.add_argument("--pitch", type=float, help="spacing between samples in mm (12 to 36)")
+    patterns.add_argument("--stock", type=float, help="slot width for the measured card in mm (0.5 to 5)")
+    patterns.add_argument("--relief", type=float, help="height from lowest to highest sample in mm (0 to 80)")
+    patterns.add_argument("--paper", choices=["a4", "letter"], help="landscape sheet size")
+    block = commands.add_parser("block", description="Open the Crosscount rehearsal floor.")
     block.add_argument("--no-browser", action="store_true", help="print the local rehearsal URL and exit")
     canal = commands.add_parser("canal", description="Operate Liftwater's offline canal model.")
     canal.add_argument("--no-browser", action="store_true", help="print the local exhibit URL and exit")
@@ -108,11 +118,18 @@ def run_search(problem, opts, directory, transport):
 def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or args == ["--no-browser"]:
-        args.insert(0, "block")
+        args.insert(0, "atlas")
     elif args[0].startswith("-") and args[0] not in {"-h", "--help"}:
         args.insert(0, "find")
     opts = parser().parse_args(args)
     try:
+        if opts.command == "atlas":
+            return open_page("atlas_assets", "Slot Atlas · Cardboard terrain workshop", "Terrain workshop",
+                             open_browser=not opts.no_browser)
+        if opts.command == "cut":
+            settings = {key: getattr(opts, key) for key in ("pitch", "stock", "relief", "paper")
+                        if getattr(opts, key) is not None}
+            return cut(opts.survey, opts.out, settings)
         if opts.command == "block":
             return open_page("crosscount_assets", "Crosscount · Dance rehearsal floor", "Rehearsal floor",
                              open_browser=not opts.no_browser)

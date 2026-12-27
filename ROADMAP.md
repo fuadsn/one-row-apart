@@ -1,12 +1,12 @@
-# Crosscount roadmap
+# Slot Atlas roadmap
 
-By December 31 a dance company should be able to take a piece from a captain's floor plan into a different room and run it with a substitute dancer. [Vision](VISION.md)
+By December 31, two geography classes should be able to bring independently made pieces to one table and assemble a landscape that matches their field readings. [Product vision](VISION.md)
 
-| Date | Company job | Rehearsal test |
+| Date | Who takes the next step | Acceptance at the table |
 | --- | --- | --- |
-| Dec 26, 2026 · this checkout | Block a phrase and teach each track | In *Side Door*, find where Nia and Sol meet between formations. Set a passing mark on count four, rerun the phrase at tempo, and give Nia her revised calls in a file she can open at the tape line. |
-| Dec 27–28 · planned | Lead a roomful of dancers | Project a count-in and the next formation at the front of the room. The dance captain can call a difficult eight repeatedly while the cast watches from its places. |
-| Dec 29–30 · planned | Transfer the piece to a new venue | Fit the same cast on a shallower floor, keep the agreed entrances, and walk the crossings that need new marks before the first full run. |
-| Dec 31 · planned | Call a program with a change of cast | Give an understudy their track across two pieces. From the wings, call places, the changeover and the final formation while the understudy follows their own copy. |
+| Dec 27, 2026 · in this checkout | A teacher makes a cardboard landform | Turn Kestrel Saddle's 35 elevations into twelve mating ribs. Change the saddle from 300 to 400 m and recover the new 24 mm joint on both printed sections. A colleague can regenerate the kit from the saved design. |
+| Dec 28 · planned | A field group gathers the source survey | Take a blank transect sheet outdoors. Several note-takers can enter their strips back in the classroom and locate a missing reading before making a model. |
+| Dec 29–30 · planned | Two groups build adjoining terrain tiles | Choose a shared elevation datum and physical scale. Assemble a valley across two kits and check every point along their common edge. |
+| Dec 31 · planned | Students run a hands-on geography lesson | A visiting class uses the joined terrain to trace the divide, removes a section to explain a saddle and checks its answer against the field measurements. |
 
-In v0.2.0 an engineer supplied two queries and received a SQLite fixture on which they disagreed. Liftwater's museum lock was the default immediately before Crosscount. Both have named entrances. [Launcher guide](README.md#earlier-tools)
+The v0.2.0 checkout made SQLite counterexamples for engineers. Crosscount, the previous default, put dance formations on a rehearsal floor. Both are still accessible by name. [Earlier tools](README.md#earlier-tools)

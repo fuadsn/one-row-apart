@@ -1,43 +1,55 @@
-# Crosscount
+# Slot Atlas
 
-Block a dance phrase and put it on the rehearsal floor. In the opening quartet, Nia and Sol have eight counts to trade places. Both know where to finish. On count four they land on the same mark.
+Build a landscape your class can take apart. Slot Atlas turns a grid of elevations into slotted cardboard ribs. Print them at full size, stand the east–west sections on the table, then lower the north–south sections into place. Lift one out and you can hold a cross-section of the ground in your hand.
 
-Crosscount gives dance captains a floor measured in metres, a cast they can move at tempo, and a way to find close passes between formations. Give Nia a passing mark, run the company through the exchange, then send her a personal call card she can walk with her phone in hand.
+The workshop opens on **Kestrel Saddle**, two peaks with a 300 m pass between them. Its 35 survey points become twelve ribs for a 168 × 120 mm model. The six-page kit includes an assembly map, a pair of test joints and every cutting pattern. [Download the Kestrel Saddle kit (PDF)](docs/kestrel-saddle.pdf)
 
-<img src="docs/side-door.png" width="960" alt="Two floor plans on count four of Side Door. In the original exchange Nia and Sol coincide. In the revised phrase Nia is 1.5 metres farther upstage and Sol stays on the original path.">
+<img src="docs/kestrel-saddle.png" width="1060" alt="Kestrel Saddle with the seven north–south ribs lifted above five east–west ribs. The two highlighted sections meet at an 18 mm joint beneath the pass.">
 
-## Open the rehearsal floor
+## Make the first landscape
 
-From a checkout, open the local HTML file directly. The floor, score editor and call cards work offline. [Open Crosscount](src/one_row_apart/crosscount_assets/index.html)
-
-With Python 3.11 or newer, install the launcher and run it from any directory.
+Open the local workshop file directly, or install the Python 3.11+ launcher from this checkout. All editing and pattern making runs on your device. [Open Slot Atlas](src/one_row_apart/atlas_assets/index.html)
 
 ```sh
 python3 -m pip install -e .
 one-row-apart
 ```
 
-`one-row-apart block` opens the same floor. `one-row-apart --no-browser` prints its local file URL.
+1. Choose **Lift columns** to see how the two sets of ribs fit. Select **R3 / C4** in the survey. The pass stands 36 mm above the table, and its two slots meet at 18 mm.
+2. Set the elevation to **400** and choose **Set elevation**. Both ribs acquire a higher crest at that crossing. The joint now meets at 24 mm.
+3. Measure the thickness of your card and enter it as the **Slot width**. Choose your paper and **Download cut kit**. Print in landscape at **Actual size / 100%** and measure the 50 mm scale line.
+4. Mount the test pair on scrap card, cut around the black lines and try the fit. Adjust the slot width if needed before cutting the whole set. Line up the R ribs from north to south with their slots up and their ID ends west. Lower the C ribs from west to east with their ID ends north. The base edges should meet the table.
 
-## Rehearse Side Door
+## Bring your own terrain
 
-1. In **Spacing check**, select **Nia and Sol**. The playhead goes to count 4, where they are 0 m apart. Both are 5 m from the left tape and 2 m from the front tape.
-2. Under **Formations**, leave the count at 4, name it **Passing mark**, and choose **Add formation**. The new formation captures everyone where they were already headed.
-3. With Nia selected in **Cast marks**, set **From front tape (m)** to **3.5** and choose **Place mark**. Sol keeps the original path. Every pair now meets the 1 m target throughout the phrase.
-4. Select **00 Places**, then **Run phrase** to watch the revised sixteen counts at 96 counts per minute. Choose **Get Nia's call card**. Open the downloaded HTML on another device and use **Next call** to walk her marks, or **Print all calls** for a paper copy. [Nia's revised call card](docs/side-door-nia.html)
+**Open terrain** accepts a CSV of elevations in metres or a previously saved Slot Atlas design. Use 3–12 rows and 3–12 columns, with the northern row first and west at the left. Each cell is one sample on a square grid. For example, the middle reading in this survey is a small hill.
 
-The floor reads left to right from the audience, with the front tape at the bottom. Dancers move in straight lines at a steady pace between marks. The spacing check measures their closest centre-to-centre distance along each move, including fractions of a count.
+```csv
+20,30,20
+30,80,35
+15,25,10
+```
 
-## Block your own piece
+Grid pitch sets the spacing on the model. The outer edges extend half a pitch beyond the first and last readings. Vertical relief sets the rise from the lowest to the highest sample, above a 12 mm base. A level survey makes a level model. The workshop shows when a rib is too long for the chosen sheet.
 
-Choose **New piece**, set the floor dimensions and enter up to sixteen dancers. Select a formation to place dancers by dragging their discs, tapping a new spot for the selected dancer, or entering tape measurements. Taps and drags snap to a quarter metre. Set a formation at a later count to extend the score, up to count 256. Each added formation starts from the cast's positions at that count.
+**Save design** keeps the survey and the cutting dimensions together. **Open terrain** restores them on another machine. Where browser storage is available, reloading also restores the current design.
 
-**Rehearsal settings** changes the title, tempo and spacing target. **Undo edit** takes back a misplaced mark or a removed formation. **Save score** gives another captain an editable copy of the whole company. **Open score** restores it on a different floor computer. Browsers that allow local storage also keep the last edited score on reload. Find the original quartet under **New piece → Load Side Door**.
+## Make patterns from the terminal
+
+The `cut` command uses Node.js 18+ and the same pattern maker as the browser. It accepts a CSV or a saved design. The browser workshop also makes the complete PDF directly. [Example survey](examples/kestrel-saddle.csv)
+
+```sh
+one-row-apart cut examples/kestrel-saddle.csv --out saddle.pdf
+one-row-apart cut examples/kestrel-saddle.csv --stock 3 --pitch 22 --relief 60 --paper letter --out saddle-letter.pdf
+```
+
+`one-row-apart atlas` opens the workshop explicitly. `one-row-apart --no-browser` prints its local file URL.
 
 ## Earlier tools
 
 | Command | Workspace |
 | --- | --- |
+| `one-row-apart block` | Crosscount dance rehearsal floor. [Captain's guide](docs/crosscount.md) |
 | `one-row-apart canal` | Liftwater science museum canal lock. [Visitor guide](docs/liftwater.md) |
 | `one-row-apart fold` | Pennyfold pocket gamebook press. [Writing and folding guide](docs/pennyfold.md) |
 | `one-row-apart animate` | Stillturn stop-motion camera. [Filmmaking guide](docs/stillturn.md) |
@@ -53,6 +65,6 @@ python3 -m pip install -e '.[test]'
 python3 -m pytest -q
 ```
 
-Node.js 18+ runs the movement, spacing and call-card tests under pytest. The optional `browser-test` extra and Chromium exercise the captain's controls and the dancer's downloaded card. [Roadmap](ROADMAP.md)
+Node.js 18+ runs the terrain and cutting-pattern tests under pytest. The optional `browser-test` extra and Chromium exercise the workshop controls and its downloads. [Roadmap](ROADMAP.md)
 
 MIT © 2026 Fuad Sanin. [License](LICENSE)
