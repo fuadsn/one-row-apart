@@ -1,4 +1,4 @@
-"""Slot Atlas turns a grid of elevations into an interlocking cardboard landscape."""
+"""Mendboard runs a repair-café floor: check-ins, bench queues, and item slips."""
 
 import argparse
 import json
@@ -13,6 +13,7 @@ from .examples import DEMO_CASE, DEMO_ROWS, case_files, load_case
 from .impact import branch_impact
 from .impact_report import write_impact
 from .local_page import open_page
+from .mendboard import open_board as open_mendboard
 from .offline import MAX_FIXTURES, search_offline
 from .owner_response import ACTION_LABELS, attach_responses, display_response, load_response
 from .reader import InputError, replay
@@ -27,15 +28,17 @@ def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(
         prog="one-row-apart", usage="%(prog)s [-h | --no-browser]\n       %(prog)s COMMAND ...",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        description=__doc__ + "\nRun one-row-apart to open the terrain workshop, or use --no-browser to print its local URL.",
-        epilog="Earlier tools\n  block   Crosscount dance rehearsal floor\n  canal   Liftwater working canal model\n  fold    Pennyfold pocket gamebook press\n  animate Stillturn stop-motion camera\n  weave   Shuttleloom handweaving workbench\n  radio   Roomtone community radio editor"
+        description=__doc__ + "\nRun one-row-apart to open the floor board, or use --no-browser to print its local URL.",
+        epilog="Earlier tools\n  atlas   Slot Atlas cardboard terrain workshop\n  cut     Make a Slot Atlas PDF kit from a survey\n  block   Crosscount dance rehearsal floor\n  canal   Liftwater working canal model\n  fold    Pennyfold pocket gamebook press\n  animate Stillturn stop-motion camera\n  weave   Shuttleloom handweaving workbench\n  radio   Roomtone community radio editor"
                "\n  host    Table Relay supper seating\n  studio  SQL review workspace"
                "\n  check, impact, response, review, find, demo, replay, bench"
                "\n  Use one-row-apart COMMAND --help for an individual tool.",
     )
     commands = root.add_subparsers(prog=root.prog, dest="command", required=True,
-                                   title="Cardboard terrain workshop", metavar="COMMAND")
-    atlas = commands.add_parser("atlas", help="build a landscape in the offline workshop (default)")
+                                   title="Repair café floor board", metavar="COMMAND")
+    mend = commands.add_parser("mend", help="run a repair café on the offline floor board (default)")
+    mend.add_argument("--no-browser", action="store_true", help="print the local board URL and exit")
+    atlas = commands.add_parser("atlas", help="build a landscape in the offline workshop")
     atlas.add_argument("--no-browser", action="store_true", help="print the local workshop URL and exit")
     patterns = commands.add_parser("cut", help="make a full-size PDF kit from a survey or saved design")
     patterns.add_argument("survey", type=Path, help="CSV of elevations in metres, or a Slot Atlas JSON design")
@@ -118,11 +121,13 @@ def run_search(problem, opts, directory, transport):
 def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or args == ["--no-browser"]:
-        args.insert(0, "atlas")
+        args.insert(0, "mend")
     elif args[0].startswith("-") and args[0] not in {"-h", "--help"}:
         args.insert(0, "find")
     opts = parser().parse_args(args)
     try:
+        if opts.command == "mend":
+            return open_mendboard(open_browser=not opts.no_browser)
         if opts.command == "atlas":
             return open_page("atlas_assets", "Slot Atlas · Cardboard terrain workshop", "Terrain workshop",
                              open_browser=not opts.no_browser)

@@ -20,7 +20,7 @@ def browser():
 
 @pytest.fixture
 def workshop(capsys):
-    assert main(["--no-browser"]) == 0
+    assert main(["atlas", "--no-browser"]) == 0
     return capsys.readouterr().out.splitlines()[1].split("  ", 1)[1]
 
 

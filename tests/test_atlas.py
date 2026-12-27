@@ -31,16 +31,16 @@ class Assets(HTMLParser):
             self.paths.append(attrs["src"])
 
 
-def test_default_and_atlas_launch_a_complete_offline_workshop(tmp_path, monkeypatch, capsys):
+def test_atlas_launches_a_complete_offline_workshop(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     launched = []
     monkeypatch.setattr(webbrowser, "open", launched.append)
-    for args in ([], ["--no-browser"], ["atlas"], ["atlas", "--no-browser"]):
+    for args in (["atlas"], ["atlas", "--no-browser"]):
         assert main(args) == 0
         assert capsys.readouterr().out.splitlines() == [
             "Slot Atlas · Cardboard terrain workshop", f"Terrain workshop  {launched[0]}"
         ]
-    assert launched == [launched[0], launched[0]]
+    assert launched == [launched[0]]
     url = urlsplit(launched[0])
     assert url.scheme == "file"
     path = Path(unquote(url.path))

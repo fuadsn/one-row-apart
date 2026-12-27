@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Mendboard · 2026-12-27
+
+- Made Mendboard the default for repair-café volunteers. Open `one-row-apart` to check in broken items, route them to benches and keep the room on one shared board.
+- The front desk can record owner, item and problem, assign a bench, and print a ticket slip with the bench and current status. The sample clinic opens with sewing, small electrics and bike benches.
+- Bench cards show what is active and waiting. Status, fixer and note changes are saved in a plain JSON clinic file that another laptop can reopen with the same tickets and outcomes.
+- Slot Atlas opens with `one-row-apart atlas` and `one-row-apart cut`. [Terrain guide](README.md#slot-atlas)
+
 ### Slot Atlas · 2026-12-27
 
 - Made Slot Atlas the default for geography teachers and makers. Open `one-row-apart` to turn a survey into a cardboard terrain model. *Kestrel Saddle* spans 168 × 120 mm with 35 interlocking joints. [Model and cross-sections](docs/kestrel-saddle.png)

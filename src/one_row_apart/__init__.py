@@ -1,1 +1,1 @@
-"""Slot Atlas, a cardboard terrain workshop for geography classrooms and makers."""
+"""Mendboard, a repair-café floor board for volunteers and front desks."""

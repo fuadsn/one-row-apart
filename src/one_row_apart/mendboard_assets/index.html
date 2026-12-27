@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2d5a4a">
+  <title>Mendboard · Repair café floor board</title>
+  <link rel="stylesheet" href="board.css">
+  <script defer src="clinic.js"></script>
+  <script defer src="slip.js"></script>
+  <script defer src="board.js"></script>
+</head>
+<body>
+<header class="mast">
+  <div class="brand">
+    <div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14.7 6.3a4 4 0 0 0-5.66 5.66L3 18l3 3 6.04-6.04a4 4 0 0 0 5.66-5.66l-3 3-2.7-2.7z"/>
+        <path d="M3 7l2-2 3 1-1 3-2 2-1-3zM14 17l3 3 2-2-1-3-3-1-2 2z"/>
+      </svg>
+    </div>
+    <div>
+      <p class="eyebrow">Repair café floor board</p>
+      <h1>Mendboard</h1>
+    </div>
+  </div>
+  <div class="mast-actions">
+    <button id="load-sample" type="button" class="ghost">Load sample clinic</button>
+    <label class="file-btn ghost">Open clinic<input id="open-file" type="file" accept=".json,application/json"></label>
+    <button id="save-clinic" type="button">Save clinic</button>
+  </div>
+</header>
+
+<main>
+  <section class="intro panel">
+    <div>
+      <p class="eyebrow">Today's clinic</p>
+      <div class="clinic-name-row">
+        <input id="clinic-name" class="title-input" maxlength="80" aria-label="Clinic name">
+        <input id="clinic-date" class="date-input" maxlength="40" aria-label="Clinic date">
+      </div>
+      <p class="lede">Check items in, send them to the right bench, and keep the whole room on the same page. Everything stays on this device.</p>
+    </div>
+    <div class="summary" aria-label="Clinic summary">
+      <div class="stat"><span id="stat-waiting" class="num">0</span><span class="label">waiting</span></div>
+      <div class="stat"><span id="stat-bench" class="num">0</span><span class="label">at benches</span></div>
+      <div class="stat"><span id="stat-done" class="num">0</span><span class="label">resolved</span></div>
+      <div class="stat"><span id="stat-total" class="num">0</span><span class="label">checked in</span></div>
+    </div>
+  </section>
+
+  <p id="notice" class="notice" role="status" aria-live="polite"></p>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <p class="eyebrow">Front desk</p>
+        <h2>Check in an item</h2>
+      </div>
+      <p class="panel-hint">Give the owner a ticket number and a paper slip.</p>
+    </div>
+    <form id="checkin-form" class="checkin">
+      <label>Owner name<input id="owner" maxlength="40" required placeholder="Pat"></label>
+      <label>Item<input id="item" maxlength="60" required placeholder="Desk lamp"></label>
+      <label class="wide">What's wrong<input id="issue" maxlength="140" required placeholder="Switch feels loose, light flickers"></label>
+      <label>Bench
+        <select id="intake-station"><option value="">Front desk (decide later)</option></select>
+      </label>
+      <label>Note for fixer<input id="intake-note" maxlength="160" placeholder="Owner brought spare bulb"></label>
+      <div class="form-actions">
+        <button type="submit" class="primary">Check in item</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="board-layout">
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">Repair floor</p>
+          <h2>Benches</h2>
+        </div>
+        <p class="panel-hint">Each bench shows what is on the table and what is waiting for it.</p>
+      </div>
+      <div id="stations" class="stations"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">Live board</p>
+          <h2>All items</h2>
+        </div>
+        <div class="filters">
+          <label class="filter">Show
+            <select id="filter-status">
+              <option value="all">All items</option>
+              <option value="waiting">Waiting</option>
+              <option value="bench">At bench</option>
+              <option value="fixed">Fixed</option>
+              <option value="parts">Needs part</option>
+              <option value="advice">Advice given</option>
+              <option value="ended">Could not fix</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="items">
+          <thead>
+            <tr>
+              <th>Ticket</th>
+              <th>Owner / item</th>
+              <th>Problem</th>
+              <th>Bench</th>
+              <th>Status</th>
+              <th>Fixer / note</th>
+              <th>Slip</th>
+            </tr>
+          </thead>
+          <tbody id="items-body"></tbody>
+        </table>
+      </div>
+      <p id="empty" class="empty" hidden>No items match this view.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p><strong>Mendboard</strong> runs in your browser. Save the clinic file to hand over to the next volunteer or continue on another laptop.</p>
+</footer>
+</body>
+</html>
