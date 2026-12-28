@@ -1,11 +1,11 @@
-# Third Plate
+# Cueglass
 
-An astronomy club has three exposures of the same patch of sky. The telescope shifted between shots. One point of light seems to have travelled. Can a new observer distinguish its motion from the camera drift and put a finger on the spot where it should turn up next?
+A caption operator sits at the back of a small theatre with a script and a view of the stage. An actor waits for a laugh, skips a line and comes back in early. The people reading above the stage deserve to get the joke at the same moment as the people listening.
 
-Third Plate is an offline blink comparator for that observing night. A pair of visitors share the eyepiece. One blinks between exposures and calls a candidate. The other marks its centres and uses the elapsed time to predict a position on a third, still-covered plate. They uncover it to see how close they came, whether the spot was empty or whether their prediction fell outside the detector.
+Cueglass puts that operator in charge of a second screen. Each cue has a private sign to watch for and the words the house should see. The operator can find a line, hold it ready, call it in either language and clear the screen for a silence. The actor sets the pace. The house gets only the called words.
 
-The instrument should earn its place at a telescope. It must work from light recorded in pixels, accept the club’s own timestamped exposures and show how well the field stars line up. A simulated field gives a first-time observer an immediate turn, even on a cloudy night.
+A performance also produces its own subtitle track. If a line was held for laughter, repeated or skipped, a recording of that evening should carry those decisions. A theatre should be able to do all of this with its own text, one laptop and a projector.
 
-## The December 31 observing night
+## The December 31 performance
 
-A club leader brings a night’s images. Pairs at separate tables make independent predictions before the last exposure is shown. At the projector, the group compares their marks against the actual image, sees how far each prediction landed from a source and chooses which candidate deserves another exposure. The whole activity runs at a dark site with a laptop and no connection.
+The translator brings a script to the table read. The caption operator calls the show. A patron can choose the language they read from their seat. After the curtain, the company can screen that night's recording with the captions timed to the performance they gave.

@@ -18,11 +18,11 @@ NODE = shutil.which("node")
 requires_node = pytest.mark.skipif(not NODE, reason="Node.js 18+ runs the observing instrument")
 
 
-def test_default_and_blink_open_from_outside_the_checkout(tmp_path, monkeypatch, capsys):
+def test_blink_opens_from_outside_the_checkout(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     opened = []
     monkeypatch.setattr(webbrowser, "open", opened.append)
-    for args, openings in [(["--no-browser"], 0), ([], 1), (["blink"], 2), (["blink", "--no-browser"], 2)]:
+    for args, openings in [(["blink"], 1), (["blink", "--no-browser"], 1)]:
         assert main(args) == 0
         banner, location = capsys.readouterr().out.splitlines()
         assert banner == "Third Plate · Blink comparator"
@@ -38,7 +38,7 @@ def test_default_and_blink_open_from_outside_the_checkout(tmp_path, monkeypatch,
         assert page.with_name(ref).stat().st_size > 0
     assert not list(tmp_path.iterdir())
     with pytest.raises(SystemExit) as help_exit:
-        main(["--help"])
+        main(["blink", "--help"])
     assert help_exit.value.code == 0
     assert "Third Plate is a blink comparator" in capsys.readouterr().out
 
@@ -110,7 +110,7 @@ console.log(JSON.stringify({times: run.frames.map(f => f.time), result, drift: r
 
 def test_browser_blinks_opens_c_and_preserves_the_observation_on_bad_import(exposures, capsys):
     pw = pytest.importorskip("playwright.sync_api", reason="the browser-test extra operates the eyepiece")
-    assert main(["--no-browser"]) == 0
+    assert main(["blink", "--no-browser"]) == 0
     url = capsys.readouterr().out.splitlines()[1].split("  ", 1)[1]
     with pw.sync_playwright() as driver:
         executable = shutil.which("chromium") or shutil.which("google-chrome")

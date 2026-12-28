@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "one-row-apart"
 version = "0.5.0.dev0"
-description = "Find moving lights in telescope exposures with Third Plate, an offline blink comparator for astronomy clubs."
+description = "Call bilingual stage captions and capture their performed timing with Cueglass, a live surtitle booth for small theatres."
 readme = "README.md"
 requires-python = ">=3.11"
 license = {file = "LICENSE"}
@@ -24,7 +24,7 @@ package-dir = {"one_row_apart" = "src/one_row_apart", "one_row_apart.cases" = "c
 packages = ["one_row_apart", "one_row_apart.cases"]
 
 [tool.setuptools.package-data]
-"one_row_apart" = ["third_plate_assets/*", "mendboard_assets/*", "atlas_assets/*", "crosscount_assets/*", "liftwater_assets/*", "pennyfold_assets/*", "stillturn_assets/*", "shuttleloom_assets/*", "roomtone_assets/*", "table_relay_assets/*", "studio_assets/*"]
+"one_row_apart" = ["cueglass_assets/*", "third_plate_assets/*", "mendboard_assets/*", "atlas_assets/*", "crosscount_assets/*", "liftwater_assets/*", "pennyfold_assets/*", "stillturn_assets/*", "shuttleloom_assets/*", "roomtone_assets/*", "table_relay_assets/*", "studio_assets/*"]
 "one_row_apart.cases" = ["*.json"]
 
 [tool.pytest.ini_options]

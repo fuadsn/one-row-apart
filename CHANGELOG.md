@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Cueglass · 2026-12-28
+
+- The default launcher now opens a live surtitle booth for small theatres. An operator runs *The Parcel Room* from one window and calls its English and French captions onto a separate projector window. [Open Cueglass](src/one_row_apart/cueglass_assets/index.html)
+- Bring a UTF-8 script with scenes, private cues, audience lines and optional translations. Put any line on standby, skip or repeat cues, black out and restore the last line. The audience window can close and rejoin on the current caption.
+- Time a performance from the booth and download its WebVTT track. The 12-second sample skips cue 02, holds a 1.750-second blackout and changes to French mid-cue. [Performed subtitles](examples/parcel-room-rehearsal.vtt)
+- Third Plate opens with `one-row-apart blink`. [Observing guide](docs/third-plate.md)
+
 ### Third Plate · 2026-12-28
 
 - Made Third Plate the default for astronomy clubs. Open `one-row-apart` to blink two telescope exposures, mark a moving point and commit its predicted position before uncovering the third plate. [Larkspur observing field](docs/larkspur-pair.png)

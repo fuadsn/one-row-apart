@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cueglass · Live surtitle booth</title>
+  <link rel="stylesheet" href="booth.css">
+  <script defer src="script.js"></script>
+  <script defer src="performance.js"></script>
+  <script defer src="audience.js"></script>
+  <script defer src="booth.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand"><span class="mark" aria-hidden="true"></span><h1>Cueglass</h1><span class="descriptor">Live surtitle booth</span></div>
+    <div class="header-actions">
+      <button id="edit-script">Edit script</button>
+      <button id="open-screen" class="ink-button">Open audience window <span aria-hidden="true">↗</span></button>
+    </div>
+  </header>
+  <main class="workspace">
+    <div class="show-heading">
+      <h2 id="show-title" dir="auto">The Parcel Room</h2>
+      <p id="show-count"></p>
+    </div>
+    <div class="booth-layout">
+      <section class="order paper" aria-labelledby="order-title">
+        <div class="panel-heading"><h3 id="order-title">Running order</h3><span class="keys" title="Move standby"><kbd>↑</kbd> <kbd>↓</kbd></span></div>
+        <div id="cue-list" aria-label="Standby cues"></div>
+        <p class="order-hint">Select a cue to put it on standby.</p>
+      </section>
+      <div class="console">
+        <section class="standby paper" aria-labelledby="standby-title">
+          <div class="panel-heading"><h3 id="standby-title">Standby</h3><span id="standby-number" class="cue-number" aria-live="polite"></span></div>
+          <div class="ready-copy">
+            <p id="standby-trigger" class="trigger" dir="auto"></p>
+            <p id="standby-first" class="ready-line" dir="auto"></p>
+            <p id="standby-second" class="ready-translation" dir="auto"></p>
+          </div>
+          <div class="transport">
+            <button id="go" class="go" aria-keyshortcuts="G"><span id="go-label">GO</span><kbd aria-hidden="true">G</kbd></button>
+            <button id="blackout" aria-keyshortcuts="B"><span id="black-label">Blackout</span><kbd aria-hidden="true">B</kbd></button>
+          </div>
+        </section>
+        <section class="monitor" aria-labelledby="monitor-title">
+          <div class="monitor-heading">
+            <h3 id="monitor-title">Audience monitor</h3>
+            <span id="air-state" role="status">Screen dark</span>
+          </div>
+          <div class="confidence">
+            <div id="dark-mark" aria-hidden="true"><span></span>Blackout</div>
+            <p id="monitor-first" dir="auto"></p>
+            <p id="monitor-second" dir="auto"></p>
+          </div>
+          <div class="monitor-settings">
+            <label for="language">On screen</label>
+            <select id="language">
+              <option value="both">Both languages</option>
+              <option value="original">Original only</option>
+              <option value="translation">Translation only</option>
+            </select>
+          </div>
+        </section>
+        <p id="screen-status" class="screen-status" role="status">Rehearsing on this monitor. Open the audience window for a projector.</p>
+      </div>
+    </div>
+    <section class="recorder paper" aria-labelledby="recorder-title">
+      <div class="recorder-controls">
+        <div><h3 id="recorder-title">Performance takes</h3><p>Capture the live captions and silences for a recording.</p></div>
+        <span id="take-clock" class="clock" aria-label="Take clock">00:00:00</span>
+        <button id="record"><span class="record-dot" aria-hidden="true"></span><span id="record-label">Start take</span></button>
+      </div>
+      <div id="takes"></div>
+    </section>
+    <p id="notice" role="status" class="notice"></p>
+  </main>
+
+  <dialog id="script-editor" aria-labelledby="editor-title">
+    <form method="dialog" class="dialog-heading"><h2 id="editor-title">Cue script</h2><button>Close</button></form>
+    <p class="syntax">Use <code>#</code> for the show, <code>##</code> for a scene and <code>@</code> for a private cue. Write the audience line below it. Prefix each translated line with <code>|</code>.</p>
+    <label for="source" class="editor-label">Script text</label>
+    <textarea id="source" spellcheck="false" dir="auto"># The Parcel Room
+## Last collection
+
+@ Inez turns the brass key
+The last post went out at six.
+| La dernière levée était à six heures.
+
+@ Sol points at the clock
+It’s five to.
+| Il est moins cinq.
+
+@ Inez taps the glass
+That clock hasn’t moved in years.
+| Cette horloge est arrêtée depuis des années.
+
+## The return address
+
+@ Sol turns the parcel over
+Then I’m early.
+| Alors je suis en avance.
+
+@ Inez recognises the handwriting
+Where did you find my name?
+| Où avez-vous trouvé mon nom ?
+
+@ Sol steps away from the window
+I used to live here too.
+| Moi aussi, j’habitais ici.</textarea>
+    <p class="limits">Each cue holds up to two lines per language, with 80 characters per line. Applying a script clears the audience screen and puts the first cue on standby.</p>
+    <p id="script-message" role="status"></p>
+    <div class="editor-actions">
+      <button id="read-script">Open text file</button>
+      <input type="file" id="script-file" accept=".txt,text/plain" hidden>
+      <button id="save-script">Save script</button>
+      <button id="apply-script" class="ink-button">Apply to booth</button>
+    </div>
+  </dialog>
+
+  <template id="projection">
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; width: 100%; height: 100%; background: #000; color: #fff; }
+      body { display: grid; place-items: center; font-family: system-ui, sans-serif; user-select: none; }
+      :fullscreen { cursor: none; }
+      main { width: 90vw; height: 84vh; display: grid; align-items: center; }
+      #words { min-width: 0; text-align: center; font-weight: 600; line-height: 1.18; }
+      p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+      #second:not(:empty) { margin-top: .35em; color: #ffe7ad; font-size: .82em; font-weight: 500; }
+    </style>
+    <main><div id="words" aria-live="polite"><p id="first" dir="auto"></p><p id="second" dir="auto"></p></div></main>
+  </template>
+</body>
+</html>

@@ -1,12 +1,12 @@
-# Third Plate observing nights
+# Cueglass on stage
 
-The destination for December 31 is a roomful of observers making a testable prediction from telescope images. Each milestone gives someone a different job at the observing night. [Product vision](VISION.md)
+The year-end destination is a small theatre giving its first bilingual captioned performance and screening that same night back to the company. [Product vision](VISION.md)
 
-| Date | Observer | Acceptance at the telescope table |
+| Date | Who takes the controls | What they should be able to do |
 | --- | --- | --- |
-| Dec 28, 2026 · in this checkout | A pair of first-time blink observers | Use stars to align two exposures of Larkspur, mark the travelling source twice and commit its predicted position before seeing plate C. Repeat on a field where the light disappears. Load three local FITS images in arbitrary order and make the same measurement from their pixels and timestamps. |
-| Dec 29 · planned | The club leader prepares a blind observing challenge | Select a triplet from a longer sequence, crop the common field, and give another laptop a challenge it can play from disk with the last image covered. |
-| Dec 30 · planned | Two independent observing teams compare measurements | Each team marks the same field privately. Bring both sets of marks to one light table and measure their separation on the original exposures. |
-| Dec 31 · planned | A host runs a projected observing night | The room can watch the registered sky blink while tables commit guesses. Reveal the third exposure together, display each prediction at image scale and select a candidate for a follow-up pointing. |
+| Dec 28, 2026 · this checkout | Caption operator in the booth | Open *The Parcel Room* on a laptop and its audience window on a projector. Stand by a later cue while the current words stay up. Call it, black out for a pause and restore it. Finish with a WebVTT track that includes the pause and omits the skipped dialogue. Run the same show from another operator's plain-text script. |
+| Dec 29 · planned | Translator and actors at a table read | Start from two scripts with different line breaks. Listen to the actors, pair passages across languages and split long speeches at actual breaths. Hand the operator a script with a private entrance cue for each passage. |
+| Dec 30 · planned | Patrons at a captioned matinée | Join a venue-local caption channel from a seat. Choose a language and type size, lose the connection, and rejoin on the words currently on stage. The operator continues to make one call for the entire house. |
+| Dec 31 · planned | Company hosting a recorded screening | Load a local video and the track from opening night. Align the camera start with the booth clock, repair a mistimed call against the picture, and give the audience a captioned screening from disk. |
 
-The repair café, terrain workshop and SQL tools have named entrances in the launcher. [Earlier tools](README.md#earlier-tools)
+Earlier instruments still have named commands. [Launcher guide](README.md#earlier-tools)

@@ -1,1 +1,1 @@
-"""Third Plate, an offline blink comparator for astronomy clubs."""
+"""Cueglass, an offline live surtitle booth for small theatres."""
