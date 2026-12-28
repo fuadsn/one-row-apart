@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Third Plate · Blink comparator</title>
+  <link rel="stylesheet" href="instrument.css">
+  <script defer src="fits.js"></script>
+  <script defer src="fields.js"></script>
+  <script defer src="observe.js"></script>
+  <script defer src="eyepiece.js"></script>
+  <script defer src="table.js"></script>
+</head>
+<body>
+  <header>
+    <div class="mast">
+      <div class="identity"><span class="emblem" aria-hidden="true"></span><h1>Third Plate</h1><span class="instrument-name">Blink comparator</span></div>
+      <div class="library">
+        <label for="field" class="sr-only">Observing field</label>
+        <select id="field"><option value="larkspur">Larkspur drift</option><option value="saltmarsh">Saltmarsh crossing</option></select>
+        <button id="load" type="button">Load FITS triplet</button>
+        <input id="files" type="file" accept=".fits,.fit,.fts,application/fits" multiple hidden>
+      </div>
+    </div>
+  </header>
+  <main>
+    <div class="field-heading">
+      <p class="source" id="origin">Simulated observing field</p>
+      <h2 id="title">Larkspur drift</h2>
+      <p>Blink the sky, mark the light that moves and predict where it will appear on the third plate.</p>
+    </div>
+    <p id="import-note" role="status" hidden></p>
+    <div class="observatory">
+      <section class="instrument" aria-label="Blink comparator">
+        <div class="eyepiece">
+          <div class="view-head"><strong id="view-name">Plate A</strong><span id="view-time"></span></div>
+          <canvas id="sky" width="960" height="560" aria-label="Sky exposure. Click a light to measure it, or use Mark by coordinates."></canvas>
+          <div class="view-foot"><span id="dimensions"></span><span id="grid"></span></div>
+        </div>
+        <div class="filmstrip" role="group" aria-label="Select exposure">
+          <button class="plate" id="plate-a" type="button"><b>A</b><span>Reference<small id="time-a"></small></span></button>
+          <button class="plate" id="plate-b" type="button"><b>B</b><span>Second look<small id="time-b"></small></span></button>
+          <button class="plate" id="plate-c" type="button" disabled><b>C</b><span id="cover">Covered</span><small id="time-c"></small></button>
+        </div>
+        <div class="controls">
+          <button class="blink" id="blink" type="button" aria-pressed="false"><span class="blink-icon" aria-hidden="true">▷</span><span id="blink-label">Blink A / B</span></button>
+          <button id="pair" type="button" aria-pressed="false">Colour pair</button>
+          <label class="alignment"><input type="checkbox" id="aligned" checked> Align stars</label>
+        </div>
+        <p id="registration" class="registration"></p>
+      </section>
+      <section class="notebook" aria-labelledby="measurement">
+        <div class="book-head"><span class="rule-dot" aria-hidden="true"></span><h2 id="measurement">Track measurement</h2></div>
+        <p id="guide">Start the blink or open the colour pair, then click the light that changes position.</p>
+        <dl class="readings">
+          <div><dt><span class="letter">A</span>First mark</dt><dd id="mark-a">—</dd></div>
+          <div><dt><span class="letter">B</span>Second mark</dt><dd id="mark-b">—</dd></div>
+          <div class="prediction"><dt><span class="letter">C</span>Prediction</dt><dd id="prediction">—</dd></div>
+        </dl>
+        <p id="rate" hidden></p>
+        <form id="coordinate-form">
+          <details id="coordinates"><summary>Mark by coordinates</summary>
+            <div class="coord-inputs">
+              <label>X <input id="x" type="number" step="any" required aria-label="X on plate A grid"></label>
+              <label>Y <input id="y" type="number" step="any" required aria-label="Y on plate A grid"></label>
+              <button type="submit" id="mark-button">Mark A</button>
+            </div>
+            <p>Pixels on the A grid, counting from the lower left.</p>
+          </details>
+        </form>
+        <p id="notice" role="status" hidden></p>
+        <button type="button" id="reveal" class="reveal" disabled>Commit prediction &amp; open C</button>
+        <button type="button" id="pass" class="pass">Record no candidate &amp; open C</button>
+        <section id="result" aria-live="polite" hidden>
+          <h3 id="verdict"></h3><p id="finding"></p>
+        </section>
+        <button type="button" id="reset" hidden>Start another measurement</button>
+      </section>
+    </div>
+    <div class="field-notes">
+      <details id="practice-note"><summary>Observer’s hint</summary><p id="hint"></p></details>
+      <details><summary>Bring your own exposures</summary>
+        <p>Select three uncompressed, monochrome FITS primary images of the same field, 32–1024 pixels per side. Keep the orientation and scale fixed. The comparator handles translations up to a third of each axis and needs at least four shared stars. UTC DATE-OBS timestamps set the order and spacing. Files open locally.</p>
+      </details>
+    </div>
+    <noscript>Enable JavaScript to blink the exposures and measure their motion.</noscript>
+  </main>
+</body>
+</html>

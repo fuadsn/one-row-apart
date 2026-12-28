@@ -1,9 +1,11 @@
-# Mendboard
+# Third Plate
 
-A repair café runs on trust and small handoffs. Someone arrives with a broken lamp, a volunteer finds the right bench, a fixer borrows a screwdriver, and an owner comes back an hour later asking whether the toaster is safe to take home. The useful record is not a ticketing system for a company. It is a shared, calm board that tells the room what is here, where it is, and what happened.
+An astronomy club has three exposures of the same patch of sky. The telescope shifted between shots. One point of light seems to have travelled. Can a new observer distinguish its motion from the camera drift and put a finger on the spot where it should turn up next?
 
-Mendboard is that board. The front desk checks items in and gives each owner a paper slip. Fixers see their bench queue, claim work, and record an outcome: fixed, needs part, advice given, or could not fix. The whole clinic can be saved as one file and reopened on another laptop when the next shift takes over.
+Third Plate is an offline blink comparator for that observing night. A pair of visitors share the eyepiece. One blinks between exposures and calls a candidate. The other marks its centres and uses the elapsed time to predict a position on a third, still-covered plate. They uncover it to see how close they came, whether the spot was empty or whether their prediction fell outside the detector.
 
-## The December 31 clinic
+The instrument should earn its place at a telescope. It must work from light recorded in pixels, accept the club’s own timestamped exposures and show how well the field stars line up. A simulated field gives a first-time observer an immediate turn, even on a cloudy night.
 
-By December 31, a real repair café should be able to run its floor from Mendboard. A front-desk volunteer checks in a queue of broken household items, routes them to sewing, small electrics and bike benches, and prints slips that owners can carry. Fixers update status from the bench. At changeover, the coordinator saves the clinic file; the evening volunteer opens it on a different machine and sees every ticket, note and outcome exactly where the afternoon left off. At close, the organizer can produce a plain record of what was repaired, what needs parts, and what advice was given.
+## The December 31 observing night
+
+A club leader brings a night’s images. Pairs at separate tables make independent predictions before the last exposure is shown. At the projector, the group compares their marks against the actual image, sees how far each prediction landed from a source and chooses which candidate deserves another exposure. The whole activity runs at a dark site with a laptop and no connection.

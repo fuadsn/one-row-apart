@@ -1,1 +1,1 @@
-"""Mendboard, a repair-café floor board for volunteers and front desks."""
+"""Third Plate, an offline blink comparator for astronomy clubs."""

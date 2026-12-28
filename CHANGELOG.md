@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Third Plate · 2026-12-28
+
+- Made Third Plate the default for astronomy clubs. Open `one-row-apart` to blink two telescope exposures, mark a moving point and commit its predicted position before uncovering the third plate. [Larkspur observing field](docs/larkspur-pair.png)
+- Field stars register the exposures. The colour pair shows motion in a still image, and light-weighted centres and observation times determine the prediction. Larkspur’s light lands 0.71 px from the mark. The candidate in Saltmarsh crossing disappears.
+- Load three local FITS images in any order. The table reads detector samples and UTC observation times and distinguishes a recovery from empty sky, field stars, crowded matches, an off-detector prediction or an unaligned plate. An observer can also commit a no-candidate call.
+- Mendboard opens with `one-row-apart mend`. [Clinic guide](README.md#run-a-clinic)
+
 ### Mendboard · 2026-12-27
 
 - Made Mendboard the default for repair-café volunteers. Open `one-row-apart` to check in broken items, route them to benches and keep the room on one shared board.

@@ -1,4 +1,4 @@
-"""Mendboard runs a repair-café floor: check-ins, bench queues, and item slips."""
+"""Third Plate is a blink comparator for astronomy clubs. Find a moving light and predict its next position."""
 
 import argparse
 import json
@@ -28,19 +28,26 @@ def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(
         prog="one-row-apart", usage="%(prog)s [-h | --no-browser]\n       %(prog)s COMMAND ...",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        description=__doc__ + "\nRun one-row-apart to open the floor board, or use --no-browser to print its local URL.",
-        epilog="Earlier tools\n  atlas   Slot Atlas cardboard terrain workshop\n  cut     Make a Slot Atlas PDF kit from a survey\n  block   Crosscount dance rehearsal floor\n  canal   Liftwater working canal model\n  fold    Pennyfold pocket gamebook press\n  animate Stillturn stop-motion camera\n  weave   Shuttleloom handweaving workbench\n  radio   Roomtone community radio editor"
+        description=__doc__ + "\nRun one-row-apart to open the observing table, or use --no-browser to print its local URL.",
+        epilog="Earlier tools\n  mend    Mendboard repair café floor board"
+               "\n  atlas   Slot Atlas cardboard terrain workshop\n  cut     Make a Slot Atlas PDF kit from a survey"
+               "\n  block   Crosscount dance rehearsal floor\n  canal   Liftwater working canal model"
+               "\n  fold    Pennyfold pocket gamebook press\n  animate Stillturn stop-motion camera"
+               "\n  weave   Shuttleloom handweaving workbench\n  radio   Roomtone community radio editor"
                "\n  host    Table Relay supper seating\n  studio  SQL review workspace"
                "\n  check, impact, response, review, find, demo, replay, bench"
                "\n  Use one-row-apart COMMAND --help for an individual tool.",
     )
     commands = root.add_subparsers(prog=root.prog, dest="command", required=True,
-                                   title="Repair café floor board", metavar="COMMAND")
-    mend = commands.add_parser("mend", help="run a repair café on the offline floor board (default)")
+                                   title="Observing table", metavar="COMMAND")
+    blink = commands.add_parser("blink", help="compare sky exposures on the offline observing table (default)",
+                                description=__doc__)
+    blink.add_argument("--no-browser", action="store_true", help="print the local observing table URL and exit")
+    mend = commands.add_parser("mend", description="Run a repair café on the offline floor board.")
     mend.add_argument("--no-browser", action="store_true", help="print the local board URL and exit")
-    atlas = commands.add_parser("atlas", help="build a landscape in the offline workshop")
+    atlas = commands.add_parser("atlas", description="Build a landscape in the offline workshop.")
     atlas.add_argument("--no-browser", action="store_true", help="print the local workshop URL and exit")
-    patterns = commands.add_parser("cut", help="make a full-size PDF kit from a survey or saved design")
+    patterns = commands.add_parser("cut", description="Make a full-size PDF kit from a survey or saved design.")
     patterns.add_argument("survey", type=Path, help="CSV of elevations in metres, or a Slot Atlas JSON design")
     patterns.add_argument("--out", type=Path, help="output PDF (default: alongside the input)")
     patterns.add_argument("--pitch", type=float, help="spacing between samples in mm (12 to 36)")
@@ -121,11 +128,14 @@ def run_search(problem, opts, directory, transport):
 def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or args == ["--no-browser"]:
-        args.insert(0, "mend")
+        args.insert(0, "blink")
     elif args[0].startswith("-") and args[0] not in {"-h", "--help"}:
         args.insert(0, "find")
     opts = parser().parse_args(args)
     try:
+        if opts.command == "blink":
+            return open_page("third_plate_assets", "Third Plate · Blink comparator", "Observing table",
+                             open_browser=not opts.no_browser)
         if opts.command == "mend":
             return open_mendboard(open_browser=not opts.no_browser)
         if opts.command == "atlas":

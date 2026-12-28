@@ -26,16 +26,16 @@ class LocalAssets(HTMLParser):
             self.names.append(attrs["href"])
 
 
-def test_default_and_mend_launch_the_offline_floor_board(tmp_path, monkeypatch, capsys):
+def test_mend_launches_the_offline_floor_board(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     opened = []
     monkeypatch.setattr(webbrowser, "open", opened.append)
 
-    for args in ([], ["--no-browser"], ["mend"], ["mend", "--no-browser"]):
+    for args in (["mend"], ["mend", "--no-browser"]):
         assert main(args) == 0
         assert capsys.readouterr().out == f"Mendboard · Repair café floor board\nFloor board  {opened[0]}\n"
 
-    assert opened == [opened[0], opened[0]]
+    assert len(opened) == 1
     url = urlparse(opened[0])
     assert url.scheme == "file"
     page = Path(url2pathname(url.path))
