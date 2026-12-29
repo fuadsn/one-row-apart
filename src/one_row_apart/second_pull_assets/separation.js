@@ -1,0 +1,126 @@
+"use strict";
+
+const SpotPlates = (() => {
+  const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+
+  function palette({first, second, stock}) {
+    const paper = rgb(stock);
+    const a = rgb(first);
+    const b = rgb(second);
+    // The swatches represent ink on white. Each layer transmits a fraction of
+    // the light from the sheet underneath, including where the two marks overlap.
+    return [paper, paper.map((v, i) => Math.round(v * a[i] / 255)),
+      paper.map((v, i) => Math.round(v * b[i] / 255)),
+      paper.map((v, i) => Math.round(v * a[i] * b[i] / (255 * 255)))];
+  }
+
+  function nearest(sample, tones) {
+    let best = 0;
+    let bestDistance = Infinity;
+    for (let i = 0; i < tones.length; i++) {
+      const r = sample[0] - tones[i][0];
+      const g = sample[1] - tones[i][1];
+      const b = sample[2] - tones[i][2];
+      const distance = 3 * r * r + 5 * g * g + 2 * b * b;
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  function separate(job) {
+    const {grain} = job.settings;
+    const step = grain * 4;
+    const width = job.width / step;
+    const height = job.height / step;
+    const tones = palette(job.settings);
+    const floor = tones[3];
+    const paper = tones[0];
+    const cells = new Uint8Array(width * height);
+    const counts = [0, 0, 0, 0];
+    const sample = new Float64Array(3);
+    // The extra cell at each end catches errors that leave the printed area.
+    let row = new Float64Array((width + 2) * 3);
+    let below = new Float64Array(row.length);
+    for (let y = 0; y < height; y++) {
+      const direction = y % 2 ? -1 : 1;
+      const start = direction === 1 ? 0 : width - 1;
+      for (let x = start; x >= 0 && x < width; x += direction) {
+        sample.fill(0);
+        let opacity = 0;
+        for (let dy = 0; dy < step; dy++) {
+          let p = ((y * step + dy) * job.width + x * step) * 4;
+          for (let dx = 0; dx < step; dx++, p += 4) {
+            const alpha = job.pixels[p + 3] / 255;
+            opacity += alpha;
+            for (let k = 0; k < 3; k++) sample[k] += alpha * job.pixels[p + k];
+          }
+        }
+        if (!opacity) {
+          counts[0]++;
+          continue;
+        }
+        const area = step * step;
+        const i = (x + 1) * 3;
+        for (let k = 0; k < 3; k++) {
+          const target = (sample[k] + (area - opacity) * paper[k]) / area;
+          sample[k] = Math.min(paper[k], Math.max(floor[k], target + row[i + k]));
+        }
+        const state = nearest(sample, tones);
+        cells[y * width + x] = state;
+        counts[state]++;
+        for (let k = 0; k < 3; k++) {
+          // Serpentine Floyd-Steinberg diffusion across the four printable colours.
+          const error = (sample[k] - tones[state][k]) / 16;
+          row[i + direction * 3 + k] += 7 * error;
+          below[i - direction * 3 + k] += 3 * error;
+          below[i + k] += 5 * error;
+          below[i + direction * 3 + k] += error;
+        }
+      }
+      [row, below] = [below, row];
+      below.fill(0);
+    }
+    return {width, height, grain, tones, cells, counts};
+  }
+
+  function proof(run, view = "proof", dx = 0, dy = 0) {
+    const {width, height, cells, tones} = run;
+    const pixels = new Uint8ClampedArray(cells.length * 4);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = y * width + x;
+        const p = i * 4;
+        if (view === "first" || view === "second") {
+          const mask = view === "first" ? 1 : 2;
+          pixels.fill(cells[i] & mask ? 0 : 255, p, p + 3);
+        } else {
+          const sx = x - dx;
+          const sy = y - dy;
+          const second = sx >= 0 && sx < width && sy >= 0 && sy < height ? cells[sy * width + sx] & 2 : 0;
+          pixels.set(tones[(cells[i] & 1) | second], p);
+        }
+        pixels[p + 3] = 255;
+      }
+    }
+    return pixels;
+  }
+
+  function pack(run, mask) {
+    const stride = Math.ceil(run.width / 8);
+    const bytes = new Uint8Array(stride * run.height).fill(255);
+    for (let y = 0; y < run.height; y++) {
+      for (let x = 0; x < run.width; x++) {
+        if (run.cells[y * run.width + x] & mask) {
+          bytes[y * stride + (x >> 3)] &= ~(0x80 >> (x % 8));
+        }
+      }
+    }
+    return bytes;
+  }
+
+  return {palette, separate, proof, pack};
+})();
+if (typeof module !== "undefined" && module.exports) module.exports = SpotPlates;

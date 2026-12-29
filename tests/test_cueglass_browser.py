@@ -9,7 +9,7 @@ from one_row_apart.cli import main
 
 def test_two_screen_performance_and_script_handoff(tmp_path, capsys):
     pw = pytest.importorskip("playwright.sync_api", reason="the browser-test extra operates both windows")
-    assert main(["--no-browser"]) == 0
+    assert main(["booth", "--no-browser"]) == 0
     url = capsys.readouterr().out.splitlines()[1].split("  ", 1)[1]
     with pw.sync_playwright() as driver:
         executable = shutil.which("chromium") or shutil.which("google-chrome")

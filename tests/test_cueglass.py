@@ -16,11 +16,11 @@ from one_row_apart.cli import main
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_cueglass_owns_the_default_and_named_entrance(tmp_path, monkeypatch, capsys):
+def test_cueglass_opens_its_named_booth(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     opened = []
     monkeypatch.setattr(webbrowser, "open", opened.append)
-    for args, launches in [(["--no-browser"], 0), ([], 1), (["booth"], 2), (["booth", "--no-browser"], 2)]:
+    for args, launches in [(["booth"], 1), (["booth", "--no-browser"], 1)]:
         assert main(args) == 0
         banner, location = capsys.readouterr().out.splitlines()
         assert banner == "Cueglass · Live surtitle booth"
@@ -38,7 +38,7 @@ def test_cueglass_owns_the_default_and_named_entrance(tmp_path, monkeypatch, cap
         main(["--help"])
     assert help_exit.value.code == 0
     help_text = capsys.readouterr().out
-    assert "Cueglass is a live surtitle booth" in help_text
+    assert "booth   Cueglass live surtitle booth" in help_text
     assert "blink   Third Plate" in help_text
 
 

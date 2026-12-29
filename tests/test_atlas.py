@@ -48,7 +48,7 @@ def test_atlas_launches_a_complete_offline_workshop(tmp_path, monkeypatch, capsy
     assert "<h1>Slot Atlas</h1>" in source
     refs = Assets()
     refs.feed(source)
-    assert refs.paths == ["workshop.css", "terrain.js", "relief.js", "patterns.js", "workshop.js"]
+    assert refs.paths == ["workshop.css", "terrain.js", "relief.js", "sheets.js", "patterns.js", "workshop.js"]
     for ref in refs.paths:
         assert path.with_name(ref).stat().st_size > 0
     assert list(tmp_path.iterdir()) == []

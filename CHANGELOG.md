@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Second Pull · 2026-12-29
+
+- The default launcher opens a two-ink postcard press for community printmakers. Bring a photograph or start with *Market Oranges*. Choose the inks, paper stock and mark size to separate the picture into two physical plates. [Colour proof](docs/market-oranges.png)
+- Inspect either plate in black, superimpose the inks and shift the second impression to see the effect of a registration error. The sample has 60,000 positions and uses both inks at 14,253 of them.
+- Print two actual-size masters on A4 or US Letter with matching registration crosses, crop marks and a 50 mm scale. Save an editable edition with its picture inside. Another shop can reprint it at the table or with `one-row-apart plates EDITION.pull --out plates.pdf`. [Sample masters](docs/market-oranges-plates.pdf)
+- Cueglass opens with `one-row-apart booth`. [Operator’s guide](docs/cueglass.md)
+
 ### Cueglass · 2026-12-28
 
 - The default launcher now opens a live surtitle booth for small theatres. An operator runs *The Parcel Room* from one window and calls its English and French captions onto a separate projector window. [Open Cueglass](src/one_row_apart/cueglass_assets/index.html)

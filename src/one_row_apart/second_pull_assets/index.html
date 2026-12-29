@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f4ed">
+  <title>Second Pull · Two-ink postcard press</title>
+  <link rel="stylesheet" href="press.css">
+  <script defer src="../atlas_assets/sheets.js"></script>
+  <script defer src="edition.js"></script>
+  <script defer src="separation.js"></script>
+  <script defer src="masters.js"></script>
+  <script defer src="market-oranges.js"></script>
+  <script defer src="table.js"></script>
+</head>
+<body>
+<header class="mast">
+  <div class="brand">
+    <span class="device" aria-hidden="true"></span>
+    <div><h1>Second Pull</h1><p>Two-ink postcard press</p></div>
+  </div>
+  <div class="files">
+    <button id="open-picture" type="button">Open picture…</button>
+    <button id="open-edition" type="button">Open edition…</button>
+    <input id="picture-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+    <input id="edition-file" type="file" accept=".pull,.json,application/json" hidden>
+  </div>
+</header>
+
+<main>
+  <p id="notice" role="status" aria-live="polite">Preparing the print table…</p>
+  <div class="work">
+    <section class="worktop" aria-labelledby="title">
+      <header class="edition-head">
+        <h2 id="title">Market Oranges</h2>
+        <p id="dimensions"></p>
+      </header>
+      <div class="views" role="group" aria-label="View the print">
+        <button type="button" data-view="proof" aria-pressed="true">Overprint</button>
+        <button type="button" data-view="first" aria-pressed="false">Plate 1</button>
+        <button type="button" data-view="second" aria-pressed="false">Plate 2</button>
+        <button type="button" data-view="source" aria-pressed="false">Original</button>
+      </div>
+      <div class="board">
+        <div id="card" class="card">
+          <i class="cross nw" aria-hidden="true"></i><i class="cross ne" aria-hidden="true"></i>
+          <i class="cross sw" aria-hidden="true"></i><i class="cross se" aria-hidden="true"></i>
+          <canvas id="art" width="300" height="200" role="img" aria-label="Postcard proof">Postcard proof</canvas>
+        </div>
+      </div>
+      <div class="caption"><span id="caption"></span><span id="mesh"></span></div>
+      <fieldset id="registration" disabled>
+        <legend>Test the registration</legend>
+        <div class="sliders">
+          <label for="across">Across <output id="across-mm" for="across">0 mm</output>
+            <input id="across" type="range" min="-4" max="4" value="0">
+          </label>
+          <label for="down">Down <output id="down-mm" for="down">0 mm</output>
+            <input id="down" type="range" min="-4" max="4" value="0">
+          </label>
+          <button id="centre" type="button">Centre plate 2</button>
+        </div>
+        <p class="hint">Shift the second impression one mark at a time to inspect its edges. The PDF uses the aligned plates.</p>
+      </fieldset>
+    </section>
+
+    <aside aria-label="Print settings">
+      <fieldset class="rack" id="recipe" disabled>
+        <legend>Ink &amp; stock</legend>
+        <label class="swatch" for="first">
+          <input type="color" id="first" value="#ed5739">
+          <span>Plate 1 ink<small id="first-hex">#ED5739</small></span>
+          <output id="first-area" for="first" aria-label="Plate 1 ink coverage"></output>
+        </label>
+        <label class="swatch" for="second">
+          <input type="color" id="second" value="#176b72">
+          <span>Plate 2 ink<small id="second-hex">#176B72</small></span>
+          <output id="second-area" for="second" aria-label="Plate 2 ink coverage"></output>
+        </label>
+        <label class="swatch" for="stock">
+          <input type="color" id="stock" value="#fff4dc">
+          <span>Paper stock<small id="stock-hex">#FFF4DC</small></span>
+          <output id="bare-area" for="stock" aria-label="Bare paper area"></output>
+        </label>
+        <p class="mix"><i id="mixed-chip" aria-hidden="true"></i><span id="mixed-area"></span></p>
+        <label class="setting" for="grain">Mark size
+          <select id="grain">
+            <option value="0.25">Fine · 0.25 mm</option>
+            <option value="0.5" selected>Medium · 0.5 mm</option>
+            <option value="1">Coarse · 1 mm</option>
+          </select>
+        </label>
+      </fieldset>
+      <fieldset class="output" id="output" disabled>
+        <legend>At the press</legend>
+        <label class="setting" for="sheet">Master sheet
+          <select id="sheet">
+            <option value="a4">A4</option><option value="letter">US Letter</option>
+          </select>
+        </label>
+        <button id="print" class="primary" type="button">Download plate PDF</button>
+        <p class="hint">Two single-sided masters. Print at 100%, then align the crosses on each pass.</p>
+        <button id="save" class="save" type="button">Save editable edition</button>
+      </fieldset>
+    </aside>
+  </div>
+  <noscript>Enable JavaScript to use the print table, or run the plates command to make the sample masters.</noscript>
+</main>
+</body>
+</html>

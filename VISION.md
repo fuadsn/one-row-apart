@@ -1,11 +1,9 @@
-# Cueglass
+# Second Pull
 
-A caption operator sits at the back of a small theatre with a script and a view of the stage. An actor waits for a laugh, skips a line and comes back in early. The people reading above the stage deserve to get the joke at the same moment as the people listening.
+A community print shop has two drums of ink and an afternoon to make postcards for a market stall. A photograph shows a bright orange, its dark leaves and the paper between them. Someone has to decide where each drum will put ink. The darkest patch might need both passes. The highlight can be the colour of the card itself.
 
-Cueglass puts that operator in charge of a second screen. Each cue has a private sign to watch for and the words the house should see. The operator can find a line, hold it ready, call it in either language and clear the screen for a silence. The actor sets the pace. The house gets only the called words.
+Second Pull puts that decision on the print table. A maker brings a picture, chooses two inks and a stock, and lifts each plate to see what it carries. They can slide the second impression out of register and see where a pale edge opens. The proof and the two full-size masters come from the same individual marks.
 
-A performance also produces its own subtitle track. If a line was held for laughter, repeated or skipped, a recording of that evening should carry those decisions. A theatre should be able to do all of this with its own text, one laptop and a projector.
+## The December 31 print exchange
 
-## The December 31 performance
-
-The translator brings a script to the table read. The caption operator calls the show. A patron can choose the language they read from their seat. After the curtain, the company can screen that night's recording with the captions timed to the performance they gave.
+An artist brings the picture. A press operator pulls and registers the two colours. A visiting shop takes home an editable edition and can pull it again with the inks and paper they have. At the exchange, the receiving printer can set a trimmed card beside the artist’s copy.

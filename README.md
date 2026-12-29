@@ -1,51 +1,43 @@
-# Cueglass
+# Second Pull
 
-Call the captions for a live play. Cueglass gives a small theatre two windows on one laptop. The operator sees the script, a private cue to watch for and the next line on standby. On the projector, the audience sees the words when the operator calls them. When the curtain falls, the company can take home subtitles timed to that performance.
+Turn a picture into a postcard you can print with two inks. Second Pull gives a community printmaker the two black masters for the press and a colour proof made from the same marks. Lift either plate to see what it carries. Slide the second pass sideways to see which edges will show if the sheet slips.
 
-![A 12-second cue diagram from The Parcel Room. The private standby moves ahead while the audience holds its line. A blackout interrupts cue 03 before the same words return.](docs/parcel-room-calls.gif)
+![Market Oranges in vermilion and petrol. Bare cream stock forms the highlights, and the darkest leaves carry both inks.](docs/market-oranges.png)
 
-## Call the first scene
+## Pull the first pair
 
-Open the local HTML file directly in a browser, or install the launcher with Python 3.11 or later. The booth runs from disk on a single laptop with an extended display. The audience monitor also works for a one-screen rehearsal. [Open Cueglass](src/one_row_apart/cueglass_assets/index.html)
+Open the print table directly from disk in a modern browser, or use the Python 3.11+ launcher. The starter photograph, *Market Oranges*, was generated for this edition with ImageGen and is packed with the app. [Open the print table](src/one_row_apart/second_pull_assets/index.html)
 
 ```sh
 python3 -m pip install -e .
 one-row-apart
 ```
 
-1. *The Parcel Room* opens with **Inez turns the brass key** on standby. Choose **Open audience window**, move that black window to the projector and double-click it for full screen. Return keyboard focus to the booth.
-2. Choose **Start take** when the camera starts. Press **G** on Inez’s turn of the key. Her first line appears in English and French, and the second cue goes on standby.
-3. Suppose the actors skip a line. Select **Inez taps the glass** in the running order. The audience keeps reading the first line until you press **G** again. The arrow keys also move standby.
-4. Press **B** to black out for a pause. Press **B** again to restore the last line, or **G** to go straight to the cue on standby. Use **On screen** to call both languages or just one. A cue with no translation uses its original wording.
-5. Choose **Finish take** at curtain. The screen clears. **Download VTT** saves the words and times from the audience output, including language changes and repeated calls. Download each take you want to keep before closing the tab.
+1. Switch between **Original**, **Plate 1**, **Plate 2** and **Overprint**. At the medium grain, the card holds 300 × 200 marks. In *Market Oranges*, 14,253 of those positions carry both inks.
+2. In **Overprint**, move **Across** two steps. The second impression moves 1 mm to the right. Look at the cut orange, then choose **Centre plate 2** to bring the edges back together.
+3. Pick the two ink colours and the paper stock. Change **Mark size** for a finer or coarser stipple. The press separates the picture again and shows how much of the card each ink covers.
+4. Choose **A4** or **US Letter**, then **Download plate PDF**. Print the two black masters single-sided at actual size and check the 50 mm rule. The first page carries ink 1 and the second carries ink 2. Align the four crosses for both pulls and trim at the corner ticks. [Print the sample masters](docs/market-oranges-plates.pdf)
 
-In the 12-second sample take, cue 02 was skipped. Cue 03 went dark at 6.500 seconds, returned at 8.250 and switched to French at 9.000. A video player can use the resulting five captions as a subtitle track. [Sample take](examples/parcel-room-rehearsal.vtt) · [WebVTT format](https://www.w3.org/TR/webvtt1/)
+## Bring a picture to the shop
 
-`one-row-apart booth` opens Cueglass by name. `one-row-apart --no-browser` prints its local file URL.
+**Open picture** accepts a local PNG, JPEG or WebP up to 16 MiB and 32 megapixels. The picture fits a 150 × 100 mm card, turning the card upright for portrait artwork. The whole image stays on the card. Transparent margins leave bare stock.
 
-## Bring the company’s script
+The separation engine chooses among bare paper, one mark from either ink, or both inks at the same position. It spreads the colour error into neighbouring marks to reproduce intermediate tones. The proof estimates transparent inks by multiplying their swatches over the stock colour. A physical test pull shows how a particular ink and paper dry together.
 
-Choose **Edit script** to write in the booth, or **Open text file** to bring a UTF-8 script from another operator. A `#` line names the show, `##` begins a scene and `@` introduces the private cue. The original audience text follows. Each optional translation line begins with `|`.
+**Save editable edition** packs the working picture and print settings into a `.pull` file. Another shop can **Open edition**, print the same plates, or choose a different pair of inks. The working picture is 600 × 400 pixels, or 400 × 600 in portrait. The registration sliders belong to the proof. The masters always share the same origin.
 
-```text
-# Matinée
-## The platform
+`one-row-apart press` opens the table by name. `one-row-apart --no-browser` prints the local file URL. With Node.js 18+ installed, the launcher can also make the masters directly. The first command uses the included photograph. The second reads an edition saved at the table.
 
-@ Bea folds the timetable
-You kept my seat.
-| Tu m’as gardé une place.
-
-@ The porter closes the door
-[The latch clicks.]
-| [Un déclic.]
+```sh
+one-row-apart plates --out first-pull.pdf
+one-row-apart plates market-oranges.pull --out reprint.pdf
 ```
-
-Use up to two lines per language and 80 characters per line. A show can contain 500 cues in a file of up to 512 KiB. **Apply to booth** checks the script, clears the screen and puts its first cue on standby. A line-numbered error lets you fix a draft while the loaded show stays callable after you close the editor. **Save script** downloads an editable `.cue.txt` file to take to the next venue.
 
 ## Earlier tools
 
 | Command | Workspace |
 | --- | --- |
+| `one-row-apart booth` | Cueglass live surtitle booth. [Operator’s guide](docs/cueglass.md) |
 | `one-row-apart blink` | Third Plate astronomy club blink comparator. [Observing guide](docs/third-plate.md) |
 | `one-row-apart mend` | Mendboard repair café floor board. [Run a clinic](#run-a-clinic) |
 | `one-row-apart atlas` | Slot Atlas cardboard terrain workshop. [Terrain guide](#slot-atlas) / [kit](docs/kestrel-saddle.pdf) |
@@ -73,6 +65,6 @@ python3 -m pip install -e '.[test]'
 python3 -m pytest -q
 ```
 
-Node.js 18+ runs the cue script and performance tests under pytest. FFprobe independently reads the sample subtitle track when installed. The `browser-test` extra exercises the operator and audience windows together in Chromium. [Roadmap](ROADMAP.md)
+Node.js 18+ runs the print engine tests under pytest. With Poppler installed, the tests read the individual ink marks back out of the PDF. The optional `browser-test` extra exercises picture import, the registration controls and an edition handoff in Chromium. [Product vision](VISION.md) · [Roadmap](ROADMAP.md)
 
 MIT © 2026 Fuad Sanin. [License](LICENSE)

@@ -1,4 +1,4 @@
-"""Cueglass is a live surtitle booth for small theatres. Call captions onto a second screen and time the performance."""
+"""Second Pull is a two-ink postcard press. Separate a picture, proof the overprint and make registered masters."""
 
 import argparse
 import json
@@ -19,6 +19,7 @@ from .owner_response import ACTION_LABELS, attach_responses, display_response, l
 from .reader import InputError, replay
 from .review import review_branch
 from .search import DEFAULT_TOKENS, MAX_ATTEMPTS, MAX_TOKENS, MISS, search, search_request
+from .second_pull import print_plates
 from .studio import serve
 from .suite import check_suite
 from .table_relay import open_board
@@ -28,8 +29,8 @@ def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(
         prog="one-row-apart", usage="%(prog)s [-h | --no-browser]\n       %(prog)s COMMAND ...",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        description=__doc__ + "\nRun one-row-apart to open the booth, or use --no-browser to print its local URL.",
-        epilog="Earlier tools\n  blink   Third Plate astronomy club blink comparator\n  mend    Mendboard repair café floor board"
+        description=__doc__ + "\nRun one-row-apart to open the press, or use --no-browser to print its local URL.",
+        epilog="Earlier tools\n  booth   Cueglass live surtitle booth\n  blink   Third Plate astronomy club blink comparator\n  mend    Mendboard repair café floor board"
                "\n  atlas   Slot Atlas cardboard terrain workshop\n  cut     Make a Slot Atlas PDF kit from a survey"
                "\n  block   Crosscount dance rehearsal floor\n  canal   Liftwater working canal model"
                "\n  fold    Pennyfold pocket gamebook press\n  animate Stillturn stop-motion camera"
@@ -39,8 +40,14 @@ def parser() -> argparse.ArgumentParser:
                "\n  Use one-row-apart COMMAND --help for an individual tool.",
     )
     commands = root.add_subparsers(prog=root.prog, dest="command", required=True,
-                                   title="Caption booth", metavar="COMMAND")
-    booth = commands.add_parser("booth", help="open the live surtitle booth (default)", description=__doc__)
+                                   title="Print shop", metavar="COMMAND")
+    press = commands.add_parser("press", help="open the two-ink postcard press (default)", description=__doc__)
+    press.add_argument("--no-browser", action="store_true", help="print the local press URL and exit")
+    plates = commands.add_parser("plates", help="print both masters from an edition",
+                                 description="Print a two-page master PDF from a saved Second Pull edition.")
+    plates.add_argument("edition", type=Path, nargs="?", help="saved .pull edition (default: Market Oranges)")
+    plates.add_argument("--out", type=Path, required=True, help="destination PDF for both single-ink masters")
+    booth = commands.add_parser("booth", description="Cueglass is a live surtitle booth for small theatres.")
     booth.add_argument("--no-browser", action="store_true", help="print the local booth URL and exit")
     blink = commands.add_parser("blink", description="Third Plate is a blink comparator for astronomy clubs.")
     blink.add_argument("--no-browser", action="store_true", help="print the local observing table URL and exit")
@@ -129,11 +136,16 @@ def run_search(problem, opts, directory, transport):
 def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or args == ["--no-browser"]:
-        args.insert(0, "booth")
+        args.insert(0, "press")
     elif args[0].startswith("-") and args[0] not in {"-h", "--help"}:
         args.insert(0, "find")
     opts = parser().parse_args(args)
     try:
+        if opts.command == "press":
+            return open_page("second_pull_assets", "Second Pull · Two-ink postcard press", "Print table",
+                             open_browser=not opts.no_browser)
+        if opts.command == "plates":
+            return print_plates(opts.edition, opts.out)
         if opts.command == "booth":
             return open_page("cueglass_assets", "Cueglass · Live surtitle booth", "Operator booth",
                              open_browser=not opts.no_browser)

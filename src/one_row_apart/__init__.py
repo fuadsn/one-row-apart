@@ -1,1 +1,1 @@
-"""Cueglass, an offline live surtitle booth for small theatres."""
+"""Second Pull, an offline two-ink postcard press for community print shops."""

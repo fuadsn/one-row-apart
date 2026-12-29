@@ -1,12 +1,9 @@
-# Cueglass on stage
+# Second Pull at the print exchange
 
-The year-end destination is a small theatre giving its first bilingual captioned performance and screening that same night back to the company. [Product vision](VISION.md)
-
-| Date | Who takes the controls | What they should be able to do |
+| Date | Person at the table | Acceptance at the end of the session |
 | --- | --- | --- |
-| Dec 28, 2026 · this checkout | Caption operator in the booth | Open *The Parcel Room* on a laptop and its audience window on a projector. Stand by a later cue while the current words stay up. Call it, black out for a pause and restore it. Finish with a WebVTT track that includes the pause and omits the skipped dialogue. Run the same show from another operator's plain-text script. |
-| Dec 29 · planned | Translator and actors at a table read | Start from two scripts with different line breaks. Listen to the actors, pair passages across languages and split long speeches at actual breaths. Hand the operator a script with a private entrance cue for each passage. |
-| Dec 30 · planned | Patrons at a captioned matinée | Join a venue-local caption channel from a seat. Choose a language and type size, lose the connection, and rejoin on the words currently on stage. The operator continues to make one call for the entire house. |
-| Dec 31 · planned | Company hosting a recorded screening | Load a local video and the track from opening night. Align the camera start with the booth clock, repair a mistimed call against the picture, and give the audience a captioned screening from disk. |
+| Dec 29, 2026 · this checkout | Artist preparing a two-ink postcard | Separate a photograph, lift each single-ink plate, and check the overprint with the second pass displaced. Give the printer two registered, actual-size masters. Reopen the edition on another machine and make the same pair. |
+| Dec 30 · planned | Press operator with a first physical pull | Bring a scan of the test pull back to the table. Mark the printed targets, measure the second ink's displacement in millimetres and try the measured correction on a fresh sheet. |
+| Dec 31 · planned | Two shops trading a small edition | Receive another shop's picture and separations, pair them with swatches measured from local stock and inks, and lay out a run of cards for the exchange. Take a cut card and its matching colour recipe home. |
 
-Earlier instruments still have named commands. [Launcher guide](README.md#earlier-tools)
+The first print is *Market Oranges*. [Make the two plates](README.md)

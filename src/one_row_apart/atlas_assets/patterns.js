@@ -2,13 +2,13 @@
 
 const Patterns = (() => {
   const relief = typeof module !== "undefined" && module.exports ? require("./relief.js") : Relief;
+  const printer = typeof module !== "undefined" && module.exports ? require("./sheets.js") : PrintSheets;
   const papers = {
     a4: {name: "A4", width: 297, height: 210},
     letter: {name: "US Letter", width: 279.4, height: 215.9},
   };
   const MARGIN = 14;
   const START = 29;
-  const PT = 72 / 25.4;
   const num = x => String(Number(x.toFixed(3)));
   const ink = "0.12 0.18 0.17";
   const green = "0.12 0.38 0.32";
@@ -38,32 +38,6 @@ const Patterns = (() => {
     }
     sheets.push(sheet);
     return {paper, sheets};
-  }
-
-  // All drawing coordinates arrive in physical millimetres from the top left.
-  // Only this writer converts to PDF points and the PDF's bottom-left origin.
-  function page(paper) {
-    const ops = [];
-    const point = (x, y) => `${num(x * PT)} ${num((paper.height - y) * PT)}`;
-    function text(x, y, label, size = 10, face = "F1", color = ink) {
-      const escaped = String(label).replace(/[\\()]/g, "\\$&");
-      ops.push(`${color} rg BT /${face} ${size} Tf ${point(x, y)} Td (${escaped}) Tj ET`);
-    }
-    function path(points, {closed = false, width = 0.24, color = ink} = {}) {
-      const [start, ...rest] = points;
-      const lines = rest.map(([x, y]) => `${point(x, y)} l`).join("\n");
-      ops.push(`${color} RG ${num(width * PT)} w ${point(...start)} m\n${lines}\n${closed ? "h " : ""}S`);
-    }
-    function rect(x, y, w, h, color) {
-      ops.push(`${color} rg ${point(x, y + h)} ${num(w * PT)} ${num(h * PT)} re f`);
-    }
-    function polygon(points, color) {
-      const rgb = color.slice(1).match(/../g).map(pair => num(parseInt(pair, 16) / 255)).join(" ");
-      const [first, ...rest] = points;
-      const lines = rest.map(([x, y]) => `${point(x, y)} l`).join(" ");
-      ops.push(`${rgb} rg ${point(...first)} m ${lines} h f`);
-    }
-    return {text, path, rect, polygon, stream: () => ops.join("\n") + "\n"};
   }
 
   function frame(p, paper, index, count) {
@@ -120,7 +94,7 @@ const Patterns = (() => {
   }
 
   function cover(model, paper, count) {
-    const p = page(paper);
+    const p = printer.page(paper, ink);
     frame(p, paper, 0, count);
     p.text(MARGIN, 33, "Terrain assembly key", 28, "F4");
     const n = model.rows.length + model.columns.length;
@@ -154,7 +128,7 @@ const Patterns = (() => {
   }
 
   function cutSheet(model, paper, band, index, count) {
-    const p = page(paper);
+    const p = printer.page(paper, ink);
     frame(p, paper, index, count);
     for (const {piece, labelY, baseline} of band) {
       const isRow = piece.axis === "R";
@@ -168,39 +142,11 @@ const Patterns = (() => {
     return p.stream();
   }
 
-  function document(paper, streams) {
-    // The stock fonts and fixed cutting vocabulary keep each stream ASCII. Offsets
-    // and lengths are therefore byte counts, including on systems with UTF-16 JS strings.
-    const objects = [];
-    const add = value => objects.push(value);
-    add("<< /Type /Catalog /Pages 2 0 R >>");
-    const ids = streams.map((_, i) => 7 + i * 2);
-    add(`<< /Type /Pages /Count ${ids.length} /Kids [${ids.map(id => id + " 0 R").join(" ")}] >>`);
-    for (const font of ["Helvetica", "Helvetica-Bold", "Courier", "Times-Roman"]) {
-      add(`<< /Type /Font /Subtype /Type1 /BaseFont /${font} >>`);
-    }
-    streams.forEach((stream, i) => {
-      add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(paper.width * PT)} ${num(paper.height * PT)}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents ${ids[i] + 1} 0 R >>`);
-      add(`<< /Length ${stream.length} >>\nstream\n${stream}endstream`);
-    });
-    let output = "%PDF-1.4\n";
-    const offsets = [];
-    objects.forEach((value, i) => {
-      offsets.push(output.length);
-      output += `${i + 1} 0 obj\n${value}\nendobj\n`;
-    });
-    const start = output.length;
-    output += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-    for (const offset of offsets) output += String(offset).padStart(10, "0") + " 00000 n \n";
-    output += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`;
-    return new TextEncoder().encode(output);
-  }
-
   function pdf(model) {
     const {paper, sheets} = layout(model);
     const count = sheets.length + 1;
     const streams = sheets.map((band, i) => cutSheet(model, paper, band, i + 1, count));
-    return document(paper, [cover(model, paper, count), ...streams]);
+    return printer.document(paper, [cover(model, paper, count), ...streams]);
   }
 
   return {layout, pdf};
