@@ -18,7 +18,7 @@ Each twice-daily run ships the first unfinished step through the same print tabl
 
 ## 3. Choose a halftone from a printed proof strip
 
-Select a troublesome crop on the card. With the measured recipe, put the current stipple and two sizes of round-dot screen on one pair of test masters at final scale. Let the artist choose a sample on paper and apply its screen to the whole card.
+**Done · 29 December 2026.** Frame a 40 × 30 mm detail and print it at actual size in stipple and two round-dot screens. Choose a letter on the dried strip, apply its screen to both full-card plates and save the crop with the edition. [Try the orange slice](README.md#choose-a-halftone-on-paper)
 
 **Acceptance** — Pick the fine round-dot sample from the three labelled trials and recover the same dot pattern, on both plates, in the corresponding crop of the full-card masters.
 

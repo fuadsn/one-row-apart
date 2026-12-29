@@ -3,6 +3,7 @@
 const fs = require("node:fs");
 const edition = require("./edition.js");
 const recipes = require("./ink-recipe.js");
+const screens = require("./screens.js");
 const plates = require("./separation.js");
 const masters = require("./masters.js");
 
@@ -20,11 +21,14 @@ async function render() {
     process.stdout.write(masters.inkStrip(source));
     return;
   }
-  const card = mode === "recipe" ? source.edition : source;
-  const job = await edition.decode(card === undefined ? require("./market-oranges.js") : card);
-  if (mode === "recipe") job.settings.recipe = recipes.read(source.recipe);
-  const run = plates.separate(job);
-  process.stdout.write(masters.pdf(job, run));
+  const options = mode ? source : {edition: source};
+  const sample = mode === "proof-strip" ? require("./orange-slice.js") : require("./market-oranges.js");
+  const job = await edition.decode(options.edition === undefined ? sample : options.edition);
+  if (options.recipe !== undefined) job.settings.recipe = recipes.read(options.recipe);
+  if (options.screen !== undefined) job.settings.screen = screens.choice(options.screen).id;
+  if (options.crop !== undefined) job.crop = screens.crop(job, options.crop);
+  const bytes = mode === "proof-strip" ? masters.screenStrip(job) : masters.pdf(job, plates.separate(job));
+  process.stdout.write(bytes);
 }
 
 render().catch(error => {

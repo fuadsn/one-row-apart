@@ -36,36 +36,37 @@ def print_ink_strip(sheet: str, output: Path) -> int:
     return 0
 
 
-def print_plates(edition: Path | None, output: Path, recipe: Path | None = None) -> int:
+def print_plates(edition: Path | None, output: Path, recipe: Path | None = None, *,
+                 screen: str | None = None, proof_strip: bool = False, crop: list[int] | None = None) -> int:
+    command = "proof-strip" if proof_strip else "plates"
     node = shutil.which("node")
     if node is None:
-        raise ValueError("The plates command needs Node.js 18+. Open one-row-apart press to print from a browser.")
-    payload = b""
-    if edition is not None:
-        if edition.resolve() == output.resolve():
-            raise ValueError("Choose a PDF path different from the input edition.")
-        limit = 2 * 1024 * 1024
-        with edition.open("rb") as source:
-            payload = source.read(limit + 1)
-        if not payload or len(payload) > limit:
-            raise ValueError("Choose a nonempty Second Pull edition of at most 2 MiB.")
-    script = Path(__file__).with_name("second_pull_assets") / "render.cjs"
-    mode = []
-    if recipe is not None:
-        if recipe.resolve() == output.resolve():
-            raise ValueError("Choose a PDF path different from the input recipe.")
-        with recipe.open("rb") as source:
-            data = source.read(8193)
-        if not data or len(data) > 8192:
-            raise ValueError("Choose a nonempty ink recipe of at most 8 KiB.")
+        raise ValueError(f"The {command} command needs Node.js 18+. Open one-row-apart press to print from a browser.")
+    request = {}
+    for key, path, limit, description in [
+        ("edition", edition, 2 * 1024 * 1024, "Second Pull edition of at most 2 MiB"),
+        ("recipe", recipe, 8192, "ink recipe of at most 8 KiB"),
+    ]:
+        if path is None:
+            continue
+        if path.resolve() == output.resolve():
+            raise ValueError(f"Choose a PDF path different from the input {key}.")
+        with path.open("rb") as source:
+            data = source.read(limit + 1)
+        if not data or len(data) > limit:
+            raise ValueError(f"Choose a nonempty {description}.")
         try:
-            request = {"recipe": json.loads(data)}
-            if edition is not None:
-                request["edition"] = json.loads(payload)
-            payload = json.dumps(request).encode()
+            request[key] = json.loads(data)
         except (ValueError, RecursionError) as exc:
-            raise ValueError("Open a readable Second Pull recipe and edition.") from exc
-        mode = ["recipe"]
-    render_pdf(node, script, payload, output, *mode)
-    print(f"Second Pull · Two single-ink masters\nPlate PDF  {output}")
+            raise ValueError(f"Open a readable Second Pull {key}.") from exc
+    if screen is not None:
+        request["screen"] = screen
+    if crop is not None:
+        request["crop"] = {"x": crop[0], "y": crop[1]}
+    script = Path(__file__).with_name("second_pull_assets") / "render.cjs"
+    render_pdf(node, script, json.dumps(request).encode(), output, command)
+    if proof_strip:
+        print(f"Second Pull · Three halftone trials\nProof strip PDF  {output}")
+    else:
+        print(f"Second Pull · Two single-ink masters\nPlate PDF  {output}")
     return 0

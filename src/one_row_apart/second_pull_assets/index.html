@@ -8,10 +8,12 @@
   <link rel="stylesheet" href="press.css">
   <script defer src="../atlas_assets/sheets.js"></script>
   <script defer src="ink-recipe.js"></script>
+  <script defer src="screens.js"></script>
   <script defer src="edition.js"></script>
   <script defer src="separation.js"></script>
   <script defer src="masters.js"></script>
   <script defer src="market-oranges.js"></script>
+  <script defer src="orange-slice.js"></script>
   <script defer src="plum-branch.js"></script>
   <script defer src="registration.js"></script>
   <script defer src="sample-scan.js"></script>
@@ -19,6 +21,7 @@
   <script defer src="loupe.js"></script>
   <script defer src="scan.js"></script>
   <script defer src="ink-bench.js"></script>
+  <script defer src="screen-bench.js"></script>
   <script defer src="table.js"></script>
 </head>
 <body>
@@ -51,6 +54,7 @@
         <button type="button" data-view="source" aria-pressed="false">Original</button>
         <button type="button" data-view="scan" aria-pressed="false">Measure a pull</button>
         <button type="button" data-view="inks" aria-pressed="false">Measure inks</button>
+        <button type="button" data-view="screens" aria-pressed="false">Proof strip</button>
       </div>
       <div id="proof-panel">
         <div class="board">
@@ -138,6 +142,41 @@
           </div>
         </div>
       </section>
+      <section id="screen-panel" class="scan-panel" aria-labelledby="screen-title" hidden>
+        <h3 id="screen-title">Choose a halftone</h3>
+        <p class="hint">Pick a detail that might fill in or break up on press. Each sample prints the same 40 × 30 mm crop.</p>
+        <div class="crop-layout">
+          <div class="crop-bed">
+            <div id="crop-map">
+              <canvas id="crop-art" tabindex="0" role="img" aria-label="Choose a crop on the original picture" aria-describedby="crop-help crop-position"></canvas>
+              <i id="crop-box" aria-hidden="true"></i>
+            </div>
+          </div>
+          <div>
+            <h4>Crop on the card</h4>
+            <output id="crop-position" aria-live="polite"></output>
+            <p class="hint" id="crop-help">Tap the picture to centre the frame. Use the arrow keys to move it 1 mm, or hold Shift for 5 mm.</p>
+            <button type="button" id="sample-crop">Try the orange slice</button>
+          </div>
+        </div>
+        <fieldset class="screen-samples">
+          <legend>Printed samples</legend>
+          <p id="screen-recipe"></p>
+          <div id="screen-trials"></div>
+          <template id="trial-template">
+            <label class="trial">
+              <canvas aria-hidden="true"></canvas>
+              <span class="trial-label"><input type="radio" name="screen-trial"><strong></strong></span>
+              <small></small>
+            </label>
+          </template>
+        </fieldset>
+        <p class="hint">Print both masters at 100% on the same face. Let the inks dry, then pick the letter you prefer on paper.</p>
+        <div class="scan-actions">
+          <button id="print-trials" type="button">Download proof strip PDF</button>
+          <button id="apply-screen" type="button">Apply screen to card</button>
+        </div>
+      </section>
       <section id="reading" class="reading" aria-labelledby="reading-title" hidden>
         <div class="reading-head"><h3 id="reading-title">Registration reading</h3><span id="rule-scale"></span></div>
         <p class="hint">Average of the two corners, looking at the printed face.<span id="residual"></span></p>
@@ -198,7 +237,7 @@
           <button id="export-recipe" type="button" hidden>Save ink recipe</button>
           <input id="recipe-file" type="file" accept=".json,application/json" hidden>
         </div>
-        <label class="setting" for="grain">Mark size
+        <label class="setting" for="grain"><span id="grain-label">Mark size</span>
           <select id="grain">
             <option value="0.25">Fine · 0.25 mm</option>
             <option value="0.5" selected>Medium · 0.5 mm</option>
@@ -208,6 +247,7 @@
       </fieldset>
       <fieldset class="output" id="output" disabled>
         <legend>At the press</legend>
+        <p id="card-screen"></p>
         <label class="setting" for="sheet">Master sheet
           <select id="sheet">
             <option value="a4">A4</option><option value="letter">US Letter</option>

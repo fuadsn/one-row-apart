@@ -304,3 +304,74 @@ def test_incomplete_or_unreadable_recipe_preserves_editions_and_existing_output(
     recipe.write_bytes(original)
     assert main(["plates", "--recipe", str(recipe), "--out", str(recipe)]) == 2
     assert recipe.read_bytes() == original
+
+
+def master_bitmaps(pdf):
+    """Read the placement in PDF points, pixel dimensions and one-bit samples of each printed image."""
+    pattern = (rb"q ([\d.]+) 0 0 ([\d.]+) ([\d.]+) ([\d.]+) cm\n"
+               rb"BI /W (\d+) /H (\d+) /BPC 1 /CS /G /I false /F /AHx ID\n([\da-f]+)>")
+    return [(tuple(map(float, match[:4])), int(match[4]), int(match[5]), bytes.fromhex(match[6].decode()))
+            for match in re.findall(pattern, pdf)]
+
+
+@needs_node
+def test_pick_fine_round_dot_on_paper_and_recover_both_printed_masks_in_the_full_card(tmp_path):
+    strip = tmp_path / "trials.pdf"
+    assert main(["proof-strip", "--out", str(strip)]) == 0
+    proof = strip.read_bytes()
+    assert proof == (ROOT / "docs/orange-slice-strip.pdf").read_bytes()
+    assert proof.count(b"/Type /Page ") == 2
+    for label in (b"A   Stipple", b"B   Fine round-dot", b"C   Coarse round-dot"):
+        assert proof.count(label) == 2
+    assert b"83 mm from left, 33 mm from top" in proof
+    assert all(name in proof for name in (b"Madder", b"Indigo", b"Oat cover"))
+    trials = master_bitmaps(proof)
+    assert len(trials) == 6
+
+    recipe = ROOT / "examples/madder-indigo-oat.ink.json"
+    full = tmp_path / "card.pdf"
+    pt = 72 / 25.4
+    for column, (screen, grain) in enumerate([("stipple", 0.5), ("round-fine", 0.25), ("round-coarse", 0.25)]):
+        assert main(["plates", "--screen", screen, "--recipe", str(recipe), "--out", str(full)]) == 0
+        masters = master_bitmaps(full.read_bytes())
+        assert len(masters) == 2
+        for pass_index, (card_box, card_width, card_height, card_bits) in enumerate(masters):
+            # PDF uses bottom-left page coordinates. Both passes must hit the
+            # same 40 x 30 mm rectangle, with no enlargement of a trial.
+            box, width, height, trial_bits = trials[pass_index * 3 + column]
+            assert box == pytest.approx(tuple(v * pt for v in (40, 30, 33 + 52 * column, 133.5)), abs=0.001)
+            assert card_box == pytest.approx(tuple(v * pt for v in (150, 100, 30, 98.5)), abs=0.001)
+            assert (width * grain, height * grain) == (40, 30)
+            assert (card_width * grain, card_height * grain) == (150, 100)
+            assert len(set(trial_bits)) > 2
+            # Read individual bits: the crop starts mid-byte and mid-screen-cell.
+            left, top = int(83 / grain), int(33 / grain)
+            for y in range(height):
+                for x in range(width):
+                    source = card_bits[(y + top) * ((card_width + 7) // 8) + (x + left) // 8]
+                    trial = trial_bits[y * ((width + 7) // 8) + x // 8]
+                    assert bool(source & (128 >> ((x + left) % 8))) == bool(trial & (128 >> (x % 8)))
+
+
+@needs_node
+def test_print_a_saved_portrait_strip_at_the_trim_and_preserve_it_on_a_bad_crop(tmp_path, capsys):
+    recipe = ROOT / "examples/madder-indigo-oat.ink.json"
+    edition = portrait_edition()
+    card = tmp_path / "edition.pull"
+    saved = {**edition, "version": 3, "crop": {"x": 60, "y": 120},
+             "settings": {**edition["settings"], "recipe": json.loads(recipe.read_text()), "screen": "round-coarse"}}
+    card.write_text(json.dumps(saved))
+    output = tmp_path / "letter.pdf"
+    assert main(["proof-strip", str(card), "--out", str(output)]) == 0
+    printed = output.read_bytes()
+    assert printed.count(b"/MediaBox [0 0 612 792]") == 2
+    assert b"60 mm from left, 120 mm from top" in printed
+    assert len(master_bitmaps(printed)) == 6
+    card.write_text(json.dumps(edition))
+    assert main(["proof-strip", str(card), "--recipe", str(recipe), "--crop", "60", "120", "--out", str(output)]) == 0
+    assert output.read_bytes() == printed
+    assert main(["proof-strip", str(card), "--crop", "61", "120", "--out", str(output)]) == 2
+    assert "0 to 60 from the left" in capsys.readouterr().err
+    assert output.read_bytes() == printed
+    assert main(["proof-strip", str(card), "--out", str(card)]) == 2
+    assert json.loads(card.read_text()) == edition

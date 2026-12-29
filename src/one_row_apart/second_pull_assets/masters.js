@@ -1,6 +1,6 @@
 "use strict";
 
-const PullMasters = ((sheets, plates) => {
+const PullMasters = ((sheets, plates, screens) => {
   const cross = {fromTrim: 7, span: 5, stroke: 0.22};
   const papers = {
     a4: {width: 210, height: 297, name: "A4"},
@@ -28,6 +28,11 @@ const PullMasters = ((sheets, plates) => {
     }
   }
 
+  function scaleRule(page, y) {
+    page.path([[16, y - 1.5], [16, y + 1.5], [16, y], [66, y], [66, y - 1.5], [66, y + 1.5]]);
+    page.text(69, y + 1, "50 mm", 9, "F3");
+  }
+
   function master(job, run, index) {
     const paper = papers[job.settings.sheet];
     const page = sheets.page(paper);
@@ -48,7 +53,9 @@ const PullMasters = ((sheets, plates) => {
     page.text(16, 37, `Plate ${mask}   /   Ink ${ink}`, 16, "F2");
     page.text(16, 44, label.length > 56 ? label.slice(0, 53) + "..." : label, 10, "F3");
     const coverage = (100 * hits / run.cells.length).toFixed(1);
-    page.text(16, 51, `${w} x ${h} mm card    ${run.grain} mm grain    ${coverage}% ink    Stock ${colours.stock.toUpperCase()}`, 9, "F3");
+    const screen = screens.choice(job.settings.screen ?? "stipple");
+    const mesh = screen.pitch ? screen.name + " / " + screens.spacing(screen) : run.grain + " mm grain";
+    page.text(16, 51, `${w} x ${h} mm card    ${mesh}    ${coverage}% ink    Stock ${colours.stock.toUpperCase()}`, 9, "F3");
 
     page.bitmap(x, y, w, h, run.width, run.height, plates.pack(run, mask));
     marks(page, x, y, w, h);
@@ -58,9 +65,7 @@ const PullMasters = ((sheets, plates) => {
       page.text(16, ruleY - 14, "Pass " + mask + "   " + printable(index ? recipe.secondInk : recipe.firstInk), 9, "F3");
       page.text(16, ruleY - 8, "Paper    " + printable(recipe.stockName), 9, "F3");
     }
-    page.path([[16, ruleY - 1.5], [16, ruleY + 1.5], [16, ruleY], [66, ruleY],
-      [66, ruleY - 1.5], [66, ruleY + 1.5]]);
-    page.text(69, ruleY + 1, "50 mm", 9, "F3");
+    scaleRule(page, ruleY);
     page.text(16, ruleY + 10, `${paper.name}   /   Print single-sided at 100%. Black marks carry this ink.`, 10);
     page.text(16, ruleY + 16, "Align the four crosses on both passes. Trim at the corner ticks.", 10);
     return page.stream();
@@ -68,6 +73,46 @@ const PullMasters = ((sheets, plates) => {
 
   function pdf(job, run) {
     return sheets.document(papers[job.settings.sheet], [master(job, run, 0), master(job, run, 1)]);
+  }
+
+  function screenStrip(job, trials = plates.trials(job)) {
+    const paper = papers[job.settings.sheet];
+    const {recipe, grain} = job.settings;
+    const colours = recipe?.colours || job.settings;
+    const {x, y} = screens.crop(job);
+    const w = screens.cropWidth, h = screens.cropHeight, gutter = 12;
+    const stripWidth = w * trials.length + gutter * (trials.length - 1);
+    const left = (paper.width - stripWidth) / 2, top = (paper.height - h) / 2;
+    const pages = [1, 2].map(pass => {
+      const page = sheets.page(paper);
+      // Separate tickets and captions survive the second pass on the same face.
+      const ticket = pass === 1 ? 19 : 65;
+      const name = pass === 1 ? recipe?.firstInk : recipe?.secondInk;
+      const ink = printable(name || "") || (pass === 1 ? colours.first : colours.second).toUpperCase();
+      page.text(16, ticket, "Second Pull", 23, "F4");
+      page.text(paper.width - 68, ticket, "SCREEN STRIP   0" + pass + " / 02", 11, "F3");
+      page.path([[16, ticket + 5], [paper.width - 16, ticket + 5]]);
+      page.text(16, ticket + 15, "Pass " + pass, 13, "F2");
+      page.text(38, ticket + 15, ink, 12, "F3");
+      page.text(16, ticket + 22, (printable(job.title) || "Postcard").slice(0, 60), 10, "F3");
+      page.text(16, ticket + 28, "Stock   " + (printable(recipe?.stockName || "") || colours.stock.toUpperCase()), 10, "F3");
+      page.text(16, ticket + 34, `Crop   ${w} x ${h} mm   /   ${x} mm from left, ${y} mm from top of card`, 9, "F3");
+      marks(page, left, top, stripWidth, h);
+      trials.forEach(({screen, run}, i) => {
+        const u = left + i * (w + gutter);
+        const labelY = pass === 1 ? top - 12 : top + h + 13;
+        page.text(u, labelY, screen.letter + "   " + screen.name, 10, "F2");
+        page.text(u, labelY + 5, screens.spacing(screen, grain), 9, "F3");
+        page.bitmap(u, top, w, h, run.width, run.height, plates.pack(run, pass));
+      });
+      const ruleY = paper.height - (pass === 1 ? 47 : 24);
+      scaleRule(page, ruleY);
+      page.text(16, ruleY + 8, paper.name + "   /   Print single-sided at 100%. " +
+        (pass === 1 ? "Let the first ink dry." : "Align the crosses on the same face."), 10);
+      if (pass === 1) page.text(16, ruleY + 14, "Circle a letter on the dry strip, then apply that sample at the table.", 10);
+      return page.stream();
+    });
+    return sheets.document(paper, pages);
   }
 
   function inkStrip(sheet, {firstInk = "", secondInk = "", stockName = ""} = {}) {
@@ -112,7 +157,8 @@ const PullMasters = ((sheets, plates) => {
     return sheets.document(paper, pages);
   }
 
-  return {pdf, inkStrip, cross};
+  return {pdf, inkStrip, screenStrip, cross};
 })(typeof module !== "undefined" && module.exports ? require("../atlas_assets/sheets.js") : PrintSheets,
-   typeof module !== "undefined" && module.exports ? require("./separation.js") : SpotPlates);
+   typeof module !== "undefined" && module.exports ? require("./separation.js") : SpotPlates,
+   typeof module !== "undefined" && module.exports ? require("./screens.js") : PullScreens);
 if (typeof module !== "undefined" && module.exports) module.exports = PullMasters;

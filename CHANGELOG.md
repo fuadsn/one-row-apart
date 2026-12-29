@@ -4,6 +4,7 @@
 
 ### Second Pull · 2026-12-29
 
+- Print a postcard detail in stipple and two round-dot screens, then use the paper sample you prefer for the whole card. (steered by: codex)
 - Print a four-patch ink strip, sample the dried colours and use the saved recipe to separate another postcard. (steered by: codex)
 - Measure both inks on a scanned test pull with the printed 50 mm rule and preview the move that brings the crosses back together. (steered by: codex)
 - The default launcher opens a two-ink postcard press for community printmakers. Bring a photograph or start with *Market Oranges*. Choose the inks, paper stock and mark size to separate the picture into two physical plates. [Colour proof](docs/market-oranges.png)

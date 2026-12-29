@@ -263,3 +263,66 @@ def test_sample_an_ink_strip_and_open_its_saved_recipe_on_a_second_card(tmp_path
             shop.set_viewport_size({"width": 390, "height": 844})
             assert shop.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert not errors
+
+
+def test_choose_a_printed_screen_and_take_its_crop_to_a_second_shop(tmp_path, capsys):
+    pw = pytest.importorskip("playwright.sync_api", reason="the browser-test extra operates the halftone table")
+    assert main(["--no-browser"]) == 0
+    url = capsys.readouterr().out.splitlines()[1].split("  ", 1)[1]
+    with pw.sync_playwright() as driver:
+        with driver.chromium.launch(executable_path=shutil.which("chromium") or shutil.which("google-chrome")) as browser:
+            context = browser.new_context(offline=True, accept_downloads=True, viewport={"width": 1024, "height": 900})
+            shop = context.new_page()
+            errors = []
+            shop.on("pageerror", lambda error: errors.append(str(error)))
+            shop.goto(url)
+            shop.get_by_role("button", name="Proof strip", exact=True).click()
+            shop.get_by_role("button", name="Try the orange slice").click()
+            expect = pw.expect
+            expect(shop.locator("#screen-recipe")).to_have_text("Madder then Indigo on Oat cover")
+            expect(shop.locator("#crop-position")).to_have_text("83 mm from left · 33 mm from top")
+            crop = shop.locator("#crop-art")
+            crop.click(position={"x": 1, "y": 1})
+            expect(shop.locator("#crop-position")).to_have_text("0 mm from left · 0 mm from top")
+            crop.press("Shift+ArrowRight")
+            crop.press("ArrowDown")
+            expect(shop.locator("#crop-position")).to_have_text("5 mm from left · 1 mm from top")
+            fine_preview = shop.locator("#screen-trials canvas").nth(1).evaluate("c => c.toDataURL()")
+            with shop.expect_download() as trial_download:
+                shop.get_by_role("button", name="Download proof strip PDF").click()
+            trials = Path(trial_download.value.path()).read_bytes()
+            assert b"5 mm from left, 1 mm from top" in trials
+            shop.get_by_role("radio", name="B · Fine round-dot", exact=False).check()
+            expect(shop.locator("#card-screen")).to_contain_text("Stipple")
+            shop.get_by_role("button", name="Apply screen to card").click()
+            expect(shop.locator("#card-screen")).to_contain_text("Fine round-dot · 2 mm pitch")
+            actual = shop.locator("#art").evaluate("""card => {
+              const c = document.createElement('canvas');
+              c.width = 160; c.height = 120;
+              c.getContext('2d').drawImage(card, 20, 4, 160, 120, 0, 0, 160, 120);
+              return c.toDataURL();
+            }""")
+            assert actual == fine_preview
+            with shop.expect_download() as saved:
+                shop.locator("#save").click()
+            handoff = tmp_path / "approved.pull"
+            saved.value.save_as(handoff)
+            with shop.expect_download() as printed:
+                shop.locator("#print").click()
+            full = Path(printed.value.path()).read_bytes()
+
+            receiver = context.new_page()
+            receiver.goto(url)
+            receiver.locator("#edition-file").set_input_files(handoff)
+            expect(receiver.locator("#card-screen")).to_contain_text("Fine round-dot")
+            receiver.get_by_role("button", name="Proof strip", exact=True).click()
+            expect(receiver.get_by_role("radio", name="B · Fine round-dot", exact=False)).to_be_checked()
+            expect(receiver.locator("#crop-position")).to_have_text("5 mm from left · 1 mm from top")
+            receiver.set_viewport_size({"width": 390, "height": 844})
+            assert receiver.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            if shutil.which("node"):
+                receipt = tmp_path / "reprint.pdf"
+                for command, expected in [("plates", full), ("proof-strip", trials)]:
+                    assert main([command, str(handoff), "--out", str(receipt)]) == 0
+                    assert receipt.read_bytes() == expected
+            assert not errors

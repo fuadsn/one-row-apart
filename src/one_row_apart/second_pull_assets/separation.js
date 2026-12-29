@@ -1,6 +1,6 @@
 "use strict";
 
-const SpotPlates = (() => {
+const SpotPlates = (screens => {
   const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 
   function palette({first, second, stock, recipe}) {
@@ -31,8 +31,7 @@ const SpotPlates = (() => {
     return best;
   }
 
-  function separate(job) {
-    const {grain} = job.settings;
+  function stipple(job, grain) {
     const step = grain * 4;
     const width = job.width / step;
     const height = job.height / step;
@@ -89,6 +88,31 @@ const SpotPlates = (() => {
     return {width, height, grain, tones, cells, counts};
   }
 
+  // Moving the proof crop only slices these masks. Keep diffusion history
+  // and dot phase from the whole card, and share one fine pass across screens.
+  function screensFor(job) {
+    const runs = new Map();
+    function stippleAt(grain) {
+      if (!runs.has(grain)) runs.set(grain, stipple(job, grain));
+      return runs.get(grain);
+    }
+    return (id = job.settings.screen ?? "stipple") => {
+      const {pitch} = screens.choice(id);
+      if (!pitch) return stippleAt(job.settings.grain);
+      if (!runs.has(id)) runs.set(id, screens.roundDots(stippleAt(0.25), job.pixels, pitch));
+      return runs.get(id);
+    };
+  }
+
+  function separate(job) {
+    return screensFor(job)();
+  }
+
+  function trials(job, runFor = screensFor(job)) {
+    const position = screens.crop(job);
+    return screens.choices.map(screen => ({screen, run: screens.cut(runFor(screen.id), position)}));
+  }
+
   function stateAt({width, height, cells}, x, y, dx = 0, dy = 0) {
     const first = cells[Math.floor(y) * width + Math.floor(x)] & 1;
     const sx = Math.floor(x - dx), sy = Math.floor(y - dy);
@@ -139,6 +163,6 @@ const SpotPlates = (() => {
     return bytes;
   }
 
-  return {palette, separate, stateAt, proof, measuredProof, pack};
-})();
+  return {palette, separate, screensFor, trials, stateAt, proof, measuredProof, pack};
+})(typeof module !== "undefined" && module.exports ? require("./screens.js") : PullScreens);
 if (typeof module !== "undefined" && module.exports) module.exports = SpotPlates;

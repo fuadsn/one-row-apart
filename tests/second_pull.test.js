@@ -12,6 +12,8 @@ const sampleScan = require("../src/one_row_apart/second_pull_assets/sample-scan.
 const recipes = require("../src/one_row_apart/second_pull_assets/ink-recipe.js");
 const strip = require("../src/one_row_apart/second_pull_assets/sample-strip.js");
 const plums = require("../src/one_row_apart/second_pull_assets/plum-branch.js");
+const screens = require("../src/one_row_apart/second_pull_assets/screens.js");
+const slice = require("../src/one_row_apart/second_pull_assets/orange-slice.js");
 
 function imageJob(paint, settings = edition.defaults) {
   const width = 600;
@@ -268,4 +270,98 @@ test("a patch reading discards dust and transparent pixels, and a recipe needs a
   const old = await edition.decode({...starter, settings: {...starter.settings, recipe}});
   assert.deepEqual(old.settings, starter.settings);
   assert.equal((await edition.encode(old)).version, 1);
+});
+
+test("both dot sizes gather each plate into discs at its own pitch and keep transparent edges bare", () => {
+  const settings = {...edition.defaults, recipe: slice.settings.recipe};
+  const tones = press.palette(settings);
+  const job = imageJob((x, y) => {
+    if (x < 7 || y > 394 || x + y === 500) return [70, 20, 10, 0];
+    const ink = x < 300 ? 1 : 2;
+    return [...tones[ink], 110];
+  }, settings);
+  const base = press.separate({...job, settings: {...settings, grain: 0.25}});
+  const runFor = press.screensFor(job);
+  for (const [screen, side] of [["round-fine", 8], ["round-coarse", 16]]) {
+    const run = runFor(screen);
+    assert.equal(run.grain, 0.25);
+    assert.equal(run.counts.reduce((a, b) => a + b), job.width * job.height);
+    for (const mask of [1, 2]) {
+      assert.equal(run.counts[mask] + run.counts[3], base.counts[mask] + base.counts[3]);
+      // Inspect adjacent tiles in a flat tint for each ink. Every filled
+      // address must be at least as close to the dot centre as any empty one.
+      const phase = mask === 1 ? 0 : side / 4;
+      const x0 = Math.floor((mask === 1 ? 100 : 400) / side) * side - phase;
+      const top = side * 4 - phase;
+      for (const left of [x0, x0 + side]) {
+        const ink = [], paper = [];
+        for (let y = 0; y < side; y++) {
+          for (let x = 0; x < side; x++) {
+            const radii = run.cells[(top + y) * run.width + left + x] & mask ? ink : paper;
+            radii.push((x + 0.5 - side / 2) ** 2 + (y + 0.5 - side / 2) ** 2);
+          }
+        }
+        assert.ok(ink.length > 4 && paper.length > 4);
+        assert.ok(Math.max(...ink) <= Math.min(...paper));
+      }
+    }
+    for (let i = 0; i < run.cells.length; i++) {
+      if (job.pixels[i * 4 + 3] === 0) assert.equal(run.cells[i], 0);
+    }
+  }
+});
+
+test("the artist's chosen orange-slice trial travels with its crop, full-card masks and dry ink colours", async () => {
+  const trialJob = await edition.decode(slice);
+  assert.deepEqual(trialJob.settings.recipe, require("../examples/madder-indigo-oat.ink.json"));
+  const trials = press.trials(trialJob);
+  assert.deepEqual(trials.map(t => [t.screen.letter, t.screen.name]), [
+    ["A", "Stipple"], ["B", "Fine round-dot"], ["C", "Coarse round-dot"],
+  ]);
+  for (const {screen, run} of trials) {
+    const chosen = {...trialJob, settings: {...trialJob.settings, screen: screen.id}};
+    const saved = await edition.encode(chosen);
+    assert.equal(saved.version, 3);
+    const received = await edition.decode(JSON.parse(JSON.stringify(saved)));
+    assert.deepEqual(received.settings, chosen.settings);
+    assert.deepEqual(received.crop, {x: 83, y: 33});
+    const full = press.separate(received);
+    const overprint = press.proof(run);
+    for (let y = 0; y < run.height; y++) {
+      for (let x = 0; x < run.width; x++) {
+        const i = y * run.width + x;
+        const whole = (33 / full.grain + y) * full.width + 83 / full.grain + x;
+        assert.equal(run.cells[i], full.cells[whole]);
+        assert.deepEqual([...overprint.subarray(i * 4, i * 4 + 3)], full.tones[full.cells[whole]]);
+      }
+    }
+    assert.deepEqual(full.tones.map(recipes.hex), Object.values(chosen.settings.recipe.colours));
+  }
+  for (const mask of [1, 2]) {
+    assert.notDeepEqual(press.pack(trials[1].run, mask), press.pack(trials[2].run, mask));
+  }
+});
+
+test("legacy editions ignore later screen fields and an invalid new crop or screen cannot silently reprint", async () => {
+  const old = await edition.decode(starter);
+  const measured = await edition.decode({...slice, version: 2});
+  for (const [version, job] of [[1, old], [2, measured]]) {
+    const file = {...slice, version, settings: {...slice.settings, screen: "round-coarse"}, crop: {x: -1, y: 90}};
+    const decoded = await edition.decode(file);
+    assert.deepEqual(decoded, job);
+    assert.deepEqual(masters.pdf(decoded, press.separate(decoded)), masters.pdf(job, press.separate(job)));
+    assert.equal((await edition.encode(decoded)).version, version);
+  }
+  for (const crop of [null, {}, {x: "1", y: 0}, {x: 0.25, y: 0}, {x: -1, y: 0}, {x: 111, y: 0}, {x: 0, y: 71}]) {
+    await assert.rejects(edition.decode({...slice, crop}), /crop/);
+  }
+  for (const screen of ["hatch", "", null, undefined]) {
+    await assert.rejects(edition.decode({...slice, settings: {...slice.settings, screen}}), /screen/);
+  }
+  assert.deepEqual(screens.crop({width: 400, height: 600}), {x: 30, y: 60});
+  assert.throws(() => screens.crop({width: 400, height: 600}, {x: 61, y: 120}), /crop/);
+  const proofed = await edition.decode(await edition.encode({...old, crop: {x: 7, y: 13}}));
+  assert.equal(proofed.settings.screen, "stipple");
+  assert.deepEqual(proofed.crop, {x: 7, y: 13});
+  assert.equal(proofed.settings.recipe, undefined);
 });

@@ -7,6 +7,7 @@
   const ctx = canvas.getContext("2d");
   let job;
   let run;
+  let runFor;
   let view = "proof";
   let reading = null;
   let proofMode = "manual";
@@ -21,6 +22,8 @@
     show();
   }});
   openInkBench({readImage, download, saveRecipe, applyRecipe, sheet: () => job.settings.sheet});
+  const screenBench = openScreenBench({getJob: () => job, setCrop(crop) { job = {...job, crop}; },
+    openSample: () => open(() => PullEdition.decode(OrangeSlice), "screens"), apply: applyScreen, download, notice});
 
   function notice(message, error = false) {
     el("notice").textContent = message;
@@ -32,6 +35,7 @@
     el("recipe").disabled = locked;
     el("output").disabled = locked;
     el("ink-panel").inert = locked;
+    el("screen-panel").inert = locked;
     el("registration").disabled = locked || view !== "proof" || proofMode !== "manual";
     views.forEach(button => { button.disabled = locked; });
   }
@@ -98,16 +102,20 @@
   function show() {
     const scanning = view === "scan";
     const measuringInks = view === "inks";
+    const screening = view === "screens";
+    const benchOpen = scanning || measuringInks || screening;
     const offsets = view === "proof" && reading && proofMode !== "manual"
       ? PullRegistration.preview(reading, proofMode === "adjusted") : null;
-    el("proof-panel").hidden = scanning || measuringInks;
+    el("proof-panel").hidden = benchOpen;
     el("scan-panel").hidden = !scanning;
     el("ink-panel").hidden = !measuringInks;
-    el("registration").hidden = scanning || measuringInks || Boolean(offsets);
+    el("screen-panel").hidden = !screening;
+    el("registration").hidden = benchOpen || Boolean(offsets);
     views.forEach(button => button.setAttribute("aria-pressed", String(view === button.dataset.view)));
     controls();
     showReading(offsets);
-    if (scanning || measuringInks) return;
+    if (screening) screenBench.show(runFor);
+    if (benchOpen) return;
     const dx = Number(el("across").value);
     const dy = Number(el("down").value);
     const original = view === "source";
@@ -180,8 +188,12 @@
     event.preventDefault();
   };
 
-  function redraw() {
-    run = SpotPlates.separate(job);
+  function redraw(masks = SpotPlates.screensFor(job)) {
+    runFor = masks;
+    const screen = PullScreens.choice(job.settings.screen ?? "stipple");
+    run = runFor(screen.id);
+    el("grain-label").textContent = screen.pitch ? "Stipple mark size" : "Mark size";
+    el("card-screen").textContent = "Card screen · " + screen.name + " · " + PullScreens.spacing(screen, job.settings.grain);
     const measured = job.settings.recipe;
     const colours = measured ? measured.colours : job.settings;
     const pct = count => (100 * count / run.cells.length).toFixed(1) + "%";
@@ -204,7 +216,7 @@
     show();
   }
 
-  async function open(read) {
+  async function open(read, initialView = "proof") {
     const request = ++generation;
     loading = true;
     controls();
@@ -216,7 +228,7 @@
       scan.reset();
       reading = null;
       proofMode = "manual";
-      view = "proof";
+      view = initialView;
       probe = null;
       el("across").value = el("down").value = "0";
       for (const key of ["grain", "sheet"]) el(key).value = String(job.settings[key]);
@@ -304,11 +316,21 @@
   function applyRecipe(recipe) {
     recipeRequest++;
     job = {...job, settings: PullEdition.settings({...job.settings, recipe})};
-    view = "proof";
+    if (view !== "screens") view = "proof";
     proofMode = "manual";
     el("across").value = el("down").value = "0";
     redraw();
     notice("Separated " + job.title + " with " + PullRecipe.title(recipe) + ".");
+    el(view === "screens" ? "screen-panel" : "proof-panel").scrollIntoView({block: "nearest"});
+  }
+  function applyScreen(screen) {
+    job = {...job, crop: PullScreens.crop(job), settings: PullEdition.settings({...job.settings, screen})};
+    view = "proof";
+    proofMode = "manual";
+    el("across").value = el("down").value = "0";
+    redraw(runFor);
+    notice("Applied " + PullScreens.choice(screen).name + " to the whole card.");
+    el("art").focus({preventScroll: true});
     el("proof-panel").scrollIntoView({block: "nearest"});
   }
   el("open-recipe").onclick = () => el("recipe-file").click();

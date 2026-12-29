@@ -45,9 +45,16 @@ def parser() -> argparse.ArgumentParser:
     press.add_argument("--no-browser", action="store_true", help="print the local press URL and exit")
     plates = commands.add_parser("plates", help="print both masters from an edition",
                                  description="Print a two-page master PDF from a saved Second Pull edition.")
-    plates.add_argument("edition", type=Path, nargs="?", help="saved .pull edition (default: Market Oranges)")
-    plates.add_argument("--recipe", type=Path, help="separate this picture with a saved ink recipe")
-    plates.add_argument("--out", type=Path, required=True, help="destination PDF for both single-ink masters")
+    plates.add_argument("--screen", choices=["stipple", "round-fine", "round-coarse"],
+                        help="print the card with the screen chosen on the proof strip")
+    proof_strip = commands.add_parser("proof-strip", help="print a crop at three halftones on two registered masters",
+                                      description="Print the three screen trials from an edition or try the measured orange slice.")
+    proof_strip.add_argument("--crop", nargs=2, type=int, metavar=("X", "Y"),
+                             help="top left of the 40 × 30 mm crop, in mm from the left and top of the card")
+    for command, sample in [(plates, "Market Oranges"), (proof_strip, "measured orange slice")]:
+        command.add_argument("edition", type=Path, nargs="?", help=f"saved .pull edition (default: {sample})")
+        command.add_argument("--recipe", type=Path, help="separate this picture with a saved ink recipe")
+        command.add_argument("--out", type=Path, required=True, help="destination PDF for both single-ink masters")
     strip = commands.add_parser("ink-strip", help="print two masters for a four-patch ink strip")
     strip.add_argument("--sheet", choices=["a4", "letter"], default="a4", help="master sheet size (default: a4)")
     strip.add_argument("--out", type=Path, required=True, help="destination PDF for the ink strip")
@@ -152,7 +159,9 @@ def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
             return open_page("second_pull_assets", "Second Pull · Two-ink postcard press", "Print table",
                              open_browser=not opts.no_browser)
         if opts.command == "plates":
-            return print_plates(opts.edition, opts.out, opts.recipe)
+            return print_plates(opts.edition, opts.out, opts.recipe, screen=opts.screen)
+        if opts.command == "proof-strip":
+            return print_plates(opts.edition, opts.out, opts.recipe, proof_strip=True, crop=opts.crop)
         if opts.command == "ink-strip":
             return print_ink_strip(opts.sheet, opts.out)
         if opts.command == "register":

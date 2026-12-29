@@ -45,11 +45,27 @@ one-row-apart ink-strip --sheet a4 --out ink-strip.pdf
 one-row-apart plates --recipe examples/madder-indigo-oat.ink.json --out measured-oranges.pdf
 ```
 
+## Choose a halftone on paper
+
+Choose **Proof strip → Try the orange slice** to frame the cut fruit in *Market Oranges* with the measured Madder and Indigo recipe. Tap the picture to move the 40 × 30 mm frame to another detail, or use the arrow keys. **Download proof strip PDF** puts the current stipple (A), fine round-dot (B, 2 mm between centres) and coarse round-dot (C, 4 mm) on one pair of masters. [Print the sample strip](docs/orange-slice-strip.pdf)
+
+![The framed orange slice and three overprints reconstructed from its strip masters. The stipple holds the pale rim in small marks, while the two round screens break it into progressively larger dots.](docs/halftone-strip.png)
+
+Print both passes at 100% on the same face and align the crosses. When the strip dries, circle the letter that holds the detail you want. Select that letter at the table and choose **Apply screen to card**. The full-card masters carry the same marks you saw in the crop. **Save editable edition** keeps the crop, screen and recipe for a reprint.
+
+The first command prints the orange slice. For your own edition, give the crop’s left and top distances in millimetres, then print the card with the winning screen.
+
+```sh
+one-row-apart proof-strip --out orange-slice-strip.pdf
+one-row-apart proof-strip my-card.pull --crop 23 17 --out trials.pdf
+one-row-apart plates my-card.pull --screen round-fine --out card.pdf
+```
+
 ## Bring a picture to the shop
 
 **Open picture** accepts a local PNG, JPEG or WebP up to 16 MiB and 32 megapixels. The picture fits a 150 × 100 mm card, turning the card upright for portrait artwork. The whole image stays on the card. Transparent margins leave bare stock.
 
-The separation engine chooses among bare paper, one mark from either ink, or both inks at the same position. It spreads the colour error into neighbouring marks to reproduce intermediate tones. With ink swatches, the proof estimates transparent inks by multiplying their colours over the stock. With a measured recipe, the separation and proof use the four colours read from the dried strip.
+The separation engine chooses among bare paper, one mark from either ink, or both inks at the same position. Stipple spreads the colour error into neighbouring marks to reproduce intermediate tones. Round-dot screens gather each plate’s fine marks into dots. With ink swatches, the proof estimates transparent inks by multiplying their colours over the stock. With a measured recipe, the separation and proof use the four colours read from the dried strip.
 
 **Save editable edition** packs the working picture and print settings into a `.pull` file. Another shop can **Open edition**, print the same plates, or choose a different pair of inks. The working picture is 600 × 400 pixels, or 400 × 600 in portrait. The registration sliders belong to the proof. The masters always share the same origin.
 
@@ -92,6 +108,6 @@ python3 -m pip install -e '.[test]'
 python3 -m pytest -q
 ```
 
-Node.js 18+ runs the print engine tests under pytest. With Poppler installed, the tests read the individual ink marks back out of the PDF. The optional `browser-test` extra exercises picture import, registration, ink sampling and recipe and edition handoffs in Chromium. [Product vision](VISION.md) · [Roadmap](ROADMAP.md)
+Node.js 18+ runs the print engine tests under pytest. With Poppler installed, the tests read the individual ink marks back out of the PDF. The optional `browser-test` extra exercises picture import, registration, ink sampling, proof strip selection and edition handoffs in Chromium. [Product vision](VISION.md) · [Roadmap](ROADMAP.md)
 
 MIT © 2026 Fuad Sanin. [License](LICENSE)
