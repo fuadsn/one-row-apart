@@ -7,6 +7,12 @@ const PullMasters = ((sheets, plates) => {
     letter: {width: 215.9, height: 279.4, name: "US Letter"},
   };
 
+  // The sheet writer uses single-byte stock fonts. Editions retain the original text.
+  function printable(text) {
+    return text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^ -~]/g, " ").replace(/\s+/g, " ").trim();
+  }
+
   function marks(page, x, y, width, height) {
     for (const sx of [-1, 1]) {
       for (const sy of [-1, 1]) {
@@ -31,23 +37,27 @@ const PullMasters = ((sheets, plates) => {
     const y = (paper.height - h) / 2;
     const mask = index + 1;
     const name = index === 0 ? "first" : "second";
-    const ink = job.settings[name].toUpperCase();
+    const recipe = job.settings.recipe;
+    const colours = recipe ? recipe.colours : job.settings;
+    const ink = colours[name].toUpperCase();
     const hits = run.counts[mask] + run.counts[3];
-    // The sheet uses PDF stock fonts. The editable edition retains the full title.
-    const label = job.title.normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^ -~]/g, " ").replace(/\s+/g, " ").trim() || "Postcard edition";
+    const label = printable(job.title) || "Postcard edition";
     page.text(16, 20, "Second Pull", 25, "F4");
     page.text(paper.width - 55, 19, `MASTER   0${mask} / 02`, 11, "F3");
     page.path([[16, 26], [paper.width - 16, 26]]);
     page.text(16, 37, `Plate ${mask}   /   Ink ${ink}`, 16, "F2");
     page.text(16, 44, label.length > 56 ? label.slice(0, 53) + "..." : label, 10, "F3");
     const coverage = (100 * hits / run.cells.length).toFixed(1);
-    page.text(16, 51, `${w} x ${h} mm card    ${run.grain} mm grain    ${coverage}% ink    Stock ${job.settings.stock.toUpperCase()}`, 9, "F3");
+    page.text(16, 51, `${w} x ${h} mm card    ${run.grain} mm grain    ${coverage}% ink    Stock ${colours.stock.toUpperCase()}`, 9, "F3");
 
     page.bitmap(x, y, w, h, run.width, run.height, plates.pack(run, mask));
     marks(page, x, y, w, h);
 
     const ruleY = paper.height - 30;
+    if (recipe) {
+      page.text(16, ruleY - 14, "Pass " + mask + "   " + printable(index ? recipe.secondInk : recipe.firstInk), 9, "F3");
+      page.text(16, ruleY - 8, "Paper    " + printable(recipe.stockName), 9, "F3");
+    }
     page.path([[16, ruleY - 1.5], [16, ruleY + 1.5], [16, ruleY], [66, ruleY],
       [66, ruleY - 1.5], [66, ruleY + 1.5]]);
     page.text(69, ruleY + 1, "50 mm", 9, "F3");
@@ -60,7 +70,49 @@ const PullMasters = ((sheets, plates) => {
     return sheets.document(papers[job.settings.sheet], [master(job, run, 0), master(job, run, 1)]);
   }
 
-  return {pdf, cross};
+  function inkStrip(sheet, {firstInk = "", secondInk = "", stockName = ""} = {}) {
+    const paper = papers[sheet];
+    if (!paper) throw new Error("Choose an A4 or US Letter strip sheet.");
+    const w = 160, h = 64;
+    const x = (paper.width - w) / 2, y = (paper.height - h) / 2;
+    const blank = "________________________";
+    const pages = [1, 2].map(pass => {
+      const page = sheets.page(paper);
+      // Keep the two pass tickets apart on the face of the finished sheet.
+      const top = pass === 1 ? 20 : 63;
+      page.text(16, top, "Second Pull", 23, "F4");
+      page.text(paper.width - 64, top, "INK STRIP   0" + pass + " / 02", 11, "F3");
+      page.path([[16, top + 5], [paper.width - 16, top + 5]]);
+      page.text(16, top + 14, "Pass " + pass, 13, "F2");
+      page.text(36, top + 14, printable(pass === 1 ? firstInk : secondInk) || blank, 12, "F3");
+      page.text(16, top + 21, pass === 1 ? "Print on the edition stock. Keep the same face up for pass 2."
+        : "Align the four crosses and print over the dry first pass.", 10);
+      marks(page, x, y, w, h);
+      if (pass === 1) {
+        page.text(x + 6, y + 9, "Dried ink strip", 16, "F4");
+        page.text(x + 6, y + 16, "Stock   " + (printable(stockName) || blank), 9, "F3");
+      }
+      for (const [state, label] of ["Bare paper", "First ink", "Second ink", "Both inks"].entries()) {
+        const left = x + 6 + 40 * state;
+        if (state & pass) page.rect(left, y + 22, 28, 28, "0 0 0");
+        if (pass === 1) {
+          // Ticks sit outside the sampled area, including around unprinted stock.
+          page.path([[left - 1, y + 25], [left - 1, y + 21], [left + 3, y + 21]]);
+          page.path([[left + 25, y + 51], [left + 29, y + 51], [left + 29, y + 47]]);
+          page.text(left, y + 57, label, 10, "F2");
+          const name = state === 1 ? printable(firstInk) : state === 2 ? printable(secondInk) : "";
+          if (name) page.text(left, y + 61, name.length > 22 ? name.slice(0, 19) + "..." : name, 7.5, "F3");
+        }
+      }
+      const footer = paper.height - (pass === 1 ? 39 : 22);
+      page.text(16, footer, paper.name + "   /   Single-sided, actual size (100%). Each solid is 28 x 28 mm.", 10);
+      if (pass === 2) page.text(16, footer + 6, "Let both inks dry. Scan all four patches together and sample their centres.", 10);
+      return page.stream();
+    });
+    return sheets.document(paper, pages);
+  }
+
+  return {pdf, inkStrip, cross};
 })(typeof module !== "undefined" && module.exports ? require("../atlas_assets/sheets.js") : PrintSheets,
    typeof module !== "undefined" && module.exports ? require("./separation.js") : SpotPlates);
 if (typeof module !== "undefined" && module.exports) module.exports = PullMasters;

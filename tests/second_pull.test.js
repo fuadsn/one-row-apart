@@ -9,6 +9,9 @@ const masters = require("../src/one_row_apart/second_pull_assets/masters.js");
 const starter = require("../src/one_row_apart/second_pull_assets/market-oranges.js");
 const registration = require("../src/one_row_apart/second_pull_assets/registration.js");
 const sampleScan = require("../src/one_row_apart/second_pull_assets/sample-scan.js");
+const recipes = require("../src/one_row_apart/second_pull_assets/ink-recipe.js");
+const strip = require("../src/one_row_apart/second_pull_assets/sample-strip.js");
+const plums = require("../src/one_row_apart/second_pull_assets/plum-branch.js");
 
 function imageJob(paint, settings = edition.defaults) {
   const width = 600;
@@ -189,4 +192,80 @@ test("a reading needs a usable ruler and two complete, distinct corners inside t
     assert.throws(() => registration.measure({...sampleScan, marks: {...sampleScan.marks, ...marks}}), /[Mm]ark/);
   }
   assert.throws(() => registration.measure({marks: sampleScan.marks}), /width and height/);
+});
+
+test("sample the dry strip and reopen its recipe on Plum Branch to read the plum overprint", async () => {
+  const scan = await edition.unpackPixels(strip.rgbaDeflate, strip.width * strip.height * 4);
+  const colours = {};
+  for (const [patch, [x, y]] of Object.entries(strip.centres)) {
+    const window = [];
+    for (let row = y - 2; row <= y + 2; row++) {
+      const p = (row * strip.width + x - 2) * 4;
+      window.push(...scan.subarray(p, p + 5 * 4));
+    }
+    colours[patch] = recipes.sample(window);
+  }
+  assert.deepEqual(colours, {stock: "#f3e6cf", first: "#c46253", second: "#59677e", both: "#684253"});
+  const oranges = await edition.decode(starter);
+  oranges.settings = edition.settings({...oranges.settings, recipe: recipes.create(strip, colours)});
+  assert.deepEqual(oranges.settings.recipe, require("../examples/madder-indigo-oat.ink.json"));
+  const saved = JSON.stringify(oranges.settings.recipe);
+
+  const card = await edition.decode(plums);
+  const before = press.separate(card);
+  card.settings = edition.settings({...card.settings, recipe: recipes.read(JSON.parse(saved))});
+  const run = press.separate(card);
+  assert.equal(recipes.title(card.settings.recipe), "Madder then Indigo on Oat cover");
+  assert.deepEqual(run.tones.map(recipes.hex), Object.values(colours));
+  // Centre of the plum on the right, in mark coordinates on this second card.
+  const x = 215, y = 134;
+  const pixel = (y * run.width + x) * 4;
+  assert.equal(press.stateAt(run, x + 0.5, y + 0.5), 3);
+  assert.equal(recipes.hex([...press.proof(run).slice(pixel, pixel + 3)]), "#684253");
+  for (const mask of [1, 2]) {
+    const packed = press.pack(run, mask);
+    assert.equal(packed[y * Math.ceil(run.width / 8) + (x >> 3)] & (128 >> (x % 8)), 0);
+    assert.notDeepEqual(packed, press.pack(before, mask));
+  }
+  const handoff = await edition.encode(card);
+  assert.equal(handoff.version, 2);
+  const received = await edition.decode(JSON.parse(JSON.stringify(handoff)));
+  assert.deepEqual(received.settings.recipe, card.settings.recipe);
+  assert.deepEqual(masters.pdf(received, press.separate(received)), masters.pdf(card, run));
+});
+
+test("measured colours outside the estimated paper-to-overlap range can each own a whole patch", () => {
+  const colours = {stock: "#384050", first: "#ade214", second: "#1f76ff", both: "#684253"};
+  const recipe = recipes.create(strip, colours);
+  const settings = edition.settings({...edition.defaults, recipe});
+  const tones = press.palette(settings);
+  const card = imageJob((x, y) => {
+    const state = Number(x >= 300) + 2 * Number(y >= 200);
+    return [...tones[state], state ? 255 : 0];
+  }, settings);
+  const run = press.separate(card);
+  assert.deepEqual(run.counts, Array(4).fill(15000));
+  for (let y = 0; y < run.height; y++) {
+    for (let x = 0; x < run.width; x++) {
+      assert.equal(run.cells[y * run.width + x], Number(x >= 150) + 2 * Number(y >= 100));
+    }
+  }
+});
+
+test("a patch reading discards dust and transparent pixels, and a recipe needs all four named readings", async () => {
+  const rgba = [[1, 2, 3, 0], [250, 250, 250, 255], [104, 66, 83, 255], [104, 66, 83, 255]];
+  assert.equal(recipes.sample(rgba.flat()), "#684253");
+  assert.throws(() => recipes.sample([255, 255, 255, 0]), /opaque/);
+  const colours = {stock: "#FFFFFF", first: "#e32143", second: "#138aec", both: "#684253"};
+  const recipe = recipes.create(strip, colours);
+  assert.equal(recipe.colours.stock, "#ffffff");
+  for (const bad of [null, {...recipe, version: 2}, {...recipe, stockName: "  "}, {...recipe, firstInk: "a\nb"},
+    {...recipe, secondInk: "a".repeat(49)}, {...recipe, colours: {...colours, both: undefined}},
+    {...recipe, colours: {...colours, first: "#abc"}}]) {
+    assert.throws(() => recipes.read(bad));
+    await assert.rejects(edition.decode({...starter, version: 2, settings: {...starter.settings, recipe: bad}}));
+  }
+  const old = await edition.decode({...starter, settings: {...starter.settings, recipe}});
+  assert.deepEqual(old.settings, starter.settings);
+  assert.equal((await edition.encode(old)).version, 1);
 });

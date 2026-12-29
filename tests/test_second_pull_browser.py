@@ -1,5 +1,6 @@
 """Bring a picture through the offline press and hand its edition to another shop."""
 
+import json
 import shutil
 import struct
 import zlib
@@ -174,4 +175,91 @@ def test_sight_a_test_pull_and_preview_the_press_move(tmp_path, capsys):
             page.get_by_role("button", name="Clear marks").click()
             expect(page.locator("#reading")).to_be_hidden()
             expect(page.locator("#scan-progress")).to_have_text("0 of 6 marks")
+            assert not errors
+
+
+def test_sample_an_ink_strip_and_open_its_saved_recipe_on_a_second_card(tmp_path, capsys):
+    pw = pytest.importorskip("playwright.sync_api", reason="the browser-test extra operates the ink bench")
+    assert main(["press", "--no-browser"]) == 0
+    url = capsys.readouterr().out.splitlines()[1].split("  ", 1)[1]
+    with pw.sync_playwright() as driver:
+        with driver.chromium.launch(executable_path=shutil.which("chromium") or shutil.which("google-chrome")) as browser:
+            context = browser.new_context(offline=True, accept_downloads=True, viewport={"width": 1024, "height": 900})
+            shop = context.new_page()
+            errors = []
+            shop.on("pageerror", lambda error: errors.append(str(error)))
+            shop.goto(url)
+            expect = pw.expect
+            shop.get_by_role("button", name="Measure inks").click()
+            with shop.expect_download() as masters:
+                shop.get_by_role("button", name="Download strip PDF").click()
+            assert Path(masters.value.path()).read_bytes().count(b"/Type /Page ") == 2
+            shop.get_by_role("button", name="Try sample strip").click()
+            expect(shop.locator("#strip-progress")).to_contain_text("0 of 4 patches")
+            expect(shop.get_by_role("button", name="Save recipe", exact=True)).to_be_disabled()
+            for patch, colour in [("stock", "#F3E6CF"), ("first", "#C46253"), ("second", "#59677E"), ("both", "#684253")]:
+                shop.locator("#strip-loupe").press("Enter")
+                expect(shop.locator("#patch-" + patch)).to_contain_text(colour)
+            with shop.expect_download() as saved:
+                shop.get_by_role("button", name="Save recipe", exact=True).click()
+            recipe = tmp_path / saved.value.suggested_filename
+            saved.value.save_as(recipe)
+            assert json.loads(recipe.read_text())["colours"]["both"] == "#684253"
+            shop.get_by_role("button", name="Use recipe on card").click()
+            expect(shop.locator("#recipe-name")).to_have_text("Madder then Indigo on Oat cover")
+
+            receiver = context.new_page()
+            receiver.on("pageerror", lambda error: errors.append(str(error)))
+            receiver.goto(url)
+            receiver.get_by_role("button", name="Try Plum Branch").click()
+            expect(receiver.locator("#title")).to_have_text("Plum Branch")
+            receiver.locator("#recipe-file").set_input_files(recipe)
+            expect(receiver.locator("#mixed-hex")).to_have_text("#684253")
+            art = receiver.locator("#art")
+            box = art.bounding_box()
+            art.click(position={"x": box["width"] * 0.718, "y": box["height"] * 0.673})
+            expect(receiver.locator("#mark-value")).to_contain_text("Both inks · #684253")
+            pixel = "c => Array.from(c.getContext('2d').getImageData(215,134,1,1).data)"
+            assert art.evaluate(pixel) == [104, 66, 83, 255]
+            for plate in ("Plate 1", "Plate 2"):
+                receiver.get_by_role("button", name=plate, exact=True).click()
+                assert art.evaluate(pixel) == [0, 0, 0, 255]
+            with receiver.expect_download() as printed:
+                receiver.locator("#print").click()
+            pdf = Path(printed.value.path()).read_bytes()
+            with receiver.expect_download() as edition:
+                receiver.locator("#save").click()
+            handoff = tmp_path / edition.value.suggested_filename
+            edition.value.save_as(handoff)
+            receiver.get_by_role("button", name="Use swatch estimates").click()
+            expect(receiver.locator("#first")).to_be_enabled()
+            receiver.locator("#edition-file").set_input_files(handoff)
+            expect(receiver.locator("#recipe-name")).to_be_visible()
+            assert art.evaluate(pixel) == [104, 66, 83, 255]
+            receiver.locator("#recipe-file").set_input_files(
+                {"name": "broken.ink.json", "mimeType": "application/json", "buffer": b"{}"})
+            expect(receiver.locator("#notice")).to_contain_text("ink recipe")
+            assert art.evaluate(pixel) == [104, 66, 83, 255]
+            if shutil.which("node"):
+                output = tmp_path / "plum-plates.pdf"
+                assert main(["plates", str(handoff), "--out", str(output)]) == 0
+                assert output.read_bytes() == pdf
+
+            # Aim on an unmarked, local scan and resample. Transparent areas have no paper reading.
+            shop.get_by_role("button", name="Measure inks").click()
+            shop.locator("#strip-file").set_input_files(
+                {"name": "local-strip.png", "mimeType": "image/png", "buffer": portrait_png()})
+            expect(shop.locator("#strip-progress")).to_contain_text("0 of 4 patches")
+            shop.locator("#strip-overview").click(position={"x": 3, "y": 4})
+            shop.get_by_role("button", name="Sample at crosshair").click()
+            expect(shop.locator("#strip-message")).to_contain_text("opaque")
+            shop.locator("#strip-overview").click(position={"x": 12, "y": 4})
+            shop.get_by_role("button", name="Sample at crosshair").click()
+            expect(shop.locator("#patch-stock")).to_contain_text("#FF0000")
+            shop.locator("#patch-stock").click()
+            shop.locator("#strip-overview").click(position={"x": 3, "y": 18})
+            shop.locator("#strip-loupe").press("Enter")
+            expect(shop.locator("#patch-stock")).to_contain_text("#0000FF")
+            shop.set_viewport_size({"width": 390, "height": 844})
+            assert shop.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert not errors

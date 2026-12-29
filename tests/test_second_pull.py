@@ -152,10 +152,10 @@ def test_printed_masks_recombine_to_the_published_proof_at_every_position(tmp_pa
     assert read.stdout == colour
 
 
-def portrait_edition():
+def portrait_edition(colours=((255, 255, 255), (255, 0, 0), (0, 0, 255), (0, 0, 0))):
     """A second shop's independent file. Each quadrant needs a different set of inks."""
     width, height = 400, 600
-    paper, red, blue, both = (bytes((*c, 255)) for c in [(255,255,255), (255,0,0), (0,0,255), (0,0,0)])
+    paper, red, blue, both = (bytes((*c, 255)) for c in colours)
     top = paper * (width // 2) + red * (width // 2)
     bottom = blue * (width // 2) + both * (width // 2)
     picture = top * (height // 2) + bottom * (height // 2)
@@ -220,3 +220,87 @@ def test_missing_node_names_the_offline_table(tmp_path, monkeypatch, capsys):
     assert main(["plates", "--out", str(tmp_path / "print.pdf")]) == 2
     assert "one-row-apart press" in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == []
+
+
+@needs_node
+@pytest.mark.parametrize(("sheet", "page_width", "page_height"), [("a4", 210, 297), ("letter", 215.9, 279.4)])
+def test_ink_strip_prints_the_four_patch_states_on_two_registered_masters(tmp_path, sheet, page_width, page_height):
+    rasterizer = shutil.which("pdftoppm")
+    if not rasterizer:
+        pytest.skip("Poppler reads the ink-strip masters in physical millimetres")
+    pdf = tmp_path / "strip.pdf"
+    assert main(["ink-strip", "--sheet", sheet, "--out", str(pdf)]) == 0
+    assert pdf.read_bytes().count(b"/Type /Page ") == 2
+    subprocess.run([rasterizer, "-gray", "-r", "127", pdf, tmp_path / "pass"], check=True, timeout=10)
+    left, top = (page_width - 160) / 2, (page_height - 64) / 2
+    for plate in (1, 2):
+        magic, dims, maximum, pixels = (tmp_path / f"pass-{plate}.pgm").read_bytes().split(b"\n", 3)
+        width, height = map(int, dims.split())
+        assert magic == b"P5" and maximum == b"255"
+        assert abs(width / 5 - page_width) <= 0.2 and abs(height / 5 - page_height) <= 0.2
+
+        def pixel(x, y):
+            return pixels[int(y * 5) * width + int(x * 5)]
+
+        for state in range(4):
+            x, y = left + 6 + 40 * state, top + 22
+            for u in (0.6, 14, 27.4):
+                for v in (0.6, 14, 27.4):
+                    assert pixel(x + u, y + v) == (0 if state & plate else 255)
+            for u, v in [(-1, 14), (29, 14), (14, -1), (14, 29)]:
+                assert pixel(x + u, y + v) == 255
+        for x in (left - 7, left + 167):
+            for y in (top - 7, top + 71):
+                assert pixel(x, y) < 150
+
+
+@needs_node
+def test_apply_a_portable_recipe_or_reprint_it_from_an_edition(tmp_path):
+    recipe_path = ROOT / "examples/madder-indigo-oat.ink.json"
+    recipe = json.loads(recipe_path.read_text())
+    original = portrait_edition(bytes.fromhex(recipe["colours"][key][1:]) for key in ("stock", "first", "second", "both"))
+    card = tmp_path / "visitor.pull"
+    card.write_text(json.dumps(original))
+    estimated = tmp_path / "estimated.pdf"
+    measured = tmp_path / "measured.pdf"
+    reprint = tmp_path / "reprint.pdf"
+    assert main(["plates", str(card), "--out", str(estimated)]) == 0
+    assert main(["plates", str(card), "--recipe", str(recipe_path), "--out", str(measured)]) == 0
+    assert json.loads(card.read_text()) == original
+    saved = {**original, "version": 2, "settings": {**original["settings"], "recipe": recipe}}
+    card.write_text(json.dumps(saved))
+    assert main(["plates", str(card), "--out", str(reprint)]) == 0
+    result = reprint.read_bytes()
+    assert result == measured.read_bytes()
+    assert result.count(b"/MediaBox [0 0 612 792]") == 2
+    assert b"Madder" in result and b"Indigo" in result and b"Oat cover" in result
+    bitmaps = rb"/AHx ID\n([\da-f]+)>"
+    inked = re.findall(bitmaps, result)
+    assert len(inked) == 2
+    assert inked != re.findall(bitmaps, estimated.read_bytes())
+    for plate, bitmap in enumerate(inked, 1):
+        mask = bytes.fromhex(bitmap.decode())
+        for x, y in [(25, 37), (75, 37), (25, 112), (75, 112)]:
+            state = (x >= 50) + 2 * (y >= 75)
+            black = mask[y * 13 + x // 8] & (128 >> (x % 8)) == 0
+            assert black == bool(state & plate)
+    # A recipe can also be put straight onto the bundled Market Oranges picture.
+    assert main(["plates", "--recipe", str(recipe_path), "--out", str(reprint)]) == 0
+    assert b"Market Oranges" in reprint.read_bytes()
+
+
+@needs_node
+def test_incomplete_or_unreadable_recipe_preserves_editions_and_existing_output(tmp_path, capsys):
+    original = (ROOT / "examples/madder-indigo-oat.ink.json").read_bytes()
+    recipe = tmp_path / "batch.ink.json"
+    output = tmp_path / "plates.pdf"
+    output.write_bytes(b"previous plates")
+    for bad in (b"", b"{", b"null", b" " * 8193, original.replace(b"#684253", b"pink")):
+        recipe.write_bytes(bad)
+        assert main(["plates", "--recipe", str(recipe), "--out", str(output)]) == 2
+        assert capsys.readouterr().err
+        assert recipe.read_bytes() == bad
+        assert output.read_bytes() == b"previous plates"
+    recipe.write_bytes(original)
+    assert main(["plates", "--recipe", str(recipe), "--out", str(recipe)]) == 2
+    assert recipe.read_bytes() == original

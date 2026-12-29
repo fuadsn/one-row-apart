@@ -1,0 +1,13 @@
+{
+  "format": "second-pull-recipe",
+  "version": 1,
+  "firstInk": "Madder",
+  "secondInk": "Indigo",
+  "stockName": "Oat cover",
+  "colours": {
+    "stock": "#f3e6cf",
+    "first": "#c46253",
+    "second": "#59677e",
+    "both": "#684253"
+  }
+}

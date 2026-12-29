@@ -28,11 +28,28 @@ For your own pull, choose **Open scan** and select a face-up PNG, JPEG or WebP. 
 
 **Save readings** keeps the six pixel positions. With Node.js 18+, run `one-row-apart register my-scan-marks.json` to read the press move again, or `one-row-apart register` to try the sample.
 
+## Measure an ink pair
+
+Choose **Measure inks → Try sample strip**. The sample simulates Madder followed by Indigo on Oat cover. Click **Sample at crosshair** four times to read the bare paper, each ink alone and the overlap. **Save recipe** downloads those readings with the ink names, stock and pass order.
+
+Choose **Try Plum Branch**, then **Open recipe…** and select the file you just saved. Click the middle of the right-hand plum. The table reads **Both inks · #684253**. Both black masters carry that mark. Saving the editable edition keeps the measured recipe with the picture.
+
+![The four patches on the sample strip beside the Plum Branch proof. Mark 216, 135 on the right-hand plum carries both inks and reads #684253.](docs/ink-recipe.png)
+
+For a shop strip, enter the ink names in press order and name the stock. **Download strip PDF** makes two registered masters for the selected sheet size. Print both passes at 100% on the same face. When dry, choose **Open strip scan…**. Aim on the scan, then click inside each patch in the loupe. Select a patch again to retake its reading. **Use recipe on card** separates the current picture with those four colours.
+
+The CLI can print a blank strip or put a saved recipe on an edition. This example puts the sample recipe on *Market Oranges*. [Sample recipe](examples/madder-indigo-oat.ink.json)
+
+```sh
+one-row-apart ink-strip --sheet a4 --out ink-strip.pdf
+one-row-apart plates --recipe examples/madder-indigo-oat.ink.json --out measured-oranges.pdf
+```
+
 ## Bring a picture to the shop
 
 **Open picture** accepts a local PNG, JPEG or WebP up to 16 MiB and 32 megapixels. The picture fits a 150 × 100 mm card, turning the card upright for portrait artwork. The whole image stays on the card. Transparent margins leave bare stock.
 
-The separation engine chooses among bare paper, one mark from either ink, or both inks at the same position. It spreads the colour error into neighbouring marks to reproduce intermediate tones. The proof estimates transparent inks by multiplying their swatches over the stock colour. A physical test pull shows how a particular ink and paper dry together.
+The separation engine chooses among bare paper, one mark from either ink, or both inks at the same position. It spreads the colour error into neighbouring marks to reproduce intermediate tones. With ink swatches, the proof estimates transparent inks by multiplying their colours over the stock. With a measured recipe, the separation and proof use the four colours read from the dried strip.
 
 **Save editable edition** packs the working picture and print settings into a `.pull` file. Another shop can **Open edition**, print the same plates, or choose a different pair of inks. The working picture is 600 × 400 pixels, or 400 × 600 in portrait. The registration sliders belong to the proof. The masters always share the same origin.
 
@@ -75,6 +92,6 @@ python3 -m pip install -e '.[test]'
 python3 -m pytest -q
 ```
 
-Node.js 18+ runs the print engine tests under pytest. With Poppler installed, the tests read the individual ink marks back out of the PDF. The optional `browser-test` extra exercises picture import, the registration controls and an edition handoff in Chromium. [Product vision](VISION.md) · [Roadmap](ROADMAP.md)
+Node.js 18+ runs the print engine tests under pytest. With Poppler installed, the tests read the individual ink marks back out of the PDF. The optional `browser-test` extra exercises picture import, registration, ink sampling and recipe and edition handoffs in Chromium. [Product vision](VISION.md) · [Roadmap](ROADMAP.md)
 
 MIT © 2026 Fuad Sanin. [License](LICENSE)

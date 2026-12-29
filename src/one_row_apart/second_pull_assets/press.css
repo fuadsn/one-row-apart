@@ -68,6 +68,10 @@ canvas.original { image-rendering: auto; }
 .nw, .sw { left: -10px; } .ne, .se { left: calc(100% + 10px); }
 .nw, .ne { top: -10px; } .sw, .se { top: calc(100% + 10px); }
 .caption { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .15rem .8rem; color: var(--muted); padding: .6rem 0; }
+#art[tabindex="0"] { cursor: crosshair; }
+#mark-sight { position: absolute; width: 12px; height: 12px; border: 2px solid white; border-radius: 50%; box-shadow: 0 0 0 1px #202a28; transform: translate(-50%, -50%); pointer-events: none; }
+#inspect-mark { display: flex; gap: .4rem 1rem; flex-wrap: wrap; align-items: baseline; font-size: .82rem; color: var(--muted); }
+#mark-value, #mixed-hex { font: .75rem/1.5 var(--mono); color: var(--dark); }
 fieldset { margin: 0; border: 0; padding: 0; }
 legend { font: 600 1.4rem/1.1 var(--serif); letter-spacing: -.035em; padding: 0; margin-bottom: .7rem; }
 #registration { margin-top: 1.4rem; }
@@ -89,6 +93,10 @@ aside { border-left: 1px solid var(--rule); padding-left: clamp(1.15rem, 2.3vw, 
 .swatch output { margin-left: auto; }
 .mix { display: flex; align-items: center; gap: .6rem; font-size: .81rem; color: var(--muted); margin: .85rem 0 1.1rem; }
 .mix i { height: .9rem; width: .9rem; border-radius: 50%; border: 1px solid #4446; }
+.mix { flex-wrap: wrap; }
+#recipe-name { font: 600 1rem/1.4 var(--serif); overflow-wrap: anywhere; }
+.recipe-files { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1rem; }
+.recipe-files button, #take-sample { font-size: .8rem; padding: .4rem .65rem; }
 .setting { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
 select { padding: .46rem .55rem; background: #fffdf6; border: 1px solid var(--rule); border-radius: 3px; max-width: 100%; font-size: .86rem; }
 .output { margin-top: 2rem; }
@@ -109,14 +117,23 @@ select { padding: .46rem .55rem; background: #fffdf6; border: 1px solid var(--ru
 .scan-images { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
 .scan-images figure { min-width: 0; margin: 0; }
 .scan-images figcaption { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; min-height: 2.5rem; font-size: .9rem; font-weight: 650; }
-#scan-name { overflow-wrap: anywhere; }
-#scan-name, #scan-progress, #rule-scale { font: .75rem/1.5 var(--mono); color: var(--muted); }
-.scan-bed { display: grid; place-items: center; padding: .45rem; background: #deded3; }
-#scan-overview { width: auto; max-width: 100%; max-height: 20rem; image-rendering: auto; cursor: crosshair; }
-#scan-loupe { cursor: crosshair; outline: 1px solid var(--rule); }
-#scan-loupe:focus-visible { outline: 3px solid #146879; }
-#scan-progress, #scan-message:not(:empty) { margin-top: .6rem; }
-#scan-message[data-error=true] { color: #822e1c; }
+#scan-name, #strip-name, #strip-progress { overflow-wrap: anywhere; }
+#scan-name, #scan-progress, #rule-scale, #strip-name, #strip-progress { font: .75rem/1.5 var(--mono); color: var(--muted); }
+.scan-bed { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: .45rem; background: #deded3; }
+#scan-overview, #strip-overview { width: auto; max-width: 100%; max-height: 20rem; image-rendering: auto; cursor: crosshair; }
+#scan-loupe, #strip-loupe { cursor: crosshair; outline: 1px solid var(--rule); }
+#scan-loupe:focus-visible, #strip-loupe:focus-visible { outline: 3px solid #146879; }
+#scan-progress, #scan-message:not(:empty), #strip-message:not(:empty), #strip-progress, #take-sample { margin-top: .6rem; }
+#scan-message[data-error=true], #strip-message[data-error=true] { color: #822e1c; }
+#strip-message { font-size: .85rem; }
+.ink-names { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin: 1rem 0; }
+.ink-names label { display: grid; gap: .3rem; font-size: .82rem; font-weight: 650; }
+.ink-names input { min-width: 0; width: 100%; padding: .48rem; border: 1px solid var(--rule); border-radius: 3px; background: #fff; }
+#patches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; margin: 1rem 0 .6rem; }
+#patches button { text-align: left; padding: .5rem; font-size: .8rem; }
+#patches button::before { content: ""; display: block; height: .85rem; margin-bottom: .4rem; border: 1px solid #7776; background: var(--patch); }
+#patches button[aria-pressed=true] { border-color: var(--dark); box-shadow: inset 0 0 0 1px var(--dark); }
+#patches small { display: block; font: .72rem/1.5 var(--mono); color: var(--muted); }
 .reading { margin-top: 1rem; border-top: 3px solid var(--dark); }
 .moves, .corner-readings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; margin: 1rem 0; }
 .moves dt, .corner-readings dt { font-size: .8rem; color: var(--muted); }
@@ -134,10 +151,21 @@ select { padding: .46rem .55rem; background: #fffdf6; border: 1px solid var(--ru
 .ink-cross::before, .ink-cross::after { content: ""; position: absolute; background: currentColor; top: 50%; left: 50%; transform: translate(-50%, -50%); }
 .ink-cross::before { width: 100%; height: max(1px, var(--stroke)); }
 .ink-cross::after { height: 100%; width: max(1px, var(--stroke)); }
+.sampled-crosses .ink-cross {
+  --arm: max(.5px, var(--stroke) / 2);
+  --lo: calc(50% - var(--arm)); --hi: calc(50% + var(--arm));
+  clip-path: polygon(var(--lo) 0, var(--hi) 0, var(--hi) var(--lo), 100% var(--lo),
+    100% var(--hi), var(--hi) var(--hi), var(--hi) 100%, var(--lo) 100%,
+    var(--lo) var(--hi), 0 var(--hi), 0 var(--lo), var(--lo) var(--lo));
+  background: currentColor; mix-blend-mode: normal;
+}
+.sampled-crosses .ink-cross::before, .sampled-crosses .ink-cross::after { display: none; }
+.ink-cross.intersection { width: 100%; height: 100%; }
 @media (max-width: 48rem) {
   .work { grid-template-columns: 1fr; }
   aside { border-left: 0; padding: 1.4rem 0 0; border-top: 1px solid var(--rule); }
   .mast { align-items: start; flex-wrap: wrap; }
+  .files { flex-wrap: wrap; }
   .views button { padding: .55rem .75rem; }
 }
 @media (max-width: 25rem) {
@@ -147,6 +175,7 @@ select { padding: .46rem .55rem; background: #fffdf6; border: 1px solid var(--ru
   .views button { padding: .5rem .53rem; }
 }
 @media (max-width: 36rem) {
-  .scan-images { grid-template-columns: 1fr; }
-  #scan-overview { max-height: 14rem; }
+  .scan-images, .ink-names { grid-template-columns: 1fr; }
+  #patches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #scan-overview, #strip-overview { max-height: 14rem; }
 }

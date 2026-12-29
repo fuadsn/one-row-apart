@@ -5,8 +5,8 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 
-def render_pdf(node: str, script: Path, payload: bytes, output: Path) -> None:
-    result = subprocess.run([node, str(script)], input=payload, capture_output=True)
+def render_pdf(node: str, script: Path, payload: bytes, output: Path, *args: str) -> None:
+    result = subprocess.run([node, str(script), *args], input=payload, capture_output=True)
     if result.returncode:
         raise ValueError(result.stderr.decode(errors="replace").strip() or "Could not render the PDF.")
     temp = NamedTemporaryFile(dir=output.parent, delete=False)

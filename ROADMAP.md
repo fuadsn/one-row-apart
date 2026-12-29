@@ -12,7 +12,7 @@ Each twice-daily run ships the first unfinished step through the same print tabl
 
 ## 2. Measure an ink pair on the shop’s paper
 
-Print a strip with four patches for bare paper, each ink alone and both inks together. Use the scan view to sample the dried strip. Save those four colours as a recipe named for the inks, stock and pass order, and use it to separate another picture.
+**Done · 29 December 2026.** Print two strip masters and sample the four dried patches in the scan loupe. Save the inks in pass order with the stock and all four colours. Open that recipe on *Plum Branch* and select the dark plum to read the overlap. [Try the strip](README.md#measure-an-ink-pair)
 
 **Acceptance** — Sample a strip whose overlap is plum (`#684253`), then open the saved recipe on a second card and read that exact colour at a mark carrying both inks.
 

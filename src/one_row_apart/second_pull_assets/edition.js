@@ -1,6 +1,6 @@
 "use strict";
 
-const PullEdition = (() => {
+const PullEdition = (recipes => {
   // A quarter millimetre is the finest addressable mark on the 150 x 100 mm card.
   const LONG = 600;
   const SHORT = 400;
@@ -24,7 +24,7 @@ const PullEdition = (() => {
       x: Math.floor((w - drawWidth) / 2), y: Math.floor((h - drawHeight) / 2)};
   }
 
-  function settings(value) {
+  function settings(value, allowRecipe = true) {
     for (const key of ["first", "second", "stock"]) {
       if (typeof value?.[key] !== "string" || !/^#[0-9a-f]{6}$/i.test(value[key])) {
         throw new Error("Each ink and the paper stock need a six-digit hex colour.");
@@ -32,11 +32,13 @@ const PullEdition = (() => {
     }
     if (![0.25, 0.5, 1].includes(value.grain)) throw new Error("Choose a grain of 0.25, 0.5 or 1 mm.");
     if (!["a4", "letter"].includes(value.sheet)) throw new Error("Choose an A4 or US Letter master sheet.");
-    return {first: value.first.toLowerCase(), second: value.second.toLowerCase(),
+    const result = {first: value.first.toLowerCase(), second: value.second.toLowerCase(),
       stock: value.stock.toLowerCase(), grain: value.grain, sheet: value.sheet};
+    if (allowRecipe && value.recipe !== undefined) result.recipe = recipes.read(value.recipe);
+    return result;
   }
 
-  function header(value) {
+  function header(value, allowRecipe = true) {
     const {title, width, height} = value;
     if (typeof title !== "string" || !title.trim() || title.length > 100 || /[\x00-\x1f\x7f]/.test(title)) {
       throw new Error("Give the edition a title of 1 to 100 printable characters.");
@@ -44,7 +46,7 @@ const PullEdition = (() => {
     if (!(width === LONG && height === SHORT || width === SHORT && height === LONG)) {
       throw new Error("The edition needs a 600 × 400 or 400 × 600 working picture.");
     }
-    return {title: title.trim(), width, height, settings: settings(value.settings)};
+    return {title: title.trim(), width, height, settings: settings(value.settings, allowRecipe)};
   }
 
   function fromPixels(value, pixels) {
@@ -62,19 +64,15 @@ const PullEdition = (() => {
     for (let i = 0; i < bytes.length; i += 8192) {
       binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
     }
-    return {format: "second-pull", version: 1, ...header(job), rgbaDeflate: btoa(binary)};
+    const meta = header(job);
+    return {format: "second-pull", version: meta.settings.recipe ? 2 : 1, ...meta, rgbaDeflate: btoa(binary)};
   }
 
-  async function decode(value) {
-    if (value?.format !== "second-pull" || value.version !== 1) {
-      throw new Error("Open a version 1 Second Pull edition.");
-    }
-    const meta = header(value);
-    const data = value.rgbaDeflate;
+  async function unpackPixels(data, byteCount) {
     if (typeof data !== "string" || !data.length || data.length > FILE_LIMIT) {
       throw new Error("The edition has no usable picture data.");
     }
-    const pixels = new Uint8ClampedArray(BYTE_COUNT);
+    const pixels = new Uint8ClampedArray(byteCount);
     let used = 0;
     try {
       const bytes = Uint8Array.from(atob(data), ch => ch.charCodeAt(0));
@@ -97,10 +95,19 @@ const PullEdition = (() => {
     } catch {
       throw new Error("The edition's compressed picture could not be read.");
     }
-    if (used !== BYTE_COUNT) throw new Error("The edition's working picture is incomplete.");
-    return {...meta, pixels};
+    if (used !== byteCount) throw new Error("The edition's working picture is incomplete.");
+    return pixels;
   }
 
-  return {defaults, FILE_LIMIT, fit, settings, fromPixels, encode, decode};
-})();
+  async function decode(value) {
+    if (value?.format !== "second-pull" || ![1, 2].includes(value.version)) {
+      throw new Error("Open a version 1 or 2 Second Pull edition.");
+    }
+    if (value.version === 2 && !value.settings?.recipe) throw new Error("This edition needs its measured ink recipe.");
+    const meta = header(value, value.version === 2);
+    return {...meta, pixels: await unpackPixels(value.rgbaDeflate, BYTE_COUNT)};
+  }
+
+  return {defaults, FILE_LIMIT, fit, settings, fromPixels, encode, decode, unpackPixels};
+})(typeof module !== "undefined" && module.exports ? require("./ink-recipe.js") : PullRecipe);
 if (typeof module !== "undefined" && module.exports) module.exports = PullEdition;

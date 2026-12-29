@@ -11,12 +11,16 @@
   let reading = null;
   let proofMode = "manual";
   let generation = 0;
+  let recipeRequest = 0;
   let loading = true;
+  let probe = null;
+  let shift = [0, 0];
   const scan = openScanBench({readImage, download, onMeasure(next) {
     reading = next;
     proofMode = "manual";
     show();
   }});
+  openInkBench({readImage, download, saveRecipe, applyRecipe, sheet: () => job.settings.sheet});
 
   function notice(message, error = false) {
     el("notice").textContent = message;
@@ -27,6 +31,7 @@
     const locked = loading || !job;
     el("recipe").disabled = locked;
     el("output").disabled = locked;
+    el("ink-panel").inert = locked;
     el("registration").disabled = locked || view !== "proof" || proofMode !== "manual";
     views.forEach(button => { button.disabled = locked; });
   }
@@ -43,17 +48,28 @@
     if (!offsets) return;
     const {fromTrim, span, stroke} = PullMasters.cross;
     const w = run.width * run.grain, h = run.height * run.grain;
+    const colours = job.settings.recipe?.colours;
+    layer.classList.toggle("sampled-crosses", Boolean(colours));
     layer.replaceChildren();
     for (const [x, y, move] of [[-fromTrim, -fromTrim, offsets.upperLeft], [w + fromTrim, h + fromTrim, offsets.lowerRight]]) {
       for (const ink of ["first", "second"]) {
         const mark = document.createElement("i");
         mark.className = "ink-cross";
-        mark.style.color = job.settings[ink];
+        mark.style.color = colours?.[ink] || job.settings[ink];
         mark.style.left = 100 * (x + (ink === "second" ? move.x : 0)) / w + "%";
         mark.style.top = 100 * (y + (ink === "second" ? move.y : 0)) / h + "%";
         mark.style.width = 100 * span / w + "%";
         mark.style.height = 100 * span / h + "%";
         mark.style.setProperty("--stroke", 100 * stroke / span + "%");
+        if (colours && ink === "second") {
+          // Clip the measured overlap colour to the intersection of the two crosses.
+          const overlap = document.createElement("span");
+          overlap.className = "ink-cross intersection";
+          overlap.style.color = colours.both;
+          overlap.style.left = 50 - 100 * move.x / span + "%";
+          overlap.style.top = 50 - 100 * move.y / span + "%";
+          mark.append(overlap);
+        }
         layer.append(mark);
       }
     }
@@ -81,15 +97,17 @@
 
   function show() {
     const scanning = view === "scan";
+    const measuringInks = view === "inks";
     const offsets = view === "proof" && reading && proofMode !== "manual"
       ? PullRegistration.preview(reading, proofMode === "adjusted") : null;
-    el("proof-panel").hidden = scanning;
+    el("proof-panel").hidden = scanning || measuringInks;
     el("scan-panel").hidden = !scanning;
-    el("registration").hidden = scanning || Boolean(offsets);
+    el("ink-panel").hidden = !measuringInks;
+    el("registration").hidden = scanning || measuringInks || Boolean(offsets);
     views.forEach(button => button.setAttribute("aria-pressed", String(view === button.dataset.view)));
     controls();
     showReading(offsets);
-    if (scanning) return;
+    if (scanning || measuringInks) return;
     const dx = Number(el("across").value);
     const dy = Number(el("down").value);
     const original = view === "source";
@@ -100,8 +118,9 @@
     canvas.width = width;
     canvas.height = height;
     canvas.classList.toggle("original", original);
-    canvas.style.backgroundColor = job.settings.stock;
-    el("proof-panel").style.setProperty("--proof-paper", job.settings.stock);
+    const stock = PullRecipe.hex(run.tones[0]);
+    canvas.style.backgroundColor = stock;
+    el("proof-panel").style.setProperty("--proof-paper", stock);
     ctx.putImageData(new ImageData(pixels, width, height), 0, 0);
     drawCrosses(offsets);
     const captions = {proof: dx || dy ? "Overprint with plate 2 displaced" : "Aligned overprint",
@@ -115,20 +134,73 @@
     el("down-mm").textContent = mm(dy);
     el("across").setAttribute("aria-valuetext", mm(dx));
     el("down").setAttribute("aria-valuetext", mm(dy));
+    shift = offsets ? [offsets.shift.x / run.grain, offsets.shift.y / run.grain] : [dx, dy];
+    canvas.tabIndex = view === "proof" ? 0 : -1;
+    if (view === "proof") canvas.setAttribute("aria-describedby", "mark-help mark-value");
+    else canvas.removeAttribute("aria-describedby");
+    showProbe();
   }
+
+  function showProbe() {
+    el("inspect-mark").hidden = view !== "proof";
+    const sight = el("mark-sight");
+    sight.hidden = view !== "proof" || !probe;
+    if (sight.hidden) {
+      el("mark-value").textContent = "";
+      return;
+    }
+    // Inspect the same pixel centre the proof renderer used, even for a fractional press move.
+    const px = Math.floor(probe[0] * canvas.width) + 0.5;
+    const py = Math.floor(probe[1] * canvas.height) + 0.5;
+    const samples = canvas.width / run.width;
+    const x = px / samples, y = py / samples;
+    const state = SpotPlates.stateAt(run, x, y, ...shift);
+    const label = Object.values(PullRecipe.patches)[state];
+    el("mark-value").textContent = label + " · " + PullRecipe.hex(run.tones[state]).toUpperCase() +
+      " · mark " + (Math.floor(x) + 1) + ", " + (Math.floor(y) + 1);
+    sight.style.left = 100 * px / canvas.width + "%";
+    sight.style.top = 100 * py / canvas.height + "%";
+  }
+  function inspect(u, v) {
+    const bound = (n, pixels) => Math.max(0, Math.min(n, 1 - 0.5 / pixels));
+    probe = [bound(u, canvas.width), bound(v, canvas.height)];
+    showProbe();
+  }
+  canvas.onclick = event => {
+    if (view !== "proof") return;
+    const box = canvas.getBoundingClientRect();
+    inspect((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height);
+  };
+  canvas.onkeydown = event => {
+    const moves = {Enter: [0, 0], ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]};
+    if (view !== "proof" || !moves[event.key]) return;
+    const [dx, dy] = moves[event.key];
+    const [u, v] = probe || [0.5, 0.5];
+    inspect(u + dx / run.width, v + dy / run.height);
+    event.preventDefault();
+  };
 
   function redraw() {
     run = SpotPlates.separate(job);
+    const measured = job.settings.recipe;
+    const colours = measured ? measured.colours : job.settings;
     const pct = count => (100 * count / run.cells.length).toFixed(1) + "%";
     const [bare, first, second, both] = run.counts;
     for (const key of ["first", "second", "stock"]) {
-      el(key + "-hex").textContent = job.settings[key].toUpperCase();
+      el(key).value = colours[key];
+      el(key).disabled = Boolean(measured);
+      el(key + "-hex").textContent = colours[key].toUpperCase();
     }
     el("first-area").textContent = pct(first + both);
     el("second-area").textContent = pct(second + both);
     el("bare-area").textContent = pct(bare) + " bare";
     el("mixed-chip").style.backgroundColor = "rgb(" + run.tones[3].join(",") + ")";
     el("mixed-area").textContent = "Both inks on " + pct(both) + " of the card";
+    for (const id of ["mixed-hex", "recipe-name", "restore-swatches", "export-recipe"]) el(id).hidden = !measured;
+    if (measured) {
+      el("mixed-hex").textContent = colours.both.toUpperCase();
+      el("recipe-name").textContent = PullRecipe.title(measured);
+    }
     show();
   }
 
@@ -145,8 +217,9 @@
       reading = null;
       proofMode = "manual";
       view = "proof";
+      probe = null;
       el("across").value = el("down").value = "0";
-      for (const [key, value] of Object.entries(job.settings)) el(key).value = String(value);
+      for (const key of ["grain", "sheet"]) el(key).value = String(job.settings[key]);
       el("title").textContent = job.title;
       const portrait = job.width < job.height;
       el("card").classList.toggle("portrait", portrait);
@@ -224,6 +297,49 @@
     link.remove();
     setTimeout(() => URL.revokeObjectURL(link.href), 3000);
   }
+
+  function saveRecipe(recipe) {
+    download(new Blob([JSON.stringify(recipe, null, 2)], {type: "application/json"}), PullRecipe.title(recipe), ".ink.json");
+  }
+  function applyRecipe(recipe) {
+    recipeRequest++;
+    job = {...job, settings: PullEdition.settings({...job.settings, recipe})};
+    view = "proof";
+    proofMode = "manual";
+    el("across").value = el("down").value = "0";
+    redraw();
+    notice("Separated " + job.title + " with " + PullRecipe.title(recipe) + ".");
+    el("proof-panel").scrollIntoView({block: "nearest"});
+  }
+  el("open-recipe").onclick = () => el("recipe-file").click();
+  el("recipe-file").onchange = async event => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    const card = generation, request = ++recipeRequest;
+    try {
+      if (file.size > PullRecipe.FILE_LIMIT) throw new Error("Choose an ink recipe of at most 8 KiB.");
+      const recipe = PullRecipe.read(JSON.parse(await file.text()));
+      if (card === generation && request === recipeRequest) applyRecipe(recipe);
+    } catch (error) {
+      if (card === generation && request === recipeRequest) {
+        notice(error instanceof SyntaxError ? "Open a readable Second Pull ink recipe." : error.message, true);
+      }
+    }
+  };
+  el("restore-swatches").onclick = () => {
+    recipeRequest++;
+    const settings = {...job.settings};
+    delete settings.recipe;
+    job = {...job, settings};
+    redraw();
+    notice("Using the ink and paper swatches for " + job.title + ".");
+  };
+  el("export-recipe").onclick = () => saveRecipe(job.settings.recipe);
+  el("plum-branch").onclick = () => open(async () => {
+    const next = await PullEdition.decode(PlumBranch);
+    return {...next, settings: job?.settings || next.settings};
+  });
 
   for (const [key, reader] of [["picture", picture], ["edition", edition]]) {
     const input = el(key + "-file");

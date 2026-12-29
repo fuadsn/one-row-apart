@@ -3,7 +3,8 @@
 const SpotPlates = (() => {
   const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 
-  function palette({first, second, stock}) {
+  function palette({first, second, stock, recipe}) {
+    if (recipe) return ["stock", "first", "second", "both"].map(key => rgb(recipe.colours[key]));
     const paper = rgb(stock);
     const a = rgb(first);
     const b = rgb(second);
@@ -36,7 +37,9 @@ const SpotPlates = (() => {
     const width = job.width / step;
     const height = job.height / step;
     const tones = palette(job.settings);
-    const floor = tones[3];
+    // A measured overprint can reflect more of a channel than either single ink.
+    const floor = [0, 1, 2].map(k => Math.min(...tones.map(t => t[k])));
+    const ceiling = [0, 1, 2].map(k => Math.max(...tones.map(t => t[k])));
     const paper = tones[0];
     const cells = new Uint8Array(width * height);
     const counts = [0, 0, 0, 0];
@@ -66,7 +69,7 @@ const SpotPlates = (() => {
         const i = (x + 1) * 3;
         for (let k = 0; k < 3; k++) {
           const target = (sample[k] + (area - opacity) * paper[k]) / area;
-          sample[k] = Math.min(paper[k], Math.max(floor[k], target + row[i + k]));
+          sample[k] = Math.min(ceiling[k], Math.max(floor[k], target + row[i + k]));
         }
         const state = nearest(sample, tones);
         cells[y * width + x] = state;
@@ -86,6 +89,13 @@ const SpotPlates = (() => {
     return {width, height, grain, tones, cells, counts};
   }
 
+  function stateAt({width, height, cells}, x, y, dx = 0, dy = 0) {
+    const first = cells[Math.floor(y) * width + Math.floor(x)] & 1;
+    const sx = Math.floor(x - dx), sy = Math.floor(y - dy);
+    const second = sx >= 0 && sx < width && sy >= 0 && sy < height ? cells[sy * width + sx] & 2 : 0;
+    return first | second;
+  }
+
   function proof(run, view = "proof", dx = 0, dy = 0, samplesPerMark = 1) {
     const {width, height, cells, tones} = run;
     const columns = width * samplesPerMark;
@@ -93,7 +103,7 @@ const SpotPlates = (() => {
     const pixels = new Uint8ClampedArray(columns * rows * 4);
     for (let y = 0; y < rows; y++) {
       const row = Math.floor(y / samplesPerMark) * width;
-      const sy = Math.floor((y + 0.5) / samplesPerMark - dy);
+      const cy = (y + 0.5) / samplesPerMark;
       for (let x = 0; x < columns; x++) {
         const i = row + Math.floor(x / samplesPerMark);
         const p = (y * columns + x) * 4;
@@ -101,9 +111,7 @@ const SpotPlates = (() => {
           const mask = view === "first" ? 1 : 2;
           pixels.fill(cells[i] & mask ? 0 : 255, p, p + 3);
         } else {
-          const sx = Math.floor((x + 0.5) / samplesPerMark - dx);
-          const second = sx >= 0 && sx < width && sy >= 0 && sy < height ? cells[sy * width + sx] & 2 : 0;
-          pixels.set(tones[(cells[i] & 1) | second], p);
+          pixels.set(tones[stateAt(run, (x + 0.5) / samplesPerMark, cy, dx, dy)], p);
         }
         pixels[p + 3] = 255;
       }
@@ -131,6 +139,6 @@ const SpotPlates = (() => {
     return bytes;
   }
 
-  return {palette, separate, proof, measuredProof, pack};
+  return {palette, separate, stateAt, proof, measuredProof, pack};
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = SpotPlates;
