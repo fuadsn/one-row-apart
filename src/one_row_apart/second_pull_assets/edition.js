@@ -39,7 +39,7 @@ const PullEdition = ((recipes, screens, edits) => {
     return result;
   }
 
-  function header(value, version = 4) {
+  function header(value, version = 5) {
     const {title, width, height} = value;
     if (typeof title !== "string" || !title.trim() || title.length > 100 || /[\x00-\x1f\x7f]/.test(title)) {
       throw new Error("Give the edition a title of 1 to 100 printable characters.");
@@ -73,9 +73,11 @@ const PullEdition = ((recipes, screens, edits) => {
 
   async function encode(job) {
     const meta = header(job);
-    const painted = job.edits !== undefined && edits.validate(job.edits, meta.width * meta.height).some(Boolean);
+    const layer = job.edits !== undefined ? edits.validate(job.edits, meta.width * meta.height) : null;
+    const painted = layer?.some(Boolean);
     if (meta.crop || painted) meta.settings.screen ??= "stipple";
-    const version = painted ? 4 : meta.settings.screen ? 3 : meta.settings.recipe ? 2 : 1;
+    const version = layer?.some(value => value > edits.brushes.both) ? 5
+      : painted ? 4 : meta.settings.screen ? 3 : meta.settings.recipe ? 2 : 1;
     const file = {format: "second-pull", version, ...meta, rgbaDeflate: await compress(job.pixels)};
     if (painted) file.editsDeflate = await compress(job.edits);
     return file;
@@ -117,15 +119,15 @@ const PullEdition = ((recipes, screens, edits) => {
   }
 
   async function decode(value) {
-    if (value?.format !== "second-pull" || ![1, 2, 3, 4].includes(value.version)) {
-      throw new Error("Open a version 1, 2, 3 or 4 Second Pull edition.");
+    if (value?.format !== "second-pull" || ![1, 2, 3, 4, 5].includes(value.version)) {
+      throw new Error("Open a version 1 through 5 Second Pull edition.");
     }
     if (value.version === 2 && !value.settings?.recipe) throw new Error("This edition needs its measured ink recipe.");
     if (value.version >= 3 && value.settings?.screen === undefined) throw new Error("This edition needs its card screen.");
     const meta = header(value, value.version);
-    if (value.version === 4) {
+    if (value.version >= 4) {
       const length = meta.width * meta.height;
-      meta.edits = edits.validate(await unpack(value.editsDeflate, length, "plate edit layer"), length);
+      meta.edits = edits.validate(await unpack(value.editsDeflate, length, "plate edit layer"), length, value.version >= 5);
     }
     return {...meta, pixels: await unpackPixels(value.rgbaDeflate, BYTE_COUNT)};
   }

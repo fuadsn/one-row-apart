@@ -214,6 +214,20 @@ select { padding: .46rem .55rem; background: #fffdf6; border: 1px solid var(--ru
 }
 .brush-history { margin-top: .65rem; }
 #edit-position { margin-left: auto; color: var(--muted); font: .73rem/1.4 var(--mono); }
+#seam-map { position: relative; width: min(100%, 23rem); }
+#seam-map.portrait { width: min(100%, 11rem); }
+#seam-art { cursor: crosshair; }
+#seam-frame { position: absolute; pointer-events: none; border: 2px solid white; outline: 1px solid var(--dark); box-shadow: inset 0 0 0 1px var(--dark); }
+.seam-settings { display: grid; gap: .6rem; justify-items: start; }
+.seam-settings label { display: grid; gap: .2rem; font-size: .85rem; font-weight: 600; }
+#trap-width { width: 6rem; padding: .45rem .55rem; border: 1px solid var(--rule); border-radius: 3px; }
+#seam-position, #trap-slip { color: var(--muted); font: .77rem/1.5 var(--mono); }
+.trap-loupes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+.trap-loupes figure { margin: 0; min-width: 0; }
+.trap-loupes figcaption { font-weight: 650; font-size: .85rem; margin-bottom: .35rem; }
+.trap-loupes canvas { outline: 1px solid var(--rule); }
+#trap-result { margin: .8rem 0 .25rem; font-size: .87rem; }
+#apply-trap:enabled { background: var(--dark); color: #fffdf6; }
 @media (max-width: 48rem) {
   .work { grid-template-columns: 1fr; }
   aside { border-left: 0; padding: 1.4rem 0 0; border-top: 1px solid var(--rule); }

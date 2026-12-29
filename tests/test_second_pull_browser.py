@@ -422,3 +422,82 @@ def test_choose_a_printed_screen_and_take_its_crop_to_a_second_shop(tmp_path, ca
                     assert main([command, str(handoff), "--out", str(receipt)]) == 0
                     assert receipt.read_bytes() == expected
             assert not errors
+
+
+def test_proof_a_seam_at_the_measured_slip_then_approve_undo_and_reprint(tmp_path, capsys):
+    pw = pytest.importorskip("playwright.sync_api", reason="the browser-test extra operates the seam loupe")
+    assert main(["--no-browser"]) == 0
+    url = capsys.readouterr().out.splitlines()[1].split("  ", 1)[1]
+    with pw.sync_playwright() as driver:
+        with driver.chromium.launch(executable_path=shutil.which("chromium") or shutil.which("google-chrome")) as browser:
+            context = browser.new_context(offline=True, accept_downloads=True, viewport={"width": 1024, "height": 900})
+            shop = context.new_page()
+            errors = []
+            shop.on("pageerror", lambda error: errors.append(str(error)))
+            shop.goto(url)
+            shop.get_by_role("button", name="Trap a seam").click()
+            shop.get_by_role("button", name="Try Harbour Flags").click()
+            expect = pw.expect
+            expect(shop.locator("#trap-view")).to_have_value("measured")
+            expect(shop.locator("#trap-slip")).to_have_text("Plate 2 · 0.5 mm right")
+            expect(shop.locator("#trap-result")).to_contain_text("84 new marks on plate 1")
+            before, after = shop.locator("#trap-before"), shop.locator("#trap-after")
+            pixel = "c => Array.from(c.getContext('2d').getImageData(96, 60, 1, 1).data).slice(0, 3)"
+            assert before.evaluate(pixel) == [255, 244, 220]
+            assert after.evaluate(pixel) == [237, 83, 49]
+            shop.locator("#trap-ink").select_option("2")
+            assert after.evaluate(pixel) == [23, 102, 98]
+            shop.locator("#trap-ink").select_option("1")
+            shop.locator("#trap-width").fill("1")
+            expect(shop.locator("#trap-result")).to_contain_text("168 new marks")
+            shop.locator("#trap-width").fill("0.5")
+            shop.locator("#trap-view").select_option("first")
+            assert before.evaluate(pixel) == [255] * 3 and after.evaluate(pixel) == [0] * 3
+            shop.locator("#trap-view").select_option("second")
+            assert before.evaluate("c => c.toDataURL()") == after.evaluate("c => c.toDataURL()")
+            shop.locator("#trap-view").select_option("measured")
+            # Moving off the flag and back must issue a fresh proposal.
+            art = shop.locator("#seam-art")
+            art.click(position={"x": 2, "y": 2})
+            expect(shop.locator("#apply-trap")).to_be_disabled()
+            box = art.bounding_box()
+            art.click(position={"x": box["width"] / 2, "y": box["height"] / 2})
+            art.press("ArrowDown")
+            expect(shop.locator("#apply-trap")).to_be_enabled()
+            with shop.expect_download() as pending:
+                shop.locator("#save").click()
+            assert json.loads(Path(pending.value.path()).read_bytes())["version"] == 1
+
+            shop.locator("#apply-trap").click()
+            expect(shop.locator("#caption")).to_have_text("As measured on the test pull")
+            expect(shop.locator("#notice")).to_contain_text("84 trap marks to plate 1")
+            shop.get_by_role("button", name="Trap a seam").click()
+            shop.locator("#undo-trap").click()
+            expect(shop.locator("#trap-result")).to_contain_text("84 new marks")
+            shop.get_by_role("button", name="Edit plates").click()
+            shop.get_by_role("button", name="Redo trap").click()
+            with shop.expect_download() as saved:
+                shop.locator("#save").click()
+            handoff = tmp_path / "harbour-flags.pull"
+            saved.value.save_as(handoff)
+            assert json.loads(handoff.read_bytes())["version"] == 5
+            with shop.expect_download() as printed:
+                shop.locator("#print").click()
+            approved = Path(printed.value.path()).read_bytes()
+
+            receiver = context.new_page()
+            receiver.on("pageerror", lambda error: errors.append(str(error)))
+            receiver.goto(url)
+            receiver.locator("#edition-file").set_input_files(handoff)
+            expect(receiver.locator("#title")).to_have_text("Harbour Flags")
+            with receiver.expect_download() as reprinted:
+                receiver.locator("#print").click()
+            assert Path(reprinted.value.path()).read_bytes() == approved
+            if shutil.which("node"):
+                receipt = tmp_path / "shop.pdf"
+                assert main(["plates", str(handoff), "--out", str(receipt)]) == 0
+                assert receipt.read_bytes() == approved
+            receiver.set_viewport_size({"width": 390, "height": 844})
+            receiver.get_by_role("button", name="Trap a seam").click()
+            assert receiver.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert not errors

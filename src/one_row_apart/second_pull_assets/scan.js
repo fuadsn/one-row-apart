@@ -10,6 +10,7 @@ function openScanBench({readImage, download, onMeasure}) {
   let record;
   const lens = openScanLoupe("scan", () => Object.values(record.marks), mark);
   let sample = false;
+  let example = SampleScan;
   let generation = 0;
 
   function message(value, error = false) {
@@ -19,7 +20,7 @@ function openScanBench({readImage, download, onMeasure}) {
 
   function aimAtTarget() {
     const key = target.value;
-    const nearby = record.marks[key] || record.marks[partners[key]] || (sample && SampleScan.marks[key]);
+    const nearby = record.marks[key] || record.marks[partners[key]] || (sample && example.marks[key]);
     lens.sight("Place " + PullRegistration.targets[key], nearby);
   }
 
@@ -67,28 +68,30 @@ function openScanBench({readImage, download, onMeasure}) {
 
   async function open(file) {
     const request = ++generation;
+    const preset = example;
     message("Opening the scan…");
     try {
       let image;
       if (file) image = await readImage(file, "scan", 32, 48);
       else {
         image = new Image();
-        image.src = SampleScan.scan;
+        image.src = preset.scan;
         await image.decode();
-        if (image.naturalWidth !== SampleScan.width || image.naturalHeight !== SampleScan.height) {
+        if (image.naturalWidth !== preset.width || image.naturalHeight !== preset.height) {
           throw new Error("The sample scan does not match its readings.");
         }
       }
       if (request !== generation) return;
       sample = !file;
-      record = {scan: file ? file.name : SampleScan.scan, width: image.naturalWidth, height: image.naturalHeight,
-        marks: file ? {} : {...SampleScan.marks}};
+      record = {scan: file ? file.name : preset.scan, width: image.naturalWidth, height: image.naturalHeight,
+        marks: file ? {} : {...preset.marks}};
       lens.load(image);
       target.value = sample ? "upperFirst" : "ruleStart";
       el("scan-name").textContent = record.scan;
       el("scan-work").hidden = false;
       update();
       aimAtTarget();
+      return true;
     } catch (error) {
       if (request === generation) message(error.message, true);
     }
@@ -100,8 +103,9 @@ function openScanBench({readImage, download, onMeasure}) {
     if (file) open(file);
   };
   el("sample-scan").onclick = () => open(null);
-  return {reset() {
+  return {openSample: () => open(null), reset(nextExample = SampleScan) {
     generation++;
+    example = nextExample;
     lens.clear();
     record = null;
     el("scan-work").hidden = true;

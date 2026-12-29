@@ -6,6 +6,7 @@ const recipes = require("./ink-recipe.js");
 const screens = require("./screens.js");
 const plates = require("./separation.js");
 const masters = require("./masters.js");
+const traps = require("./trapping.js");
 
 async function render() {
   const input = fs.readFileSync(0, "utf8");
@@ -24,11 +25,17 @@ async function render() {
   const options = mode ? source : {edition: source};
   const sample = mode === "proof-strip" ? require("./orange-slice.js") : require("./market-oranges.js");
   const job = options.sample === "signed-plum" ? await require("./signed-plum.js")()
+    : options.sample === "harbour-flags" ? require("./harbour-flags.js").open()
     : await edition.decode(options.edition === undefined ? sample : options.edition);
   if (options.recipe !== undefined) job.settings.recipe = recipes.read(options.recipe);
   if (options.screen !== undefined) job.settings.screen = screens.choice(options.screen).id;
   if (options.crop !== undefined) job.crop = screens.crop(job, options.crop);
-  const bytes = mode === "proof-strip" ? masters.screenStrip(job) : masters.pdf(job, plates.separate(job));
+  const bases = plates.screenBases(job);
+  if (options.trap !== undefined) {
+    const aligned = plates.screensFor(job, bases)();
+    job.edits = traps.plan(aligned, job.edits, options.trap).layer;
+  }
+  const bytes = mode === "proof-strip" ? masters.screenStrip(job) : masters.pdf(job, plates.screensFor(job, bases)());
   process.stdout.write(bytes);
 }
 

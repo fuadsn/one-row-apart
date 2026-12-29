@@ -3,10 +3,11 @@
 const PullEdits = (() => {
   // One byte per 0.25 mm square on the working card. Zero lets the screen
   // through. The four painted values are one plus the two plate bits.
+  // Values 5–7 spread the low ink bit(s) only under the opposite plate.
   const brushes = Object.freeze({screen: 0, paper: 1, first: 2, second: 3, both: 4});
 
-  function validate(layer, length) {
-    if (!(layer instanceof Uint8Array) || layer.length !== length || layer.some(value => value > brushes.both)) {
+  function validate(layer, length, allowTraps = true) {
+    if (!(layer instanceof Uint8Array) || layer.length !== length || layer.some(value => value > (allowTraps ? 7 : brushes.both))) {
       throw new Error("The edition has an invalid plate edit layer.");
     }
     return layer;
@@ -41,6 +42,28 @@ const PullEdits = (() => {
     }
   }
 
+  function trapped(state, ink) {
+    return state ? state | (ink & 3) : 0;
+  }
+
+  function addTrap(layer, grid, marks, ink) {
+    const step = grid.grain * 4, stride = grid.width * step;
+    const next = layer ? layer.slice() : new Uint8Array(stride * grid.height * step);
+    for (const mark of marks) {
+      const start = Math.floor(mark / grid.width) * step * stride + (mark % grid.width) * step;
+      for (let dy = 0; dy < step; dy++) {
+        const row = start + dy * stride;
+        for (let p = row; p < row + step; p++) {
+          const value = next[p];
+          // Preserve fine brushwork within a coarse mark. A painted ink
+          // stays painted; a screened ink still follows the chosen screen.
+          next[p] = value > 0 && value <= brushes.both ? 1 + trapped(value - 1, ink) : (4 | value | ink);
+        }
+      }
+    }
+    return next;
+  }
+
   function apply(base, layer) {
     if (!layer) return base;
     const {width, height, grain} = base;
@@ -55,13 +78,13 @@ const PullEdits = (() => {
         if (!value) continue;
         const i = y * width + x;
         counts[cells[i]]--;
-        cells[i] = value - 1;
+        cells[i] = value <= brushes.both ? value - 1 : trapped(cells[i], value);
         counts[cells[i]]++;
       }
     }
     return {...base, cells, counts};
   }
 
-  return {brushes, validate, paint, apply};
+  return {brushes, validate, paint, addTrap, apply};
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = PullEdits;

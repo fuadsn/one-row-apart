@@ -1,6 +1,7 @@
 """Take a saved two-ink edition to the printer using the bench's separation engine."""
 
 import json
+import math
 import shutil
 import subprocess
 from pathlib import Path
@@ -38,7 +39,7 @@ def print_ink_strip(sheet: str, output: Path) -> int:
 
 def print_plates(edition: Path | None, output: Path, recipe: Path | None = None, *,
                  screen: str | None = None, proof_strip: bool = False, crop: list[int] | None = None,
-                 sample: str | None = None) -> int:
+                 sample: str | None = None, trap: list[float] | None = None, trap_ink: int | None = None) -> int:
     command = "proof-strip" if proof_strip else "plates"
     node = shutil.which("node")
     if node is None:
@@ -66,6 +67,13 @@ def print_plates(edition: Path | None, output: Path, recipe: Path | None = None,
         request["crop"] = {"x": crop[0], "y": crop[1]}
     if sample is not None:
         request["sample"] = sample
+    if trap is not None:
+        x, y, width = trap
+        if not all(math.isfinite(mm) for mm in trap):
+            raise ValueError("Give three finite distances in millimetres for --trap X Y WIDTH.")
+        request["trap"] = {"x": x, "y": y, "width": width, "ink": trap_ink if trap_ink is not None else 1}
+    elif trap_ink is not None:
+        raise ValueError("Give --trap X Y WIDTH to choose the seam for --trap-ink.")
     script = Path(__file__).with_name("second_pull_assets") / "render.cjs"
     render_pdf(node, script, json.dumps(request).encode(), output, command)
     if proof_strip:

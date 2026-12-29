@@ -58,6 +58,8 @@ function openEditBench({getJob, getRun, getBase, setLayer, openSample}) {
     }
     el("undo-stroke").disabled = !undo.length;
     el("redo-stroke").disabled = !redo.length;
+    el("undo-stroke").textContent = "Undo " + (undo.at(-1)?.tool || "stroke");
+    el("redo-stroke").textContent = "Redo " + (redo.at(-1)?.tool || "stroke");
     canvas.setAttribute("aria-label", "Paint on " + view.selectedOptions[0].textContent.toLowerCase());
     draw();
     position(aim);
@@ -92,23 +94,28 @@ function openEditBench({getJob, getRun, getBase, setLayer, openSample}) {
     if (pointer !== null && canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer);
   }
 
+  function commitLayer(layer, tool) {
+    undo.push({layer: getJob().edits, tool});
+    if (undo.length > 32) undo.shift();
+    redo.length = 0;
+    setLayer(layer);
+  }
+
   function finish() {
     if (!stroke) return;
     const {layer} = stroke, before = getJob().edits;
     cancel();
     if (layer.some((value, i) => value !== (before?.[i] ?? 0))) {
-      undo.push(before);
-      if (undo.length > 32) undo.shift();
-      redo.length = 0;
-      setLayer(layer.some(Boolean) ? layer : undefined);
+      commitLayer(layer.some(Boolean) ? layer : undefined, "stroke");
     } else draw();
   }
 
   function restore(from, to) {
     if (!from.length) return;
     cancel();
-    to.push(getJob().edits);
-    setLayer(from.pop());
+    const {tool, layer} = from.pop();
+    to.push({layer: getJob().edits, tool});
+    setLayer(layer);
   }
 
   canvas.onpointerdown = event => {
@@ -167,11 +174,16 @@ function openEditBench({getJob, getRun, getBase, setLayer, openSample}) {
   el("redo-stroke").onclick = () => restore(redo, undo);
   el("sample-edits").onclick = openSample;
 
-  return {show, cancel, finish, reset() {
-    cancel();
-    undo.length = redo.length = 0;
-    aim = null;
-    view.value = "proof";
-    workArea.value = "card";
-  }};
+  return {
+    show, cancel, finish, commitLayer,
+    canUndoTrap: () => undo.at(-1)?.tool === "trap",
+    undoTrap() { if (undo.at(-1)?.tool === "trap") restore(undo, redo); },
+    reset() {
+      cancel();
+      undo.length = redo.length = 0;
+      aim = null;
+      view.value = "proof";
+      workArea.value = "card";
+    },
+  };
 }

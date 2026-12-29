@@ -16,6 +16,8 @@ const screens = require("../src/one_row_apart/second_pull_assets/screens.js");
 const slice = require("../src/one_row_apart/second_pull_assets/orange-slice.js");
 const edits = require("../src/one_row_apart/second_pull_assets/plate-edits.js");
 const openSignedPlum = require("../src/one_row_apart/second_pull_assets/signed-plum.js");
+const flags = require("../src/one_row_apart/second_pull_assets/harbour-flags.js");
+const traps = require("../src/one_row_apart/second_pull_assets/trapping.js");
 
 function imageJob(paint, settings = edition.defaults) {
   const width = 600;
@@ -485,4 +487,114 @@ test("a hand mark on a transparent portrait margin stays at the same trim corner
   }
   edits.paint(received.edits, grid, [99, 149], [99, 149], 1, "screen");
   assert.deepEqual(press.separate(received).cells, grid.cells);
+});
+
+test("a half-millimetre trap closes the slipped flag seam and adds exactly one strip to the first master", async () => {
+  const job = flags.open(), before = press.separate(job);
+  assert.equal(before.grain, 0.5);
+  const original = masters.pdf(job, before);
+  const draft = traps.plan(before, job.edits, {x: 75, y: 50, ink: 1, width: 0.5});
+  assert.equal(draft.count, 84);
+  assert.deepEqual(masters.pdf(job, press.separate(job)), original);
+  const file = await edition.encode({...job, edits: draft.layer});
+  assert.equal(file.version, 5);
+  const received = await edition.decode(JSON.parse(JSON.stringify(file)));
+  const after = press.separate(received);
+  assert.deepEqual(after.cells, edits.apply(before, draft.layer).cells);
+  assert.deepEqual(masters.pdf(received, after), masters.pdf(job, edits.apply(before, draft.layer)));
+  const changed = [];
+  for (let i = 0; i < after.cells.length; i++) {
+    if (before.cells[i] !== after.cells[i]) {
+      assert.equal(before.cells[i], 2);
+      assert.equal(after.cells[i], 3);
+      changed.push(i);
+    }
+  }
+  // One column from 18 to 60 mm down the card; the lower pennant is untouched.
+  assert.deepEqual(changed, Array.from({length: 84}, (_, y) => (36 + y) * before.width + 150));
+  assert.deepEqual(press.pack(after, 2), press.pack(before, 2));
+
+  const {shift} = registration.measure(flags.scan);
+  assert.deepEqual(shift, {x: 0.5, y: 0});
+  const area = {x: 149, y: 36, width: 3, height: 84};
+  for (const [run, line] of [[before, 0], [after, 1]]) {
+    const proof = press.measuredProof(run, shift, area);
+    assert.deepEqual([proof.width, proof.height], [18, 504]);
+    for (let y = 0; y < proof.height; y++) {
+      for (let x = 0; x < proof.width; x++) {
+        const p = 4 * (y * proof.width + x);
+        const state = x < 6 ? 1 : x < 12 ? line : 2;
+        assert.deepEqual([...proof.pixels.subarray(p, p + 3)], run.tones[state]);
+      }
+    }
+  }
+  await assert.rejects(edition.decode({...file, version: 4}), /plate edit layer/);
+  for (const bad of [undefined, "bad!", deflateSync(Buffer.alloc(job.width * job.height, 8)).toString("base64")]) {
+    await assert.rejects(edition.decode({...file, editsDeflate: bad}), /plate edit layer/);
+  }
+});
+
+function blockRun(rows, grain = 0.5) {
+  const cells = Uint8Array.from(rows.join(""), Number);
+  return {width: rows[0].length, height: rows.length, grain, cells, tones: press.palette(edition.defaults),
+    counts: [0, 1, 2, 3].map(state => cells.filter(s => s === state).length)};
+}
+
+test("a trap follows a corner into the chosen ink and stops at paper islands and four-way crossings", () => {
+  const blocks = blockRun(["1220211", "1220211", "1120211", "1120211"]);
+  const spread = traps.plan(blocks, undefined, {x: 0.5, y: 0.25, ink: 1, width: 2});
+  assert.equal(spread.seam.length, 5);
+  assert.deepEqual(edits.apply(blocks, spread.layer).cells, blockRun(["1330211", "1330211", "1130211", "1130211"]).cells);
+  const crossing = blockRun(["12", "21"]);
+  const single = traps.plan(crossing, undefined, {x: 0.5, y: 0.25, ink: 1, width: 0.5});
+  assert.equal(single.seam.length, 1);
+  assert.deepEqual(edits.apply(crossing, single.layer).cells, blockRun(["13", "21"]).cells);
+
+  // A closed seam spreads outwards by physical distance from its four edges.
+  const dot = blockRun(["2222222", "2222222", "2222222", "2221222", "2222222", "2222222", "2222222"]);
+  const ring = traps.plan(dot, undefined, {x: 1.5, y: 1.75, ink: 1, width: 1});
+  assert.equal(ring.seam.length, 4);
+  assert.deepEqual(edits.apply(dot, ring.layer).cells,
+    blockRun(["2222222", "2233322", "2333332", "2331332", "2333332", "2233322", "2222222"]).cells);
+
+  const rows = blockRun(["111", "111", "111", "222", "222", "000"]);
+  const under = traps.plan(rows, undefined, {x: 1.5, y: 1.5, ink: 2, width: 1});
+  const result = edits.apply(rows, under.layer);
+  assert.deepEqual(result.cells, blockRun(["111", "333", "333", "222", "222", "000"]).cells);
+  assert.deepEqual(press.pack(result, 1), press.pack(rows, 1));
+  assert.deepEqual(result.counts, [3, 3, 6, 6]);
+  // A fractional shift samples beyond the loupe's bounds on both axes.
+  const area = {x: 1, y: 1, width: 2, height: 3}, slip = {x: -0.25, y: 0.75};
+  const full = press.measuredProof(result, slip), loupe = press.measuredProof(result, slip, area);
+  for (let y = 0; y < loupe.height; y++) {
+    const p = 4 * (full.width * (y + 6) + 6), q = 4 * loupe.width * y;
+    assert.deepEqual(loupe.pixels.subarray(q, q + 4 * loupe.width), full.pixels.subarray(p, p + 4 * loupe.width));
+  }
+});
+
+test("approved traps keep the receiving plate and fine brushwork when the screen changes", () => {
+  const blocks = blockRun(["12", "12"]);
+  const old = new Uint8Array(16);
+  old[2] = edits.brushes.paper;   // Fine highlight hidden at the coarser grain.
+  old[15] = edits.brushes.second; // A hand-painted receiving mark on the seam.
+  const draft = traps.plan(edits.apply(blocks, old), old, {x: 0.5, y: 0.5, width: 0.5, ink: 1});
+  assert.equal(draft.count, 2);
+  assert.deepEqual(edits.apply(blocks, draft.layer).cells, Uint8Array.of(1, 3, 1, 3));
+  const fine = blockRun(["1122", "1101", "1112", "1100"], 0.25);
+  assert.deepEqual(edits.apply(fine, draft.layer).cells, blockRun(["1103", "1101", "1113", "1103"], 0.25).cells);
+  assert.equal(old[15], edits.brushes.second);
+  edits.paint(draft.layer, fine, [3, 0], [3, 0], 0.25, "screen");
+  assert.equal(edits.apply(fine, draft.layer).cells[3], 2);
+});
+
+test("a trap needs a touching pair of single inks, an on-card position and a printable width", () => {
+  const job = flags.open(), run = press.separate(job);
+  const good = {x: 75, y: 50, ink: 1, width: 0.5};
+  for (const width of [0, -0.5, 0.25, 200, NaN, Infinity]) {
+    assert.throws(() => traps.plan(run, undefined, {...good, width}), /whole 0.5 mm/);
+  }
+  for (const x of [-0.1, 150.1, NaN]) assert.throws(() => traps.plan(run, undefined, {...good, x}), /on the card/);
+  assert.throws(() => traps.plan(run, undefined, {...good, ink: 3}), /plate 1 or plate 2/);
+  assert.throws(() => traps.plan(run, undefined, {...good, x: 8, y: 1}), /No seam/);
+  assert.throws(() => traps.plan(blockRun(["132", "102"]), undefined, {...good, x: 0.5, y: 0}), /No seam/);
 });

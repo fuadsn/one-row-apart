@@ -30,7 +30,7 @@ Each twice-daily run ships the first unfinished step through the same print tabl
 
 ## 5. Trap a seam that opens on press
 
-At a chosen boundary between solid inks, extend one ink under the other by a width in millimetres. Inspect the edge under magnification with the displacement from the test pull before adding the overlap to the master.
+**Done · 29 December 2026.** Pick a seam and compare it in two loupes at the displacement measured on the test pull. Spread either ink by a width in millimetres, then approve the overlap for the master. On *Harbour Flags*, one column of 84 marks closes the paper line. [Try the flag seam](README.md#trap-a-seam)
 
 **Acceptance** — At 0.5 mm grain, a 0.5 mm slip opens a paper line between two blocks, and a 0.5 mm trap closes that line in the displaced proof and adds one strip of marks to the first master.
 

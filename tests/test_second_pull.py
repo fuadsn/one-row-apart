@@ -412,3 +412,70 @@ def test_reprint_the_brushed_plum_sample_from_a_saved_edition(tmp_path, capsys):
     assert main(["plates", str(card), "--out", str(reprint)]) == 2
     assert "plate edit layer" in capsys.readouterr().err
     assert reprint.read_bytes() == pdf
+
+
+@needs_node
+def test_trap_closes_the_slipped_flag_seam_on_the_exported_masters(tmp_path, capsys):
+    before, after = tmp_path / "flags.pdf", tmp_path / "trapped.pdf"
+    sample = ["plates", "--sample", "harbour-flags"]
+    assert main([*sample, "--out", str(before)]) == 0
+    assert main([*sample, "--trap", "75", "50", "0.5", "--out", str(after)]) == 0
+    printed = after.read_bytes()
+    original, trapped = (master_bitmaps(pdf) for pdf in (before.read_bytes(), printed))
+    assert len(original) == len(trapped) == 2
+    assert original[1] == trapped[1]
+    assert original[0][:3] == trapped[0][:3] == original[1][:3]
+    _, width, height, _ = original[0]
+    assert (width, height) == (300, 200)
+
+    def ink(page, x, y):
+        return not page[3][y * ((width + 7) // 8) + x // 8] & (128 >> (x % 8))
+
+    changed = {(x, y) for y in range(height) for x in range(width)
+               if ink(original[0], x, y) != ink(trapped[0], x, y)}
+    assert changed == {(150, y) for y in range(36, 120)}
+    for x, y in changed:
+        assert not ink(original[0], x, y)
+        assert ink(trapped[0], x, y)
+        assert ink(trapped[1], x, y)  # Aligned overlap in the physical masters.
+        assert not ink(trapped[1], x - 1, y)  # On a slipped pull only plate 1 covers this line.
+
+    reverse = tmp_path / "spread-second.pdf"
+    assert main([*sample, "--trap-ink", "2", "--trap", "75", "50", "1", "--out", str(reverse)]) == 0
+    first, second = master_bitmaps(reverse.read_bytes())
+    assert first == original[0]
+    assert {(x, y) for y in range(height) for x in range(width) if ink(original[1], x, y) != ink(second, x, y)} == {
+        (x, y) for y in range(36, 120) for x in [148, 149]}
+
+    for options in [["--trap", "9", "1", "1"], ["--trap", "75", "50", "0.25"],
+                    ["--trap", "75", "nan", "0.5"], ["--trap-ink", "2"]]:
+        assert main([*sample, *options, "--out", str(after)]) == 2
+        assert capsys.readouterr().err
+        assert after.read_bytes() == printed
+
+
+def test_marked_flag_scan_shows_a_half_mm_slip_and_bare_paper_at_the_join():
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        pytest.skip("FFmpeg reads the supplied test pull")
+    path = ROOT / "src/one_row_apart/second_pull_assets/harbour-flags-scan.png"
+    rgb = subprocess.run([ffmpeg, "-v", "error", "-i", path, "-f", "rawvideo", "-pix_fmt", "rgb24",
+                          "-threads", "1", "-"], check=True, capture_output=True, timeout=10).stdout
+    assert len(rgb) == 1680 * 2376 * 3
+    first, second, paper = bytes((237, 83, 49)), bytes((23, 102, 98)), bytes((255, 244, 220))
+
+    def row(left, right, y):
+        return [rgb[i:i + 3] for i in range(3 * (y * 1680 + left), 3 * (y * 1680 + right), 3)]
+
+    # Sight the two ticks of the 50 mm rule, then the vertical arm of each cross.
+    rule = row(100, 550, 2140)
+    px_per_mm = (rule.index(first, 50) - rule.index(first)) / 50
+    assert px_per_mm == 8
+    for x, y in [(184, 732), (1496, 1644)]:
+        arms = row(x - 8, x + 12, y + 8)
+        assert (arms.index(second) - arms.index(first)) / px_per_mm == 0.5
+    for y in range(940, 1260):
+        detail = row(832, 852, y)
+        left, right = detail.index(paper), detail.index(second)
+        assert (right - left) / px_per_mm == 0.5
+        assert detail == [first] * left + [paper] * (right - left) + [second] * (len(detail) - right)

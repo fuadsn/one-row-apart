@@ -76,6 +76,20 @@ one-row-apart plates --sample signed-plum --out signed-plum.pdf
 one-row-apart plates my-card.pull --out reprint.pdf
 ```
 
+## Trap a seam
+
+Choose **Trap a seam → Try Harbour Flags**. The crosses on the sample pull put plate 2 **0.5 mm right**. In the left loupe, paper shows between the two colours of the upper flag. In the right loupe, a **0.5 mm** spread of ink 1 closes the gap. Choose **Plate 1 alone** to see the extra column of marks. **Add trap to master** approves it for printing. [Sample test pull](src/one_row_apart/second_pull_assets/harbour-flags-scan.png)
+
+![The upper flag before and after trapping. The displaced proof loses its paper line, and the aligned first master gains one column along the 42 mm seam.](docs/seam-trap.png)
+
+On your own card, use **Measure a pull** to set the slip, or try the registration sliders. Pick a join on the aligned card, choose which ink to spread and enter a width in millimetres that fits the mark size. To try another width, return to **Trap a seam** and choose **Undo last trap**. **Save editable edition** carries traps on screened marks in a version 5 `.pull` file.
+
+The CLI takes the seam’s distance from the left and top trim, then the width, all in millimetres. Add `--trap-ink 2` to spread the second ink.
+
+```sh
+one-row-apart plates --sample harbour-flags --trap 75 50 0.5 --out trapped-flags.pdf
+```
+
 ## Bring a picture to the shop
 
 **Open picture** accepts a local PNG, JPEG or WebP up to 16 MiB and 32 megapixels. The picture fits a 150 × 100 mm card, turning the card upright for portrait artwork. The whole image stays on the card. Transparent margins leave bare stock.
@@ -123,6 +137,6 @@ python3 -m pip install -e '.[test]'
 python3 -m pytest -q
 ```
 
-Node.js 18+ runs the print engine tests under pytest. With Poppler installed, the tests read the individual ink marks back out of the PDF. The optional `browser-test` extra exercises picture import, registration, ink sampling, proof strip selection, plate brushing and edition handoffs in Chromium. [Product vision](VISION.md) · [Roadmap](ROADMAP.md)
+Node.js 18+ runs the print engine tests under pytest. With Poppler installed, the tests read the individual ink marks back out of the PDF. The optional `browser-test` extra exercises picture import, registration, ink sampling, proof strip selection, plate brushing, seam trapping and edition handoffs in Chromium. [Product vision](VISION.md) · [Roadmap](ROADMAP.md)
 
 MIT © 2026 Fuad Sanin. [License](LICENSE)

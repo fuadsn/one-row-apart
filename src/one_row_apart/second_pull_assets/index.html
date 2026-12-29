@@ -10,6 +10,7 @@
   <script defer src="ink-recipe.js"></script>
   <script defer src="screens.js"></script>
   <script defer src="plate-edits.js"></script>
+  <script defer src="trapping.js"></script>
   <script defer src="edition.js"></script>
   <script defer src="separation.js"></script>
   <script defer src="masters.js"></script>
@@ -17,6 +18,7 @@
   <script defer src="orange-slice.js"></script>
   <script defer src="plum-branch.js"></script>
   <script defer src="signed-plum.js"></script>
+  <script defer src="harbour-flags.js"></script>
   <script defer src="registration.js"></script>
   <script defer src="sample-scan.js"></script>
   <script defer src="sample-strip.js"></script>
@@ -25,6 +27,7 @@
   <script defer src="ink-bench.js"></script>
   <script defer src="screen-bench.js"></script>
   <script defer src="edit-bench.js"></script>
+  <script defer src="trap-bench.js"></script>
   <script defer src="table.js"></script>
 </head>
 <body>
@@ -59,6 +62,7 @@
         <button type="button" data-view="inks" aria-pressed="false">Measure inks</button>
         <button type="button" data-view="screens" aria-pressed="false">Proof strip</button>
         <button type="button" data-view="edit" aria-pressed="false">Edit plates</button>
+        <button type="button" data-view="trap" aria-pressed="false">Trap a seam</button>
       </div>
       <div id="proof-panel">
         <div class="board">
@@ -222,6 +226,47 @@
           <span id="edit-position"></span>
         </div>
         <p id="brush-help" class="hint">Drag to paint, or aim with the arrow keys and press Space to dab. Restore screen brings back the marks underneath. Choose Proof strip detail to paint inside the 40 × 30 mm frame.</p>
+      </section>
+      <section id="trap-panel" class="scan-panel" aria-labelledby="trap-title" hidden>
+        <header class="edit-head">
+          <h3 id="trap-title">Trap a seam</h3>
+          <button id="sample-trap" type="button">Try Harbour Flags</button>
+        </header>
+        <p class="hint" id="seam-help">Pick the edge where two solid inks meet. The line follows the selected seam. Use the arrow keys to aim by one mark, or hold Shift to move 5 mm.</p>
+        <div class="crop-layout">
+          <div class="crop-bed">
+            <div id="seam-map">
+              <canvas id="seam-art" tabindex="0" role="img" aria-label="Pick a seam on the aligned card" aria-describedby="seam-help seam-position"></canvas>
+              <i id="seam-frame" aria-hidden="true"></i>
+            </div>
+          </div>
+          <div class="seam-settings">
+            <label>Spread <select id="trap-ink">
+              <option value="1">Ink 1 under ink 2</option><option value="2">Ink 2 under ink 1</option>
+            </select></label>
+            <label>Trap width (mm) <input id="trap-width" type="number" required min="0.5" step="0.5" value="0.5"></label>
+            <output id="seam-position"></output>
+          </div>
+        </div>
+        <div class="scan-tools">
+          <label>Loupe <select id="trap-view">
+            <option value="manual">Overprint · registration sliders</option>
+            <option value="measured" disabled>Overprint · measured test pull</option>
+            <option value="aligned">Overprint · in register</option>
+            <option value="first">Plate 1 alone</option><option value="second">Plate 2 alone</option>
+          </select></label>
+          <span id="trap-slip"></span>
+        </div>
+        <div class="trap-loupes">
+          <figure><figcaption>Current masters</figcaption><canvas id="trap-before" role="img" aria-label="Selected detail from the current masters"></canvas></figure>
+          <figure><figcaption>With proposed trap</figcaption><canvas id="trap-after" role="img" aria-label="Same detail with the proposed overlap"></canvas></figure>
+        </div>
+        <p id="trap-result" role="status"></p>
+        <p id="trap-reading-help" class="hint">Use Measure a pull to bring the slip from a scanned sheet into both loupes.</p>
+        <div class="scan-actions">
+          <button id="apply-trap" type="button" disabled>Add trap to master</button>
+          <button id="undo-trap" type="button" disabled>Undo last trap</button>
+        </div>
       </section>
       <section id="reading" class="reading" aria-labelledby="reading-title" hidden>
         <div class="reading-head"><h3 id="reading-title">Registration reading</h3><span id="rule-scale"></span></div>

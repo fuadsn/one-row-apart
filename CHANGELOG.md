@@ -4,6 +4,7 @@
 
 ### Second Pull · 2026-12-29
 
+- Close a paper line on a slipped pull by spreading one ink under the other. Check the seam in the loupe before adding the trap to the master. (steered by: codex)
 - Brush a highlight or maker’s mark onto the postcard plates and keep those edits in the edition for the next print run. (steered by: codex)
 - Print a postcard detail in stipple and two round-dot screens, then use the paper sample you prefer for the whole card. (steered by: codex)
 - Print a four-patch ink strip, sample the dried colours and use the saved recipe to separate another postcard. (steered by: codex)

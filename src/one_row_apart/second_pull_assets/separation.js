@@ -128,14 +128,15 @@ const SpotPlates = ((screens, edits) => {
     return first | second;
   }
 
-  function proof(run, view = "proof", dx = 0, dy = 0, samplesPerMark = 1) {
+  function proof(run, view = "proof", dx = 0, dy = 0, samplesPerMark = 1, area) {
     const {width, height, cells, tones} = run;
-    const columns = width * samplesPerMark;
-    const rows = height * samplesPerMark;
+    const left = area?.x ?? 0, top = area?.y ?? 0;
+    const columns = (area?.width ?? width) * samplesPerMark;
+    const rows = (area?.height ?? height) * samplesPerMark;
     const pixels = new Uint8ClampedArray(columns * rows * 4);
     for (let y = 0; y < rows; y++) {
-      const row = Math.floor(y / samplesPerMark) * width;
-      const cy = (y + 0.5) / samplesPerMark;
+      const row = (top + Math.floor(y / samplesPerMark)) * width + left;
+      const cy = top + (y + 0.5) / samplesPerMark;
       for (let x = 0; x < columns; x++) {
         const i = row + Math.floor(x / samplesPerMark);
         const p = (y * columns + x) * 4;
@@ -143,7 +144,7 @@ const SpotPlates = ((screens, edits) => {
           const mask = view === "first" ? 1 : 2;
           pixels.fill(cells[i] & mask ? 0 : 255, p, p + 3);
         } else {
-          pixels.set(tones[stateAt(run, (x + 0.5) / samplesPerMark, cy, dx, dy)], p);
+          pixels.set(tones[stateAt(run, left + (x + 0.5) / samplesPerMark, cy, dx, dy)], p);
         }
         pixels[p + 3] = 255;
       }
@@ -151,11 +152,11 @@ const SpotPlates = ((screens, edits) => {
     return pixels;
   }
 
-  function measuredProof(run, shift) {
+  function measuredProof(run, shift, area) {
     // Sample the actual masks at 12 pixels/mm, so a press move can split a mark.
     const samples = 12 * run.grain;
-    return {width: run.width * samples, height: run.height * samples,
-      pixels: proof(run, "proof", shift.x / run.grain, shift.y / run.grain, samples)};
+    return {width: (area?.width ?? run.width) * samples, height: (area?.height ?? run.height) * samples,
+      pixels: proof(run, "proof", shift.x / run.grain, shift.y / run.grain, samples, area)};
   }
 
   function pack(run, mask) {

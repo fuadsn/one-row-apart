@@ -19,6 +19,7 @@
   let shift = [0, 0];
   const scan = openScanBench({readImage, download, onMeasure(next) {
     reading = next;
+    trapBench.setReading(reading);
     proofMode = "manual";
     show();
   }});
@@ -34,6 +35,20 @@
     },
     openSample: () => open(openSignedPlum, "edit"),
   });
+  const trapBench = openTrapBench({
+    getJob: () => job, getRun: () => run, getBase: () => baseFor(job.settings.screen ?? "stipple"),
+    refresh: show, openSample: () => open(HarbourFlags.open, "trap", HarbourFlags.scan),
+    canUndo: editBench.canUndoTrap, undo: editBench.undoTrap,
+    apply(draft, ink, mode) {
+      view = mode === "first" || mode === "second" ? mode : "proof";
+      proofMode = mode === "measured" ? "pull" : "manual";
+      if (mode === "aligned") el("across").value = el("down").value = "0";
+      editBench.commitLayer(draft.layer, "trap");
+      notice("Added " + draft.count + " trap " + (draft.count === 1 ? "mark" : "marks") + " to plate " + ink + ".");
+      el("art").focus({preventScroll: true});
+      el("proof-panel").scrollIntoView({block: "nearest"});
+    },
+  });
 
   function notice(message, error = false) {
     el("notice").textContent = message;
@@ -47,7 +62,8 @@
     el("ink-panel").inert = locked;
     el("screen-panel").inert = locked;
     el("edit-panel").inert = locked;
-    el("registration").disabled = locked || view !== "proof" || proofMode !== "manual";
+    el("trap-panel").inert = locked;
+    el("registration").disabled = locked || !(view === "trap" ? trapBench.usesSliders() : view === "proof" && proofMode === "manual");
     views.forEach(button => { button.disabled = locked; });
   }
 
@@ -115,7 +131,8 @@
     const measuringInks = view === "inks";
     const screening = view === "screens";
     const editing = view === "edit";
-    const benchOpen = scanning || measuringInks || screening || editing;
+    const trapping = view === "trap";
+    const benchOpen = scanning || measuringInks || screening || editing || trapping;
     const offsets = view === "proof" && reading && proofMode !== "manual"
       ? PullRegistration.preview(reading, proofMode === "adjusted") : null;
     el("proof-panel").hidden = benchOpen;
@@ -123,15 +140,21 @@
     el("ink-panel").hidden = !measuringInks;
     el("screen-panel").hidden = !screening;
     el("edit-panel").hidden = !editing;
-    el("registration").hidden = benchOpen || Boolean(offsets);
+    el("trap-panel").hidden = !trapping;
+    el("registration").hidden = (trapping ? !trapBench.usesSliders() : benchOpen) || Boolean(offsets);
     views.forEach(button => button.setAttribute("aria-pressed", String(view === button.dataset.view)));
     controls();
     showReading(offsets);
     if (screening) screenBench.show(runFor);
     if (editing) editBench.show();
-    if (benchOpen) return;
     const dx = Number(el("across").value);
     const dy = Number(el("down").value);
+    el("across-mm").textContent = mm(dx);
+    el("down-mm").textContent = mm(dy);
+    el("across").setAttribute("aria-valuetext", mm(dx));
+    el("down").setAttribute("aria-valuetext", mm(dy));
+    if (trapping) trapBench.show(reading, {x: dx * run.grain, y: dy * run.grain});
+    if (benchOpen) return;
     const original = view === "source";
     let frame = job;
     if (offsets) frame = SpotPlates.measuredProof(run, offsets.shift);
@@ -152,10 +175,6 @@
     el("caption").textContent = caption;
     canvas.setAttribute("aria-label", job.title + " · " + caption);
     el("mesh").textContent = original ? width + " × " + height + " pixels" : run.width + " × " + run.height + " marks";
-    el("across-mm").textContent = mm(dx);
-    el("down-mm").textContent = mm(dy);
-    el("across").setAttribute("aria-valuetext", mm(dx));
-    el("down").setAttribute("aria-valuetext", mm(dy));
     shift = offsets ? [offsets.shift.x / run.grain, offsets.shift.y / run.grain] : [dx, dy];
     canvas.tabIndex = view === "proof" ? 0 : -1;
     if (view === "proof") canvas.setAttribute("aria-describedby", "mark-help mark-value");
@@ -232,7 +251,7 @@
     show();
   }
 
-  async function open(read, initialView = "proof") {
+  async function open(read, initialView = "proof", samplePull) {
     const request = ++generation;
     loading = true;
     editBench.finish();
@@ -242,8 +261,9 @@
       const next = await read();
       if (request !== generation) return;
       editBench.reset();
+      trapBench.reset();
       job = next;
-      scan.reset();
+      scan.reset(samplePull);
       reading = null;
       proofMode = "manual";
       view = initialView;
@@ -256,7 +276,8 @@
       el("dimensions").textContent = (job.width / 4) + " × " + (job.height / 4) + " mm  ·  " +
         (portrait ? "Portrait" : "Landscape") + " postcard";
       redraw();
-      notice("");
+      const scanReady = !samplePull || await scan.openSample();
+      if (request === generation) notice(scanReady ? "" : "The card is open. Choose Measure a pull to retry its sample scan.", !scanReady);
     } catch (error) {
       if (request === generation) notice(error.message, true);
     } finally {
@@ -335,12 +356,12 @@
     editBench.finish();
     recipeRequest++;
     job = {...job, settings: PullEdition.settings({...job.settings, recipe})};
-    if (view !== "screens" && view !== "edit") view = "proof";
+    if (!["screens", "edit", "trap"].includes(view)) view = "proof";
     proofMode = "manual";
     el("across").value = el("down").value = "0";
     redraw();
     notice("Separated " + job.title + " with " + PullRecipe.title(recipe) + ".");
-    el({screens: "screen-panel", edit: "edit-panel", proof: "proof-panel"}[view]).scrollIntoView({block: "nearest"});
+    el({screens: "screen-panel", edit: "edit-panel", trap: "trap-panel", proof: "proof-panel"}[view]).scrollIntoView({block: "nearest"});
   }
   function applyScreen(screen) {
     job = {...job, crop: PullScreens.crop(job), settings: PullEdition.settings({...job.settings, screen})};
@@ -440,7 +461,7 @@
     try {
       const payload = await PullEdition.encode(saved);
       download(new Blob([JSON.stringify(payload)], {type: "application/json"}), saved.title, ".pull");
-      if (job === saved) notice(saved.edits ? "Saved the picture, print settings and hand-edited plates for " + saved.title + "."
+      if (job === saved) notice(saved.edits ? "Saved the picture, print settings and edited plates for " + saved.title + "."
         : "Saved the picture and print settings for " + saved.title + ".");
     } catch (error) {
       if (job === saved) notice(error.message, true);
