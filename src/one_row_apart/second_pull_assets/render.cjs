@@ -15,7 +15,7 @@ async function pressSheet(options) {
     pair = await sheets.decode(options.saved);
   } else if (options.editions) {
     const fronts = await Promise.all(options.editions.map(async file => sheets.front(await edition.decode(file))));
-    pair = {layout: sheets.defaults, fronts};
+    pair = {layout: sheets.defaults, fronts, pass: sheets.defaultPass};
   } else {
     pair = await require("./bay-leaves.js").sampleSheet();
   }
@@ -23,7 +23,12 @@ async function pressSheet(options) {
   for (const key of ["sheet", "gutter", "margins"]) {
     if (options[key] !== undefined) layout[key] = options[key];
   }
-  return sheets.pdf(pair.fronts, layout);
+  if (!options.back) return sheets.pdf(pair.fronts, layout);
+  const pass = {turn: options.turn ?? pair.pass.turn, ink: options.ink ?? pair.pass.ink};
+  if (options.credits) {
+    pair.fronts.forEach((front, i) => { front.back = {...sheets.backFor(front), credit: options.credits[i]}; });
+  }
+  return sheets.backPdf(pair.fronts, layout, pass);
 }
 
 async function render() {

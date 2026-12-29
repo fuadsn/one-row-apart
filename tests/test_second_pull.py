@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import webbrowser
+import xml.etree.ElementTree as ET
 import zlib
 from collections import Counter
 from pathlib import Path
@@ -596,3 +597,95 @@ def test_bad_sheet_or_mismatched_stock_preserves_fronts_and_previous_drums(tmp_p
         assert main(["press-sheet", *pair, "--out", str(path)]) == 2
         assert "different from the input" in capsys.readouterr().err
         assert path.read_bytes() == before
+
+
+@needs_node
+@pytest.mark.parametrize(("edge", "paper", "page_w", "page_h", "options"), [
+    ("short", "a4", 210, 297, []),
+    ("long", "letter", 215.9, 279.4, ["--gutter", "6", "--margins", "14", "8", "10", "16"]),
+    ("short", "letter", 215.9, 279.4, ["--gutter", "6", "--margins", "14", "8", "10", "16"]),
+])
+def test_read_each_credit_and_address_rules_behind_its_printed_front(tmp_path, edge, paper, page_w, page_h, options):
+    raster, text = shutil.which("pdftoppm"), shutil.which("pdftotext")
+    if not raster or not text:
+        pytest.skip("Poppler reads the back master and sights its trim marks")
+    front, back = tmp_path / "fronts.pdf", tmp_path / "back.pdf"
+    args = ["press-sheet", "--sheet", paper, *options]
+    assert main([*args, "--out", str(front)]) == 0
+    assert main([*args, "--back", "--turn", edge, "--out", str(back)]) == 0
+    printed = back.read_bytes()
+    if not options:
+        assert printed == (ROOT / "docs/oranges-and-leaves-back.pdf").read_bytes()
+    assert printed.count(b"/Type /Page ") == 1
+    assert set(re.findall(rb"([\d.]+ [\d.]+ [\d.]+) (?:rg|RG)\b", printed)) == {b"0 0 0"}
+    extracted = subprocess.run([text, "-bbox", back, "-"], check=True, capture_output=True, timeout=10).stdout
+    words = {word.text: word.attrib for word in ET.fromstring(extracted).findall(".//{*}word")}
+    subprocess.run([raster, "-singlefile", "-gray", "-r", "203.2", back, tmp_path / "turned"], check=True, timeout=10)
+    _, dims, _, pixels = (tmp_path / "turned.pgm").read_bytes().split(b"\n", 3)
+    width = int(dims.split()[0])
+
+    def sight(x, y):
+        col, row = round(x * 8), round(y * 8)
+        return min(min(pixels[r * width + col - 1:r * width + col + 2]) for r in range(row - 1, row + 2))
+
+    # Start from the actual drum's two image placements. Follow a physical cut
+    # across the paper turn and read only the lettering inside that card.
+    masks = master_bitmaps(front.read_bytes())[:2]
+    assert [(w, h) for _, w, h, _ in masks] == [(300, 200), (600, 400)]
+    pt = 72 / 25.4
+    for (box, _, _, _), credit, lines in zip(masks, ["Oranges", "Leaves"], [4, 3]):
+        w, h, left, from_foot = (v / pt for v in box)
+        top = from_foot if edge == "short" else page_h - from_foot - h
+        if edge == "long":
+            left = page_w - left - w
+        word = words[credit]
+        assert float(word["xMin"]) / pt == pytest.approx(left + 8, abs=0.1)
+        assert top + 85 < float(word["yMin"]) / pt < float(word["yMax"]) / pt < top + 92
+        for cx, sx in [(left, -1), (left + w, 1)]:
+            for cy, sy in [(top, -1), (top + h, 1)]:
+                assert sight(cx + sx * 4, cy) < 150
+                assert sight(cx, cy + sy * 2.5) < 150
+                assert sight(cx + sx * 4, cy + sy * 2.5) == 255
+            outside = top if top < page_h / 2 else top + h
+            assert sight(cx + sx * 7, outside + (-7 if top < page_h / 2 else 7)) < 150
+        for i in range(5):
+            assert (sight(left + 112, top + 84 - 9 * i) < 100) == (i < lines)
+        assert sight(left + 35, top + 55) == 255  # Room to write the message.
+
+
+@needs_node
+def test_saved_back_pass_and_custom_credits_reprint_from_legacy_editions(tmp_path, capsys):
+    card = portrait_edition()
+    other = {**card, "title": "Second portrait"}
+    args = ["press-sheet", "--back"]
+    path, output = tmp_path / "pair.pullsheet", tmp_path / "back.pdf"
+    layout = {"sheet": "a4", "gutter": 8, "margins": dict.fromkeys(["top", "right", "bottom", "left"], 10)}
+    legacy = {"format": "second-pull-sheet", "version": 1, "layout": layout, "fronts": [card, other]}
+    path.write_text(json.dumps(legacy))
+    assert main([*args, str(path), "--out", str(output)]) == 0
+    files = [tmp_path / "first.pull", tmp_path / "second.pull"]
+    for dest, source in zip(files, legacy["fronts"]):
+        dest.write_text(json.dumps(source))
+    first_print = output.read_bytes()
+    assert main([*args, *map(str, files), "--out", str(output)]) == 0
+    assert output.read_bytes() == first_print
+
+    credits = ["L’été (Zoë)", "Rue des Fleurs"]
+    assert main([*args, str(path), "--turn", "long", "--back-ink", "1", "--credits", *credits, "--out", str(output)]) == 0
+    approved = output.read_bytes()
+    assert b"DRUM 1" in approved and b"long edge" in approved and approved != first_print
+    reader = shutil.which("pdftotext")
+    if reader:
+        words = subprocess.run([reader, "-raw", output, "-"], check=True, capture_output=True, timeout=10).stdout.decode()
+        assert words.index(credits[0]) < words.index(credits[1])
+    saved = {**legacy, "version": 2, "reverse": {"turn": "long", "ink": 1,
+             "cards": [{"credit": credit, "lines": 4, "motif": "plain"} for credit in credits]}}
+    path.write_text(json.dumps(saved))
+    assert main([*args, str(path), "--out", str(output)]) == 0
+    assert output.read_bytes() == approved
+    for flags, error in [(["--turn", "short", "--margins", "46", "10", "0", "10"], "ticket"),
+                         (["--credits", "", "Second"], "credit"), (["--credits", "☂", "Second"], "font")]:
+        assert main([*args, str(path), *flags, "--out", str(output)]) == 2
+        assert error in capsys.readouterr().err
+        assert output.read_bytes() == approved
+    assert json.loads(path.read_bytes()) == saved

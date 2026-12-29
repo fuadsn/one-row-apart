@@ -19,6 +19,7 @@ const openSignedPlum = require("../src/one_row_apart/second_pull_assets/signed-p
 const flags = require("../src/one_row_apart/second_pull_assets/harbour-flags.js");
 const traps = require("../src/one_row_apart/second_pull_assets/trapping.js");
 const sheet = require("../src/one_row_apart/second_pull_assets/press-sheet.js");
+const backs = require("../src/one_row_apart/second_pull_assets/card-back.js");
 const bay = require("../src/one_row_apart/second_pull_assets/bay-leaves.js");
 
 function imageJob(paint, settings = edition.defaults) {
@@ -668,4 +669,90 @@ test("a portable sheet keeps a trapped front beside its version 1 neighbour in p
     {fronts: [file.fronts[1], {...file.fronts[0], editsDeflate: ""}]}]) {
     await assert.rejects(sheet.decode({...file, ...damaged}));
   }
+});
+
+test("turning the stock reflects every front cut and cross about the chosen paper edge", () => {
+  const layout = sheet.plan({sheet: "letter", gutter: 6, margins: {top: 14, right: 8, bottom: 10, left: 16}});
+  function segments(plan, transform) {
+    const result = [];
+    sheet.marks({path(points) {
+      result.push(points.map(p => transform(p).map(v => v.toFixed(4)).join(",")).sort().join(" to "));
+    }}, plan);
+    return result.sort();
+  }
+  for (const edge of ["short", "long"]) {
+    const turned = sheet.backPlan(layout, edge);
+    assert.deepEqual(turned.slots.map(slot => slot.frontIndex), edge === "short" ? [1, 0] : [0, 1]);
+    const flip = ([x, y]) => edge === "short" ? [x, 279.4 - y] : [215.9 - x, y];
+    assert.deepEqual(segments(turned, p => p), segments(layout, flip));
+    for (const slot of turned.slots) {
+      const face = layout.slots[slot.frontIndex];
+      const centre = flip([face.x + 75, face.y + 50]);
+      assert.ok(Math.abs(slot.x + 75 - centre[0]) < 1e-8 && Math.abs(slot.y + 50 - centre[1]) < 1e-8);
+    }
+  }
+  // These fronts just clear the feed margins. Turning end over end clips the head ticket.
+  const offCentre = sheet.plan({...sheet.defaults, margins: {top: 46, right: 10, bottom: 0, left: 10}});
+  assert.throws(() => sheet.checkBackFit(sheet.backPlan(offCentre, "short")), /back crosses and ticket/);
+  assert.doesNotThrow(() => sheet.checkBackFit(sheet.backPlan(offCentre, "long")));
+});
+
+test("the short-edge sample master letters Leaves above Oranges, upright from the back face", async () => {
+  const {fronts, layout, pass} = await bay.sampleSheet();
+  assert.deepEqual(fronts.map(f => [f.job.title, f.back.credit]), [["Market Oranges", "Oranges"], ["Bay Leaves", "Leaves"]]);
+  const pdf = Buffer.from(sheet.backPdf(fronts, layout, pass)).toString("ascii");
+  assert.match(pdf, /\/Count 1\b/);
+  assert.match(pdf, /BACK MASTER  \/  DRUM 2   Indigo/);
+  const pt = 72 / 25.4;
+  const credits = [...pdf.matchAll(/BT \/F4 (\d+) Tf ([\d.]+) ([\d.]+) Td \((Leaves|Oranges)\) Tj ET/g)];
+  assert.deepEqual(credits.map(m => m[4]), ["Leaves", "Oranges"]);
+  for (const [i, [, size, x, y]] of credits.entries()) {
+    assert.ok(Number(size) > 0);
+    assert.ok(Math.abs(Number(x) / pt - 38) < 0.001);
+    assert.ok(Math.abs(297 - Number(y) / pt - (44.5 + i * 108 + 90)) < 0.001);
+  }
+  // These positive-size text runs use the upright page axes and default text matrix.
+  assert.doesNotMatch(pdf, /\b(?:cm|Tm)\b/);
+});
+
+test("credits and illustrations travel with each approved front and the saved back pass", async () => {
+  const {fronts, layout} = await bay.sampleSheet();
+  const drums = sheet.pdf(fronts, layout);
+  const custom = {credit: "Maëlle (Été) — A", lines: 5, motif: "plain"};
+  fronts[0].back = custom;
+  assert.deepEqual(sheet.pdf(fronts, layout), drums);
+  fronts.reverse();
+  const pass = {turn: "long", ink: 1};
+  const file = await sheet.encode(fronts, layout, pass);
+  assert.equal(file.version, 2);
+  assert.deepEqual(file.reverse.cards, [fronts[0].back, custom]);
+  const opened = await sheet.decode(JSON.parse(JSON.stringify(file)));
+  assert.deepEqual(opened.pass, pass);
+  assert.deepEqual(opened.fronts.map(f => [f.job.title, f.back]), [["Bay Leaves", fronts[0].back], ["Market Oranges", custom]]);
+  assert.deepEqual(sheet.backPdf(opened.fronts, opened.layout, opened.pass), sheet.backPdf(fronts, layout, pass));
+  for (const broken of [null, {...file.reverse, turn: "corner"}, {...file.reverse, ink: 3},
+    {...file.reverse, cards: [custom]}, ...[{lines: 0}, {credit: ""}, {credit: "x".repeat(73)}, {motif: "other"}]
+      .map(change => ({...file.reverse, cards: [{...custom, ...change}, custom]}))]) {
+    await assert.rejects(sheet.decode({...file, reverse: broken}));
+  }
+  const old = await sheet.decode({format: file.format, version: 1, fronts: file.fronts, layout});
+  assert.deepEqual(old.pass, {turn: "short", ink: 2});
+  assert.deepEqual(old.fronts.map(f => sheet.backFor(f).credit), ["Bay Leaves", "Market Oranges"]);
+  assert.deepEqual(sheet.pdf(old.fronts, old.layout), sheet.pdf(fronts, layout));
+  assert.equal((await sheet.encode(old.fronts, old.layout, old.pass)).version, 1);
+});
+
+test("a full-length artist credit wraps inside the message half and leaves every address rule clear", () => {
+  const credit = "Atelier Églantine / " + "W".repeat(52);
+  const design = backs.read({credit, lines: 5, motif: "leaf"});
+  const words = [];
+  backs.draw({path() {}, text(x, y, label, size, face) {
+    if (face !== "F3") return;
+    assert.ok(x >= 8 && x + label.length * size * 0.6 * 25.4 / 72 < 75);
+    assert.ok(y > 60 && y <= 90);
+    words.push(label);
+  }}, {x: 0, y: 0}, design);
+  assert.equal(words.join("").replaceAll(" ", ""), credit.replaceAll(" ", ""));
+  // A legacy title can expand when transliterated to a starting credit.
+  assert.equal(backs.read(backs.forTitle("ﬃ".repeat(50))).credit.length, 72);
 });

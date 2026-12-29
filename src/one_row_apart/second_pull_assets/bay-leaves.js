@@ -55,7 +55,10 @@ const BayLeaves = ((edition, plates, orangeSlice, sheet) => {
   }
 
   async function sampleSheet() {
-    return {layout: sheet.defaults, fronts: [sheet.front(await edition.decode(orangeSlice)), sheet.front(open())]};
+    const oranges = sheet.front(await edition.decode(orangeSlice)), leaves = sheet.front(open());
+    oranges.back = {credit: "Oranges", lines: 4, motif: "orange"};
+    leaves.back = {credit: "Leaves", lines: 3, motif: "leaf"};
+    return {layout: sheet.defaults, fronts: [oranges, leaves], pass: sheet.defaultPass};
   }
   return {open, sampleSheet};
 })(typeof module !== "undefined" && module.exports ? require("./edition.js") : PullEdition,

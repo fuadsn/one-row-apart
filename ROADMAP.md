@@ -42,7 +42,7 @@ Each twice-daily run ships the first unfinished step through the same print tabl
 
 ## 7. Print a back for each front
 
-Design a one-ink back for each card on the sheet. Choose which edge the operator will turn, preview the turn, and make the back master with the address lines and credit behind the correct front.
+**Done · 29 December 2026.** Give each front its own credit, address lines and illustration. Turn the sheet on the short or long edge to check the pairing, then print one back master for the chosen drum. The Oranges & Leaves sample turns top to bottom. [Try the back pass](README.md#print-a-back-for-each-front)
 
 **Acceptance** — Turn the two-card test sheet on its short edge and read the “Oranges” credit upright behind the orange card and “Leaves” upright behind the leaf card at the same trim corners.
 

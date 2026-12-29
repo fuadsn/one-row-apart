@@ -148,7 +148,7 @@
     el("sheet-panel").hidden = el("sheet-controls").hidden = !layingOut;
     el("recipe").hidden = el("output").hidden = layingOut;
     el("title").textContent = layingOut ? "Two-card press sheet" : job.title;
-    el("dimensions").textContent = layingOut ? "Two fronts · 150 × 100 mm each" :
+    el("dimensions").textContent = layingOut ? "Two postcards · 150 × 100 mm each" :
       (job.width / 4) + " × " + (job.height / 4) + " mm  ·  " + (job.width < job.height ? "Portrait" : "Landscape") + " postcard";
     el("registration").hidden = (trapping ? !trapBench.usesSliders() : benchOpen) || Boolean(offsets);
     views.forEach(button => button.setAttribute("aria-pressed", String(view === button.dataset.view)));

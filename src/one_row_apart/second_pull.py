@@ -51,13 +51,20 @@ def _read_input(path: Path, output: Path, key: str, limit: int, description: str
 
 
 def print_press_sheet(sources: list[Path], output: Path, *, sheet: str | None = None,
-                      gutter: float | None = None, margins: list[float] | None = None) -> int:
+                      gutter: float | None = None, margins: list[float] | None = None,
+                      back: bool = False, turn: str | None = None, back_ink: int | None = None,
+                      credits: list[str] | None = None) -> int:
     node = shutil.which("node")
     if node is None:
         raise ValueError("The press-sheet command needs Node.js 18+. Open one-row-apart press to lay out a sheet.")
     if len(sources) > 2:
         raise ValueError("Give two .pull fronts in top-to-bottom order, or one saved .pullsheet.")
-    request = {}
+    request = {"back": back}
+    for key, value in (("turn", turn), ("ink", back_ink), ("credits", credits)):
+        if value is not None:
+            if not back:
+                raise ValueError("Use --back to print with a sheet turn, back ink or custom credits.")
+            request[key] = value
     if len(sources) == 1:
         request["saved"] = _read_input(sources[0], output, "sheet", 5 * 1024 * 1024, "press sheet of at most 5 MiB")
     elif sources:
@@ -75,7 +82,10 @@ def print_press_sheet(sources: list[Path], output: Path, *, sheet: str | None = 
         request["margins"] = dict(zip(("top", "right", "bottom", "left"), margins, strict=True))
     script = Path(__file__).with_name("second_pull_assets") / "render.cjs"
     render_pdf(node, script, json.dumps(request).encode(), output, "press-sheet")
-    print(f"Second Pull · Two fronts on one sheet\nDrum masters  {output}")
+    if back:
+        print(f"Second Pull · One-ink postcard backs\nBack master  {output}")
+    else:
+        print(f"Second Pull · Two fronts on one sheet\nDrum masters  {output}")
     return 0
 
 

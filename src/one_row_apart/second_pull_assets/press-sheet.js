@@ -1,10 +1,13 @@
 "use strict";
 
-const PullSheet = ((edition, plates, masters, sheets) => {
+const PullSheet = ((edition, plates, masters, sheets, backs) => {
   const defaults = Object.freeze({sheet: "a4", gutter: 8,
     margins: Object.freeze({top: 10, right: 10, bottom: 10, left: 10})});
   const FILE_LIMIT = 5 * 1024 * 1024;
   const cardWidth = 150, cardHeight = 100;
+  const sideRoom = 10, endRoom = 20;
+  const defaultPass = Object.freeze({turn: "short", ink: 2});
+  const turns = {short: "top to bottom", long: "left to right"};
 
   function plan(options) {
     const {sheet, gutter, margins} = options || {};
@@ -23,7 +26,7 @@ const PullSheet = ((edition, plates, masters, sheets) => {
     const stack = cardHeight * 2 + gutter;
     // Ten millimetres at the sides clear the register crosses. The head
     // and foot each need another ten for the two separate drum tickets.
-    if (width + 1e-8 < cardWidth + 20 || height + 1e-8 < stack + 40) {
+    if (width + 1e-8 < cardWidth + 2 * sideRoom || height + 1e-8 < stack + 2 * endRoom) {
       throw new Error(`The fronts, crosses and drum labels need ${cardWidth + 20} × ${Number((stack + 40).toFixed(2))} mm inside the margins. Reduce the margins or gutter, or change the sheet size.`);
     }
     const x = margins.left + (width - cardWidth) / 2;
@@ -66,15 +69,16 @@ const PullSheet = ((edition, plates, masters, sheets) => {
     });
   }
 
+  function short(value, limit, fallback) {
+    const label = masters.printable(value || "") || fallback;
+    return label.length <= limit ? label : label.slice(0, limit - 3) + "...";
+  }
+
   function ticket(page, layout, fronts, pass) {
     const {x, y} = layout.slots[0], foot = layout.slots[1].y + cardHeight;
     const settings = fronts[0].job.settings, recipe = settings.recipe;
     const colours = recipe?.colours || settings;
     const ink = pass === 1 ? "first" : "second";
-    const short = (value, limit, fallback) => {
-      const label = masters.printable(value || "") || fallback;
-      return label.length <= limit ? label : label.slice(0, limit - 3) + "...";
-    };
     // Opposite ends of the sheet keep each ticket legible after overprinting.
     const baseline = pass === 1 ? y - 16 : foot + 14;
     page.text(x - 8, baseline, "DRUM " + pass + " / 2   " + short(recipe?.[ink + "Ink"], 31, colours[ink].toUpperCase()), 9, "F3");
@@ -105,27 +109,105 @@ const PullSheet = ((edition, plates, masters, sheets) => {
     return sheets.document(layout.paper, pages);
   }
 
-  async function encode(fronts, layout) {
+  function backPass(value) {
+    const {turn, ink} = value || {};
+    if (turn !== "short" && turn !== "long") throw new Error("Choose the short or long edge for the sheet turn.");
+    if (ink !== 1 && ink !== 2) throw new Error("Choose drum 1 or 2 for the back pass.");
+    return {turn, ink};
+  }
+
+  function backFor(front) {
+    try { return backs.read(front.back === undefined ? backs.forTitle(front.job.title) : front.back); }
+    catch (error) { throw new Error(front.job.title + " · " + error.message); }
+  }
+
+  function backPlan(layout, turn) {
+    if (typeof turn !== "string" || !Object.hasOwn(turns, turn)) throw new Error("Choose the short or long edge for the sheet turn.");
+    const {paper} = layout;
+    // Reflect the trim boxes about the physical sheet, then work in normal
+    // reading order on the reverse. The lettering itself stays right-reading.
+    const slots = layout.slots.map(({x, y, width, height}, frontIndex) => ({
+      frontIndex, width, height, x: turn === "long" ? paper.width - x - width : x,
+      y: turn === "short" ? paper.height - y - height : y,
+    }));
+    if (turn === "short") slots.reverse();
+    return {...layout, slots, turn};
+  }
+
+  function checkBackFit({slots, printable, turn}) {
+    const top = slots[0], bottom = slots[1];
+    // The press has the same printable window each time a sheet is fed.
+    // An off-centre layout can fit the front face alone.
+    if (top.x - sideRoom < printable.x - 1e-8 || top.x + top.width + sideRoom > printable.x + printable.width + 1e-8 ||
+        top.y - endRoom < printable.y - 1e-8 || bottom.y + bottom.height + endRoom > printable.y + printable.height + 1e-8) {
+      throw new Error("The back crosses and ticket need more room after the " + turn +
+        "-edge turn. Adjust the printable margins or choose the other edge.");
+    }
+  }
+
+  function drawBack(page, layout, fronts, ink) {
+    const {slots, turn} = layout, {x, y} = slots[0];
+    slots.forEach(slot => backs.draw(page, slot, backFor(fronts[slot.frontIndex])));
+    marks(page, layout);
+    const settings = fronts[0].job.settings, recipe = settings.recipe;
+    const key = ink === 1 ? "first" : "second", colours = recipe?.colours || settings;
+    const name = short(recipe?.[key + "Ink"], 27, colours[key].toUpperCase());
+    page.text(x - 8, y - 16, "BACK MASTER  /  DRUM " + ink + "   " + name, 9, "F3");
+    page.text(x + 82, y - 16, "Stock   " + short(recipe?.stockName, 31, colours.stock.toUpperCase()), 8, "F3");
+    page.text(x - 8, y - 11.5, "Turn on the " + turn + " edge (" + turns[turn] + "). Print on the reverse.", 8, "F3");
+    const rule = slots[1].y + cardHeight + 14;
+    page.path([[x, rule - 1.5], [x, rule + 1.5], [x, rule], [x + 50, rule], [x + 50, rule - 1.5], [x + 50, rule + 1.5]]);
+    page.text(x + 54, rule + 1, "50 mm   /   " + layout.paper.name + " at 100%   /   Trim at the corner ticks", 8, "F3");
+  }
+
+  function backPdf(fronts, options, value = defaultPass) {
+    checkPair(fronts);
+    const pass = backPass(value), layout = backPlan(plan(options), pass.turn);
+    checkBackFit(layout);
+    const fonts = {westernText: true};
+    const page = sheets.page(layout.paper, "0 0 0", fonts);
+    drawBack(page, layout, fronts, pass.ink);
+    return sheets.document(layout.paper, [page.stream()], fonts);
+  }
+
+  async function encode(fronts, layout, pass) {
     plan(layout);
     checkPair(fronts);
-    return {format: "second-pull-sheet", version: 1, layout,
-      fronts: await Promise.all(fronts.map(({job}) => edition.encode(job)))};
+    const file = {format: "second-pull-sheet", version: 1, layout};
+    const chosen = pass === undefined ? defaultPass : backPass(pass);
+    if (chosen.turn !== defaultPass.turn || chosen.ink !== defaultPass.ink || fronts.some(front => front.back !== undefined)) {
+      file.version = 2;
+      file.reverse = {...chosen, cards: fronts.map(backFor)};
+    }
+    file.fronts = await Promise.all(fronts.map(({job}) => edition.encode(job)));
+    return file;
   }
 
   async function decode(file) {
-    if (file?.format !== "second-pull-sheet" || file.version !== 1 ||
+    if (file?.format !== "second-pull-sheet" || ![1, 2].includes(file.version) ||
         !Array.isArray(file.fronts) || file.fronts.length !== 2) {
       throw new Error("Open a saved Second Pull .pullsheet file with two fronts.");
     }
     plan(file.layout);
+    let pass = defaultPass, cards;
+    if (file.version === 2) {
+      pass = backPass(file.reverse);
+      if (!Array.isArray(file.reverse.cards) || file.reverse.cards.length !== 2) {
+        throw new Error("The saved sheet needs a back for each front.");
+      }
+      cards = file.reverse.cards.map(backs.read);
+    }
     const fronts = await Promise.all(file.fronts.map(async item => front(await edition.decode(item))));
+    if (cards) fronts.forEach((front, index) => { front.back = cards[index]; });
     checkPair(fronts);
-    return {layout: file.layout, fronts};
+    return {layout: file.layout, fronts, pass};
   }
 
-  return {defaults, FILE_LIMIT, plan, front, checkPair, marks, ticket, pdf, encode, decode};
+  return {defaults, defaultPass, FILE_LIMIT, plan, front, checkPair, marks, ticket, pdf,
+    turns, backFor, backPlan, checkBackFit, drawBack, backPdf, encode, decode};
 })(typeof module !== "undefined" && module.exports ? require("./edition.js") : PullEdition,
    typeof module !== "undefined" && module.exports ? require("./separation.js") : SpotPlates,
    typeof module !== "undefined" && module.exports ? require("./masters.js") : PullMasters,
-   typeof module !== "undefined" && module.exports ? require("../atlas_assets/sheets.js") : PrintSheets);
+   typeof module !== "undefined" && module.exports ? require("../atlas_assets/sheets.js") : PrintSheets,
+   typeof module !== "undefined" && module.exports ? require("./card-back.js") : PullBacks);
 if (typeof module !== "undefined" && module.exports) module.exports = PullSheet;

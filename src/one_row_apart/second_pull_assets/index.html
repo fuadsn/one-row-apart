@@ -14,6 +14,7 @@
   <script defer src="edition.js"></script>
   <script defer src="separation.js"></script>
   <script defer src="masters.js"></script>
+  <script defer src="card-back.js"></script>
   <script defer src="press-sheet.js"></script>
   <script defer src="market-oranges.js"></script>
   <script defer src="orange-slice.js"></script>
@@ -277,17 +278,24 @@
           <h3 id="sheet-title">Sheet proof</h3>
           <button id="sample-sheet" type="button">Try Oranges &amp; Leaves</button>
         </header>
+        <p id="sheet-stock"></p>
         <div class="sheet-proof-tools">
-          <p id="sheet-stock"></p>
-          <label>View <select id="sheet-view">
+          <label id="front-view-label">View <select id="sheet-view">
             <option value="proof">Both inks</option><option value="first">Drum 1 alone</option><option value="second">Drum 2 alone</option>
           </select></label>
+          <label id="back-ink-label" hidden>Back ink <select id="back-ink">
+            <option value="1">Drum 1</option><option value="2" selected>Drum 2</option>
+          </select></label>
+          <label>Turn on <select id="sheet-turn">
+            <option value="short">Short edge (top to bottom)</option><option value="long">Long edge (left to right)</option>
+          </select></label>
+          <button id="turn-sheet" type="button" disabled>Turn sheet over</button>
         </div>
         <figure class="sheet-proof">
-          <div id="sheet-bed"><canvas id="sheet-art" role="img" aria-label="Press sheet proof" aria-describedby="sheet-trims sheet-fit"></canvas></div>
-          <figcaption id="sheet-trims"></figcaption>
+          <div id="sheet-bed"><canvas id="sheet-art" role="img" aria-label="Press sheet proof" aria-describedby="sheet-pairing sheet-trims sheet-fit"></canvas></div>
+          <figcaption><span id="sheet-pairing" hidden></span><span id="sheet-trims"></span></figcaption>
         </figure>
-        <p class="hint">The dashed line shows the printable area. Align the four crosses on the same face, then cut at the corner ticks.</p>
+        <p id="sheet-proof-hint" class="hint">The dashed line shows the printable area. Align the four crosses on the front passes.</p>
       </section>
       <section id="reading" class="reading" aria-labelledby="reading-title" hidden>
         <div class="reading-head"><h3 id="reading-title">Registration reading</h3><span id="rule-scale"></span></div>
@@ -371,20 +379,28 @@
       </fieldset>
       <section id="sheet-controls" hidden aria-label="Press sheet settings">
         <fieldset id="sheet-fronts">
-          <legend>Approved fronts</legend>
+          <legend id="sheet-fronts-legend">Approved fronts</legend>
           <div class="sheet-slots">
             <label><input type="radio" name="sheet-slot" value="0">
               <span>Top front<strong id="sheet-top-name"></strong></span></label>
             <label><input type="radio" name="sheet-slot" value="1" checked>
               <span>Bottom front<strong id="sheet-bottom-name"></strong></span></label>
           </div>
-          <p class="hint">Choose a position, then place the card from the table or open a saved edition.</p>
-          <div class="scan-actions">
+          <p class="hint" id="sheet-place-hint">Choose a position, then place the card from the table or open a saved edition.</p>
+          <div id="sheet-place-actions" class="scan-actions">
             <button id="place-card" type="button">Use table card</button>
             <button id="open-front" type="button">Open front…</button>
             <button id="inspect-front" type="button">Inspect on table</button>
             <button id="swap-fronts" type="button">Swap fronts</button>
             <input id="front-file" type="file" accept=".pull,.json,application/json" hidden>
+          </div>
+        </fieldset>
+        <fieldset id="sheet-back-editor" hidden>
+          <legend id="back-for">Postcard back</legend>
+          <label>Printed credit <input id="back-credit" maxlength="72" required></label>
+          <div class="sheet-fields">
+            <label>Address lines <select id="back-lines"><option>3</option><option selected>4</option><option>5</option></select></label>
+            <label>Illustration <select id="back-motif"><option value="plain">None</option><option value="orange">Orange slice</option><option value="leaf">Bay sprig</option></select></label>
           </div>
         </fieldset>
         <fieldset id="sheet-layout">
@@ -403,7 +419,8 @@
         </fieldset>
         <p id="sheet-fit" role="status"></p>
         <button id="print-sheet" class="primary" type="button" disabled>Download drum masters</button>
-        <p class="hint">Print each PDF page single-sided at 100%. Check the 50 mm rule before running the stock.</p>
+        <button id="print-back" class="primary" type="button" hidden disabled>Download back master</button>
+        <p id="sheet-print-hint" class="hint">Print each PDF page single-sided at 100%. Check the 50 mm rule before running the stock.</p>
         <div class="scan-actions">
           <button id="save-sheet" type="button" disabled>Save sheet layout</button>
           <button id="open-sheet" type="button">Open sheet…</button>

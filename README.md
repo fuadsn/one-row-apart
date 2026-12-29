@@ -106,6 +106,22 @@ one-row-apart press-sheet top.pull bottom.pull --sheet letter --gutter 6 --margi
 one-row-apart press-sheet saved.pullsheet --out reprint.pdf
 ```
 
+## Print a back for each front
+
+Choose **Press sheet → Try Oranges & Leaves → Turn sheet over**. The short-edge turn takes the top of the sheet to the bottom. On the reverse, **Leaves** reads upright at the top, behind the bay sprig. **Oranges** reads upright at the bottom, behind the orange card. Choose **Long edge** to turn the sheet left to right and keep the cards in the same rows. [Print the sample back master](docs/oranges-and-leaves-back.pdf)
+
+![The A4 sheet before and after a short-edge turn. The orange front at the top pairs with the four-line Oranges back at the bottom. The leaf front pairs with the three-line Leaves back at the top.](docs/short-edge-turn.png)
+
+Select a front to change its **Printed credit**, **Address lines** and **Illustration**. Choose one **Back ink** for the whole sheet. **Download back master** makes one black page with the same cuts as the fronts. Let both front passes dry, turn the stock as shown, and print the back at 100%. Check the crosses through the sheet before cutting.
+
+**Save sheet layout** keeps both designs, the drum and the turn together. Older sheets start with a plain back for each front. Credits use the PDF’s built-in Western typefaces. To change the saved credits for one CLI print, give them in front order, top first.
+
+```sh
+one-row-apart press-sheet --back --out oranges-and-leaves-back.pdf
+one-row-apart press-sheet saved.pullsheet --back --out reprint-back.pdf
+one-row-apart press-sheet top.pull bottom.pull --back --turn long --back-ink 1 --credits "Orchard" "Herb garden" --out backs.pdf
+```
+
 ## Bring a picture to the shop
 
 **Open picture** accepts a local PNG, JPEG or WebP up to 16 MiB and 32 megapixels. The picture fits a 150 × 100 mm card, turning the card upright for portrait artwork. The whole image stays on the card. Transparent margins leave bare stock.
@@ -153,6 +169,6 @@ python3 -m pip install -e '.[test]'
 python3 -m pytest -q
 ```
 
-Node.js 18+ runs the print engine tests under pytest. With Poppler installed, the tests read the individual ink marks back out of the PDF. The optional `browser-test` extra exercises picture import, registration, ink sampling, proof strip selection, plate brushing, seam trapping, sheet layout and edition handoffs in Chromium. [Product vision](VISION.md) · [Roadmap](ROADMAP.md)
+Node.js 18+ runs the print engine tests under pytest. With Poppler installed, the tests read the ink marks, back credits and trim positions from the PDFs. The optional `browser-test` extra exercises picture import, registration, ink sampling, proof strip selection, plate brushing, seam trapping, sheet turns and edition handoffs in Chromium. [Product vision](VISION.md) · [Roadmap](ROADMAP.md)
 
 MIT © 2026 Fuad Sanin. [License](LICENSE)

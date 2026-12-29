@@ -594,3 +594,82 @@ def test_place_two_fronts_check_cuts_and_reopen_a_press_sheet_offline(tmp_path, 
                 receiver.locator("#print-sheet").click()
             assert Path(replaced.value.path()).read_bytes() != original
             assert not errors
+
+
+def test_turn_the_sheet_letter_each_back_and_reprint_the_saved_pass(tmp_path, capsys):
+    pw = pytest.importorskip("playwright.sync_api", reason="the browser-test extra operates the back press")
+    assert main(["--no-browser"]) == 0
+    url = capsys.readouterr().out.splitlines()[1].split("  ", 1)[1]
+    with pw.sync_playwright() as driver:
+        with driver.chromium.launch(executable_path=shutil.which("chromium") or shutil.which("google-chrome")) as browser:
+            context = browser.new_context(offline=True, accept_downloads=True, viewport={"width": 390, "height": 844})
+            shop = context.new_page()
+            errors = []
+            shop.on("pageerror", lambda error: errors.append(str(error)))
+            shop.goto(url)
+            shop.get_by_role("button", name="Press sheet", exact=True).click()
+            expect = pw.expect
+            expect(shop.locator("#turn-sheet")).to_be_disabled()
+            shop.get_by_role("button", name="Try Oranges & Leaves").click()
+            shop.get_by_role("button", name="Turn sheet over").click()
+            pairing = shop.locator("#sheet-pairing")
+            expect(pairing).to_have_text("Top back · “Leaves” behind Bay Leaves. Bottom back · “Oranges” behind Market Oranges.")
+            with shop.expect_download() as sample:
+                shop.get_by_role("button", name="Download back master").click()
+            assert Path(sample.value.path()).read_bytes() == (Path(__file__).resolve().parents[1] /
+                                                             "docs/oranges-and-leaves-back.pdf").read_bytes()
+            short_proof = shop.locator("#sheet-art").evaluate("c => c.toDataURL()")
+            shop.locator("#margin-bottom").fill("0")
+            shop.locator("#margin-top").fill("46")
+            expect(shop.locator("#sheet-art")).to_be_visible()
+            expect(shop.locator("#print-back")).to_be_disabled()
+            expect(shop.locator("#sheet-fit")).to_contain_text("after the short-edge turn")
+            shop.locator("#sheet-turn").select_option("long")
+            expect(shop.locator("#print-back")).to_be_enabled()
+            shop.locator("#margin-top").fill("10")
+            shop.locator("#margin-bottom").fill("10")
+            expect(pairing).to_contain_text("Top back · “Oranges” behind Market Oranges.")
+            assert shop.locator("#sheet-art").evaluate("c => c.toDataURL()") != short_proof
+
+            shop.locator('input[name="sheet-slot"][value="0"]').check()
+            expect(shop.locator("#back-credit")).to_have_value("Oranges")
+            shop.get_by_label("Printed credit").fill("")
+            expect(shop.locator("#print-back")).to_be_disabled()
+            expect(shop.locator("#save-sheet")).to_be_disabled()
+            shop.get_by_label("Printed credit").fill("Été at the market")
+            shop.locator("#back-lines").select_option("5")
+            shop.locator("#back-motif").select_option("plain")
+            shop.locator("#back-ink").select_option("1")
+            shop.get_by_role("button", name="Show fronts").click()
+            shop.get_by_role("button", name="Swap fronts").click()
+            shop.get_by_role("button", name="Turn sheet over").click()
+            expect(shop.locator("#back-credit")).to_have_value("Leaves")
+            expect(pairing).to_contain_text("Bottom back · “Été at the market” behind Market Oranges.")
+            with shop.expect_download() as handoff:
+                shop.get_by_role("button", name="Save sheet layout").click()
+            saved = tmp_path / "lettered.pullsheet"
+            handoff.value.save_as(saved)
+            with shop.expect_download() as approved:
+                shop.get_by_role("button", name="Download back master").click()
+            master = Path(approved.value.path()).read_bytes()
+            assert b"DRUM 1   Madder" in master
+
+            shop.reload()
+            shop.get_by_role("button", name="Press sheet", exact=True).click()
+            shop.locator("#sheet-file").set_input_files(saved)
+            shop.get_by_role("button", name="Turn sheet over").click()
+            shop.locator('input[name="sheet-slot"][value="1"]').check()
+            expect(shop.locator("#sheet-turn")).to_have_value("long")
+            expect(shop.locator("#back-credit")).to_have_value("Été at the market")
+            expect(shop.locator("#back-lines")).to_have_value("5")
+            expect(shop.locator("#back-motif")).to_have_value("plain")
+            expect(shop.locator("#back-ink")).to_have_value("1")
+            with shop.expect_download() as reprint:
+                shop.get_by_role("button", name="Download back master").click()
+            assert Path(reprint.value.path()).read_bytes() == master
+            if shutil.which("node"):
+                output = tmp_path / "reprint.pdf"
+                assert main(["press-sheet", str(saved), "--back", "--out", str(output)]) == 0
+                assert output.read_bytes() == master
+            assert shop.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert not errors
