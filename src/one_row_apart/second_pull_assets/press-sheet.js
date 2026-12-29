@@ -204,7 +204,7 @@ const PullSheet = ((edition, plates, masters, sheets, backs) => {
   }
 
   return {defaults, defaultPass, FILE_LIMIT, plan, front, checkPair, marks, ticket, pdf,
-    turns, backFor, backPlan, checkBackFit, drawBack, backPdf, encode, decode};
+    turns, backPass, backFor, backPlan, checkBackFit, drawBack, backPdf, encode, decode};
 })(typeof module !== "undefined" && module.exports ? require("./edition.js") : PullEdition,
    typeof module !== "undefined" && module.exports ? require("./separation.js") : SpotPlates,
    typeof module !== "undefined" && module.exports ? require("./masters.js") : PullMasters,

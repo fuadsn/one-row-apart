@@ -50,7 +50,8 @@
     },
   });
   const sheetBench = openSheetBench({getJob: () => job, getRun: () => run, readEdition: edition,
-    inspectFront: card => open(() => card), download});
+    inspectFront: card => open(() => card), onLoaded: () => { if (view === "run") runBench.show(); }, download});
+  const runBench = openRunBench({sheetBench, setView, download});
 
   function notice(message, error = false) {
     el("notice").textContent = message;
@@ -66,6 +67,7 @@
     el("edit-panel").inert = locked;
     el("trap-panel").inert = locked;
     el("sheet-panel").inert = el("sheet-controls").inert = locked;
+    el("run-panel").inert = el("run-controls").inert = locked;
     el("registration").disabled = locked || !(view === "trap" ? trapBench.usesSliders() : view === "proof" && proofMode === "manual");
     views.forEach(button => { button.disabled = locked; });
   }
@@ -136,7 +138,8 @@
     const editing = view === "edit";
     const trapping = view === "trap";
     const layingOut = view === "sheet";
-    const benchOpen = scanning || measuringInks || screening || editing || trapping || layingOut;
+    const printing = view === "run";
+    const benchOpen = scanning || measuringInks || screening || editing || trapping || layingOut || printing;
     const offsets = view === "proof" && reading && proofMode !== "manual"
       ? PullRegistration.preview(reading, proofMode === "adjusted") : null;
     el("proof-panel").hidden = benchOpen;
@@ -146,9 +149,10 @@
     el("edit-panel").hidden = !editing;
     el("trap-panel").hidden = !trapping;
     el("sheet-panel").hidden = el("sheet-controls").hidden = !layingOut;
-    el("recipe").hidden = el("output").hidden = layingOut;
-    el("title").textContent = layingOut ? "Two-card press sheet" : job.title;
-    el("dimensions").textContent = layingOut ? "Two postcards · 150 × 100 mm each" :
+    el("run-panel").hidden = el("run-controls").hidden = !printing;
+    el("recipe").hidden = el("output").hidden = layingOut || printing;
+    el("title").textContent = printing ? "Edition press run" : layingOut ? "Two-card press sheet" : job.title;
+    el("dimensions").textContent = layingOut || printing ? "Two postcards · 150 × 100 mm each" :
       (job.width / 4) + " × " + (job.height / 4) + " mm  ·  " + (job.width < job.height ? "Portrait" : "Landscape") + " postcard";
     el("registration").hidden = (trapping ? !trapBench.usesSliders() : benchOpen) || Boolean(offsets);
     views.forEach(button => button.setAttribute("aria-pressed", String(view === button.dataset.view)));
@@ -157,6 +161,7 @@
     if (screening) screenBench.show(runFor);
     if (editing) editBench.show();
     if (layingOut) sheetBench.show();
+    if (printing) runBench.show();
     const dx = Number(el("across").value);
     const dy = Number(el("down").value);
     el("across-mm").textContent = mm(dx);
@@ -420,11 +425,12 @@
     };
   }
 
-  views.forEach(button => button.onclick = () => {
+  function setView(next) {
     editBench.finish();
-    view = button.dataset.view;
+    view = next;
     show();
-  });
+  }
+  views.forEach(button => button.onclick = () => setView(button.dataset.view));
 
   function preview(mode) {
     proofMode = mode;

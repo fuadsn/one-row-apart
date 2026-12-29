@@ -12,7 +12,8 @@ async function pressSheet(options) {
   const sheets = require("./press-sheet.js");
   let pair;
   if (options.saved !== undefined) {
-    pair = await sheets.decode(options.saved);
+    pair = options.saved?.format === "second-pull-run" ? (await require("./press-run.js").open(options.saved)).sheet
+      : await sheets.decode(options.saved);
   } else if (options.editions) {
     const fronts = await Promise.all(options.editions.map(async file => sheets.front(await edition.decode(file))));
     pair = {layout: sheets.defaults, fronts, pass: sheets.defaultPass};

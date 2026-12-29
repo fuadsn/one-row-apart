@@ -1,0 +1,204 @@
+"use strict";
+
+function openRunBench({sheetBench, setView, download}) {
+  const el = id => document.getElementById(id);
+  const pass = el("run-pass");
+  let active = null, repeatSheet = null, dirty = false, busy = false;
+  let visibleBatches = 10;
+
+  function message(text, error = false) {
+    el("run-message").textContent = text;
+    el("run-message").dataset.error = String(error);
+  }
+
+  function showCards(sheet, counts) {
+    el("run-stock").textContent = PullRun.stockLine(sheet);
+    const figures = el("run-cards").children;
+    sheet.fronts.forEach(({job, run}, i) => {
+      const figure = figures[i], canvas = figure.querySelector("canvas");
+      canvas.width = 240;
+      canvas.height = 160;
+      canvas.getContext("2d").drawImage(sheetBench.picture(run, "proof"), 0, 0, 240, 160);
+      figure.querySelector("strong").textContent = job.title;
+      figure.querySelector("span").textContent = counts ? counts.accepted + " / " + active.ticket.quantity + " accepted" : (i ? "Bottom front" : "Top front");
+    });
+  }
+
+  function sheets(n) { return n + (n === 1 ? " sheet" : " sheets"); }
+
+  function showCounts({rows, remaining}) {
+    const {sheet} = active, labels = PullRun.passLabels(sheet);
+    const previous = pass.value;
+    pass.replaceChildren();
+    el("run-rows").replaceChildren();
+    rows.forEach((row, index) => {
+      const option = new Option(labels[index], row.pass);
+      option.disabled = row.ready === 0;
+      pass.add(option);
+      const tr = el("run-rows").insertRow();
+      const th = document.createElement("th");
+      th.scope = "row";
+      th.textContent = labels[index];
+      tr.append(th);
+      for (const key of ["good", "spoiled", "ready", "due"]) tr.insertCell().textContent = String(row[key]);
+    });
+    const next = rows.find(row => row.pass === previous && row.ready) || rows.find(row => row.ready);
+    if (next) pass.value = next.pass;
+    el("run-ready").textContent = next ? sheets(next.ready) + " ready for this pass." : "";
+    el("run-next").textContent = !remaining ? "Order filled. Both card stacks are ready to trim."
+      : rows[0].ready ? "Feed " + sheets(rows[0].ready) + " of fresh stock through both fronts and the back."
+      : rows[1].ready ? "Feed " + sheets(rows[1].ready) + " from the first front stack through drum 2."
+      : "Turn " + sheets(rows[2].ready) + " " + PullSheet.turns[sheet.pass.turn] + " for the back pass.";
+    el("run-entry").hidden = !remaining;
+    showLog(labels);
+  }
+
+  function showLog(labels) {
+    const {batches} = active.ticket;
+    const list = el("run-log");
+    list.replaceChildren();
+    const recent = batches.slice(-visibleBatches).reverse();
+    list.start = batches.length;
+    for (const batch of recent) {
+      const item = document.createElement("li");
+      item.textContent = labels[PullRun.passes.indexOf(batch.pass)] + " · " + batch.good + " good · " + batch.spoiled + " spoiled";
+      if (batch.note) {
+        const note = document.createElement("span");
+        note.textContent = batch.note;
+        item.append(note);
+      }
+      list.append(item);
+    }
+    el("earlier-batches").hidden = recent.length === batches.length;
+    el("run-log-count").textContent = recent.length < batches.length
+      ? "(latest " + recent.length + " of " + batches.length + ")" : "(" + recent.length + ")";
+    el("undo-batch").disabled = busy || !recent.length;
+  }
+
+  function show() {
+    let sheet = active?.sheet || repeatSheet;
+    if (!sheet) {
+      try { sheet = sheetBench.current(); }
+      catch (error) { el("run-stock").textContent = error.message + " Or open the sample shift handoff."; }
+    }
+    const counts = active && PullRun.tally(active.ticket);
+    if (sheet) showCards(sheet, counts);
+    el("run-cards").hidden = !sheet;
+    el("run-counts").hidden = el("run-handoff").hidden = !active;
+    el("run-order").hidden = el("setup-run-sheet").hidden = Boolean(active);
+    el("run-entry").hidden = !active;
+    if (active) showCounts(counts);
+    el("start-run").disabled = busy || !sheet;
+    el("run-entry-fields").disabled = busy;
+    for (const id of ["sample-run", "open-run", "new-run", "setup-run-sheet", "save-run"]) el(id).disabled = busy;
+  }
+
+  function clearEntry() {
+    el("run-good").value = "";
+    el("run-spoiled").value = "0";
+    el("run-note").value = "";
+  }
+  function canReplace() {
+    return !dirty || window.confirm("Replace the unsaved run? Choose Cancel to save it for the next shift first.");
+  }
+  async function load(read, success, changed) {
+    if (busy) return;
+    busy = true;
+    show();
+    message("Preparing the run…");
+    try {
+      const next = await read();
+      if (!canReplace()) { message("Kept the current run."); return; }
+      active = next;
+      repeatSheet = null;
+      visibleBatches = 10;
+      dirty = changed;
+      pass.replaceChildren();
+      clearEntry();
+      message(success);
+    } catch (error) {
+      message(error.message, true);
+    } finally {
+      busy = false;
+      show();
+    }
+  }
+
+  function newOrder(sheet) {
+    if (busy || !canReplace()) return;
+    repeatSheet = sheet;
+    active = null;
+    dirty = false;
+    clearEntry();
+    message("");
+    setView("run");
+  }
+  el("go-run").onclick = () => newOrder(null);
+  el("new-run").onclick = () => newOrder(active.sheet);
+  el("setup-run-sheet").onclick = () => { repeatSheet = null; setView("sheet"); };
+  el("run-order").onsubmit = event => {
+    event.preventDefault();
+    load(() => PullRun.create(repeatSheet || sheetBench.current(), el("run-quantity").valueAsNumber), "Order started.", true);
+  };
+  el("sample-run").onclick = () => load(BayLeaves.sampleRun, "Opened the Oranges & Leaves shift handoff.", false);
+  el("open-run").onclick = () => el("run-file").click();
+  el("run-file").onchange = event => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    load(async () => {
+      if (file.size > PullRun.FILE_LIMIT) throw new Error("Choose a press run of at most 6 MiB.");
+      let ticket;
+      try { ticket = JSON.parse(await file.text()); }
+      catch { throw new Error("Open a readable Second Pull .pullrun file."); }
+      return PullRun.open(ticket);
+    }, "Resumed the saved run.", false);
+  };
+  pass.onchange = () => {
+    clearEntry();
+    const row = PullRun.tally(active.ticket).rows[pass.selectedIndex];
+    el("run-ready").textContent = sheets(row.ready) + " ready for this pass.";
+    message("");
+  };
+  el("run-entry").onsubmit = event => {
+    event.preventDefault();
+    const batch = {pass: pass.value, good: el("run-good").valueAsNumber, spoiled: el("run-spoiled").valueAsNumber};
+    const note = el("run-note").value.trim();
+    if (note) batch.note = note;
+    try {
+      active.ticket = PullRun.record(active.ticket, batch);
+      dirty = true;
+      clearEntry();
+      show();
+      message("Recorded " + batch.good + " good and " + batch.spoiled + " spoiled on " + batch.pass + ".");
+    } catch (error) {
+      message(error.message, true);
+    }
+  };
+  el("undo-batch").onclick = () => {
+    active.ticket = {...active.ticket, batches: active.ticket.batches.slice(0, -1)};
+    dirty = true;
+    clearEntry();
+    show();
+    message("Removed the last batch and restored its sheets to the ready stack.");
+  };
+  el("earlier-batches").onclick = () => { visibleBatches += 10; showLog(PullRun.passLabels(active.sheet)); };
+  const title = () => active.sheet.fronts.map(front => front.job.title).join(" and ");
+  el("save-run").onclick = () => {
+    try {
+      download(new Blob([PullRun.serialize(active.ticket)], {type: "application/json"}), title(), ".pullrun");
+      dirty = false;
+      message("Saved the sheet and batch log for the next shift.");
+    } catch (error) {
+      message(error.message, true);
+    }
+  };
+  for (const [id, back] of [["run-drums", false], ["run-back", true]]) {
+    el(id).onclick = () => {
+      const {fronts, layout, pass} = active.sheet;
+      const bytes = back ? PullSheet.backPdf(fronts, layout, pass) : PullSheet.pdf(fronts, layout);
+      download(new Blob([bytes], {type: "application/pdf"}), title(), back ? "-back.pdf" : "-drums.pdf");
+    };
+  }
+  return {show};
+}

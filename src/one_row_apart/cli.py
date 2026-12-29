@@ -19,7 +19,7 @@ from .owner_response import ACTION_LABELS, attach_responses, display_response, l
 from .reader import InputError, replay
 from .review import review_branch
 from .search import DEFAULT_TOKENS, MAX_ATTEMPTS, MAX_TOKENS, MISS, search, search_request
-from .second_pull import print_ink_strip, print_plates, print_press_sheet, registration_report
+from .second_pull import press_run, print_ink_strip, print_plates, print_press_sheet, registration_report
 from .studio import serve
 from .suite import check_suite
 from .table_relay import open_board
@@ -69,7 +69,7 @@ def parser() -> argparse.ArgumentParser:
     layout = commands.add_parser("press-sheet", help="print two postcard fronts or their one-ink backs",
                                  description="Print the two front masters or turn the sheet for a one-ink back pass.")
     layout.add_argument("sources", metavar="FILE", nargs="*", type=Path,
-                        help="two .pull editions (top, bottom), or one .pullsheet (default: Oranges & Leaves sample)")
+                        help="two .pull editions (top, bottom), a .pullsheet or a .pullrun (default: Oranges & Leaves sample)")
     layout.add_argument("--sheet", choices=["a4", "letter"], help="paper size (new sheets default to A4)")
     layout.add_argument("--gutter", type=float, metavar="MM", help="gap between the trimmed cards (default: 8 mm)")
     layout.add_argument("--margins", nargs=4, type=float, metavar=("TOP", "RIGHT", "BOTTOM", "LEFT"),
@@ -80,6 +80,16 @@ def parser() -> argparse.ArgumentParser:
     layout.add_argument("--credits", nargs=2, metavar=("TOP", "BOTTOM"),
                         help="credits for --back, given in front order before the turn")
     layout.add_argument("--out", type=Path, required=True, help="destination PDF for the selected masters")
+    run = commands.add_parser("press-run", help="start, tally or resume a two-card press run",
+                              description="Read a shift handoff, or save a new run ticket with the approved sheet and its batch log.")
+    run.add_argument("source", metavar="FILE", type=Path, nargs="?",
+                     help="a saved .pullrun, or a .pullsheet with --order (default: Oranges & Leaves)")
+    action = run.add_mutually_exclusive_group()
+    action.add_argument("--order", type=int, metavar="COUNT", help="start an order for this many of each card")
+    action.add_argument("--record", nargs=3, metavar=("PASS", "GOOD", "SPOILED"),
+                        help="count a batch on front-1, front-2 or back")
+    run.add_argument("--note", help="leave a short shift note with the recorded batch")
+    run.add_argument("--out", type=Path, help="write a new .pullrun file (required with --order or --record)")
     register = commands.add_parser("register", help="read the press move from a marked test pull",
                                    description="Measure the shift of plate 2 using six points marked on a scanned pull.")
     register.add_argument("readings", type=Path, nargs="?", help="JSON from Save readings (default: the sample scan)")
@@ -190,6 +200,8 @@ def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
         if opts.command == "press-sheet":
             return print_press_sheet(opts.sources, opts.out, sheet=opts.sheet, gutter=opts.gutter, margins=opts.margins,
                                      back=opts.back, turn=opts.turn, back_ink=opts.back_ink, credits=opts.credits)
+        if opts.command == "press-run":
+            return press_run(opts.source, opts.out, opts.order, opts.record, opts.note)
         if opts.command == "register":
             return registration_report(opts.readings)
         if opts.command == "booth":

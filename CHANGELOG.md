@@ -4,6 +4,7 @@
 
 ### Second Pull · 2026-12-29
 
+- Count good and spoiled sheets on each pass and hand the next shift the approved artwork, accepted card counts and replacement sheets still due. (steered by: codex)
 - Give each postcard its own credit and address lines, turn the sheet on either edge, and print both backs on one drum. (steered by: codex)
 - Lay out two approved postcards on A4 or US Letter, set the margins and gutter, and print a full-size sheet for each drum. (steered by: codex)
 - Close a paper line on a slipped pull by spreading one ink under the other. Check the seam in the loupe before adding the trap to the master. (steered by: codex)

@@ -122,6 +122,22 @@ one-row-apart press-sheet saved.pullsheet --back --out reprint-back.pdf
 one-row-apart press-sheet top.pull bottom.pull --back --turn long --back-ink 1 --credits "Orchard" "Herb garden" --out backs.pdf
 ```
 
+## Run the edition through the press
+
+Choose **Press run → Try shift handoff**. The order was for 20 of each card. Two backs smeared, leaving 18 good orange cards and 18 good leaf cards. The next shift needs two fresh sheets. Record **2 good, 0 spoiled** on Front 1, then Front 2, then Back to fill the order. [Open the sample handoff](examples/oranges-and-leaves.pullrun)
+
+![The Oranges & Leaves shift ticket shows 18 of each card accepted. Two sheets are still due on every pass. Only Front 1 has stock ready to feed.](docs/press-run-handoff.png)
+
+For a new order, choose **Press sheet → Try Oranges & Leaves** or place your own pair. Choose **Run this sheet**, enter the quantity of each card and start the run. Count good and spoiled sheets as each batch comes off the drum. **Save run** packs the approved sheet, batch counts and shift notes into one `.pullrun`. On the next laptop, choose **Press run → Open run…** to pick up the count or print the same masters.
+
+The CLI can read the ticket, record a batch in a new file, or start a fresh order on a saved layout.
+
+```sh
+one-row-apart press-run examples/oranges-and-leaves.pullrun
+one-row-apart press-run examples/oranges-and-leaves.pullrun --record front-1 2 0 --out evening.pullrun
+one-row-apart press-run saved.pullsheet --order 20 --out order.pullrun
+```
+
 ## Bring a picture to the shop
 
 **Open picture** accepts a local PNG, JPEG or WebP up to 16 MiB and 32 megapixels. The picture fits a 150 × 100 mm card, turning the card upright for portrait artwork. The whole image stays on the card. Transparent margins leave bare stock.
@@ -169,6 +185,6 @@ python3 -m pip install -e '.[test]'
 python3 -m pytest -q
 ```
 
-Node.js 18+ runs the print engine tests under pytest. With Poppler installed, the tests read the ink marks, back credits and trim positions from the PDFs. The optional `browser-test` extra exercises picture import, registration, ink sampling, proof strip selection, plate brushing, seam trapping, sheet turns and edition handoffs in Chromium. [Product vision](VISION.md) · [Roadmap](ROADMAP.md)
+Node.js 18+ runs the print engine tests under pytest. With Poppler installed, the tests read the ink marks, back credits and trim positions from the PDFs. The optional `browser-test` extra exercises picture import, registration, ink sampling, proof strip selection, plate brushing, seam trapping, sheet turns, edition handoffs and press runs in Chromium. [Product vision](VISION.md) · [Roadmap](ROADMAP.md)
 
 MIT © 2026 Fuad Sanin. [License](LICENSE)

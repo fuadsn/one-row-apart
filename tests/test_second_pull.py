@@ -689,3 +689,55 @@ def test_saved_back_pass_and_custom_credits_reprint_from_legacy_editions(tmp_pat
         assert error in capsys.readouterr().err
         assert output.read_bytes() == approved
     assert json.loads(path.read_bytes()) == saved
+
+
+@needs_node
+def test_press_run_shift_handoff_and_printing_the_enclosed_masters(tmp_path, capsys):
+    current = tmp_path / "order.pullrun"
+    assert main(["press-run", "--order", "20", "--out", str(current)]) == 0
+    for stage, good, spoiled in [("front-1", 20, 0), ("front-2", 20, 0), ("back", 18, 2)]:
+        after = tmp_path / f"{stage}.pullrun"
+        note = ["--note", "Two wet backs."] if spoiled else []
+        assert main(["press-run", str(current), "--record", stage, str(good), str(spoiled), *note, "--out", str(after)]) == 0
+        current = after
+    capsys.readouterr()
+    handoff = current.read_bytes()
+    assert main(["press-run", str(current)]) == 0
+    report = capsys.readouterr().out
+    assert "Market Oranges   18 / 20 accepted" in report and "Bay Leaves   18 / 20 accepted" in report
+    assert "Front 1 · Madder   20 good · 0 spoiled · 2 ready · 2 still due" in report
+    assert "Front 2 · Indigo   20 good · 0 spoiled · 0 ready · 2 still due" in report
+    assert "Back · Drum 2 · Indigo   18 good · 2 spoiled · 0 ready · 2 still due" in report
+    assert "Two wet backs." in report
+    assert current.read_bytes() == handoff
+    assert main(["press-run", str(ROOT / "examples/oranges-and-leaves.pullrun")]) == 0
+    bundled = capsys.readouterr().out
+    assert main(["press-run"]) == 0
+    assert capsys.readouterr().out == bundled
+    assert "Bay Leaves   18 / 20 accepted" in bundled
+    for flags, master in [([], "drums"), (["--back"], "back")]:
+        pdf = tmp_path / f"{master}.pdf"
+        assert main(["press-sheet", str(current), *flags, "--out", str(pdf)]) == 0
+        assert pdf.read_bytes() == (ROOT / f"docs/oranges-and-leaves-{master}.pdf").read_bytes()
+
+
+@needs_node
+def test_press_run_counts_follow_a_legacy_sheet_and_a_bad_batch_preserves_both_files(tmp_path, capsys):
+    card = portrait_edition()
+    sheet = {"format": "second-pull-sheet", "version": 1, "fronts": [card, {**card, "title": "Violet"}],
+             "layout": {"sheet": "letter", "gutter": 6, "margins": dict.fromkeys(["top", "right", "bottom", "left"], 10)}}
+    source, run, output = (tmp_path / name for name in ["layout.pullsheet", "visitor.pullrun", "next.pullrun"])
+    source.write_text(json.dumps(sheet))
+    assert main(["press-run", str(source), "--order", "7", "--out", str(run)]) == 0
+    assert "Violet   0 / 7 accepted" in capsys.readouterr().out
+    output.write_bytes(b"previous shift")
+    prior = run.read_bytes()
+    for args in [["--record", "back", "1", "0"], ["--record", "front-1", "2.5", "0"],
+                 ["--record", "front-1", "7", "1"], ["--note", "orphaned note"]]:
+        assert main(["press-run", str(run), *args, "--out", str(output)]) == 2
+        assert run.read_bytes() == prior and output.read_bytes() == b"previous shift"
+    assert main(["press-run", str(run), "--record", "front-1", "3", "1", "--out", str(run)]) == 2
+    assert run.read_bytes() == prior
+    run.write_text("{")
+    assert main(["press-run", str(run), "--out", str(output)]) == 2
+    assert output.read_bytes() == b"previous shift"

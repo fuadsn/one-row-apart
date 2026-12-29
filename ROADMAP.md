@@ -48,7 +48,7 @@ Each twice-daily run ships the first unfinished step through the same print tabl
 
 ## 8. Run the edition through the press
 
-Enter the order quantity for the two-card sheet. Give the operator a count for each pass, record good and spoiled sheets at the press, and carry the remaining work into the next shift.
+**Done · 29 December 2026.** Order a quantity of each card and record good and spoiled sheets as they leave each drum. Save the approved sheet and batch log together. The next shift can see how many cards are accepted, which stack is ready and how many fresh sheets to feed. [Try the shift handoff](README.md#run-the-edition-through-the-press)
 
 **Acceptance** — Order 20 of each card, spoil two of the 20 sheets on the back pass, then resume the run with 18 of each accepted and two replacement sheets due through all passes.
 

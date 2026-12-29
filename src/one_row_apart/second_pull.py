@@ -6,7 +6,10 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from .local_print import render_pdf
+from .local_print import render_pdf, write_atomic
+
+
+RUN_LIMIT = 6 * 1024 * 1024
 
 
 def registration_report(readings: Path | None) -> int:
@@ -37,9 +40,9 @@ def print_ink_strip(sheet: str, output: Path) -> int:
     return 0
 
 
-def _read_input(path: Path, output: Path, key: str, limit: int, description: str):
-    if path.resolve() == output.resolve():
-        raise ValueError(f"Choose a PDF path different from the input {key}.")
+def _read_input(path: Path, output: Path | None, key: str, limit: int, description: str):
+    if output is not None and path.resolve() == output.resolve():
+        raise ValueError(f"Choose an output path different from the input {key}.")
     with path.open("rb") as source:
         data = source.read(limit + 1)
     if not data or len(data) > limit:
@@ -58,7 +61,7 @@ def print_press_sheet(sources: list[Path], output: Path, *, sheet: str | None = 
     if node is None:
         raise ValueError("The press-sheet command needs Node.js 18+. Open one-row-apart press to lay out a sheet.")
     if len(sources) > 2:
-        raise ValueError("Give two .pull fronts in top-to-bottom order, or one saved .pullsheet.")
+        raise ValueError("Give two .pull fronts in top-to-bottom order, one .pullsheet or one .pullrun.")
     request = {"back": back}
     for key, value in (("turn", turn), ("ink", back_ink), ("credits", credits)):
         if value is not None:
@@ -66,7 +69,10 @@ def print_press_sheet(sources: list[Path], output: Path, *, sheet: str | None = 
                 raise ValueError("Use --back to print with a sheet turn, back ink or custom credits.")
             request[key] = value
     if len(sources) == 1:
-        request["saved"] = _read_input(sources[0], output, "sheet", 5 * 1024 * 1024, "press sheet of at most 5 MiB")
+        if sources[0].suffix.lower() == ".pullrun":
+            request["saved"] = _read_input(sources[0], output, "run", RUN_LIMIT, "press run of at most 6 MiB")
+        else:
+            request["saved"] = _read_input(sources[0], output, "sheet", 5 * 1024 * 1024, "press sheet of at most 5 MiB")
     elif sources:
         request["editions"] = [_read_input(path, output, "edition", 2 * 1024 * 1024, "edition of at most 2 MiB")
                                for path in sources]
@@ -86,6 +92,44 @@ def print_press_sheet(sources: list[Path], output: Path, *, sheet: str | None = 
         print(f"Second Pull · One-ink postcard backs\nBack master  {output}")
     else:
         print(f"Second Pull · Two fronts on one sheet\nDrum masters  {output}")
+    return 0
+
+
+def press_run(source: Path | None, output: Path | None, order: int | None,
+              record: list[str] | None, note: str | None) -> int:
+    node = shutil.which("node")
+    if node is None:
+        raise ValueError("The press-run command needs Node.js 18+. Open one-row-apart press to work at the table.")
+    if (order is not None or record) and output is None:
+        raise ValueError("Give --out FILE.pullrun to save the new counts.")
+    if note is not None and not record:
+        raise ValueError("Use --record to leave a shift note with a batch.")
+    request = {"save": output is not None}
+    if order is not None:
+        request["order"] = order
+    if source is not None:
+        if order is not None:
+            request["source"] = _read_input(source, output, "sheet", 5 * 1024 * 1024, "press sheet of at most 5 MiB")
+        else:
+            request["source"] = _read_input(source, output, "run", RUN_LIMIT, "press run of at most 6 MiB")
+    if record:
+        try:
+            good, spoiled = int(record[1]), int(record[2])
+        except ValueError as exc:
+            raise ValueError("Give whole numbers for the good and spoiled sheet counts.") from exc
+        request["batch"] = {"pass": record[0], "good": good, "spoiled": spoiled}
+        if note:
+            request["batch"]["note"] = note
+    script = Path(__file__).with_name("second_pull_assets") / "press-run.cjs"
+    result = subprocess.run([node, str(script)], input=json.dumps(request).encode(), capture_output=True)
+    if result.returncode:
+        raise ValueError(result.stderr.decode(errors="replace").strip() or "Could not read the press run.")
+    response = json.loads(result.stdout)
+    if output is not None:
+        write_atomic(output, response["file"].encode())
+    print(response["report"])
+    if output is not None:
+        print(f"Saved run  {output}")
     return 0
 
 

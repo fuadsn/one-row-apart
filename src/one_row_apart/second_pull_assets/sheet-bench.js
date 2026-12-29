@@ -1,6 +1,6 @@
 "use strict";
 
-function openSheetBench({getJob, getRun, readEdition, inspectFront, download}) {
+function openSheetBench({getJob, getRun, readEdition, inspectFront, onLoaded, download}) {
   const el = id => document.getElementById(id);
   const art = el("sheet-art"), ctx = art.getContext("2d");
   const sides = Object.keys(PullSheet.defaults.margins);
@@ -170,6 +170,7 @@ function openSheetBench({getJob, getRun, readEdition, inspectFront, download}) {
     el("print-sheet").disabled = busy || !ready;
     el("print-back").disabled = busy || !backUp || Boolean(problem);
     el("save-sheet").disabled = busy || !backsValid;
+    el("go-run").disabled = busy || !backsValid || (backUp && Boolean(problem));
   }
 
   const slot = () => Number(document.querySelector('[name="sheet-slot"]:checked').value);
@@ -190,13 +191,14 @@ function openSheetBench({getJob, getRun, readEdition, inspectFront, download}) {
     } finally {
       busy = false;
       show();
+      onLoaded?.();
     }
   }
   function replacePair(pair) {
     fronts = pair.fronts;
     setLayout(pair.layout);
     el("sheet-turn").value = pair.pass.turn;
-    el("back-ink").value = pair.pass.ink;
+    el("back-ink").value = String(pair.pass.ink);
   }
   function chooseFile(button, input, open) {
     el(button).onclick = () => el(input).click();
@@ -265,5 +267,9 @@ function openSheetBench({getJob, getRun, readEdition, inspectFront, download}) {
       message(error.message, true);
     }
   };
-  return {show};
+  function current() {
+    if (busy) throw new Error("Wait for the press sheet to open.");
+    return PullRun.approvedSheet({fronts, layout: settings(), pass: pass()});
+  }
+  return {show, picture, current};
 }

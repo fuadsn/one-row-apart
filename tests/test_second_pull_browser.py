@@ -673,3 +673,73 @@ def test_turn_the_sheet_letter_each_back_and_reprint_the_saved_pass(tmp_path, ca
                 assert output.read_bytes() == master
             assert shop.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert not errors
+
+
+def test_press_run_counts_batches_and_resumes_the_two_replacement_sheets(tmp_path, capsys):
+    pw = pytest.importorskip("playwright.sync_api", reason="the browser-test extra operates the press run")
+    assert main(["--no-browser"]) == 0
+    url = capsys.readouterr().out.splitlines()[1].split("  ", 1)[1]
+    with pw.sync_playwright() as driver:
+        with driver.chromium.launch(executable_path=shutil.which("chromium") or shutil.which("google-chrome")) as browser:
+            context = browser.new_context(offline=True, accept_downloads=True, viewport={"width": 390, "height": 844})
+            shop = context.new_page()
+            errors = []
+            shop.on("pageerror", lambda error: errors.append(str(error)))
+            shop.goto(url)
+            expect = pw.expect
+            shop.get_by_role("button", name="Press sheet", exact=True).click()
+            shop.get_by_role("button", name="Try Oranges & Leaves").click()
+            shop.get_by_role("button", name="Run this sheet").click()
+            shop.get_by_label("Quantity of each card").fill("20")
+            shop.get_by_role("button", name="Start run", exact=True).click()
+
+            def count(page, stage, good, spoiled):
+                page.locator("#run-pass").select_option(stage)
+                page.get_by_label("Good sheets").fill(str(good))
+                page.get_by_label("Spoiled sheets").fill(str(spoiled))
+                page.get_by_role("button", name="Record batch", exact=True).click()
+
+            expect(shop.locator("#run-ready")).to_have_text("20 sheets ready for this pass.")
+            count(shop, "front-1", 20, 0)
+            count(shop, "front-2", 20, 0)
+            count(shop, "back", 18, 3)
+            expect(shop.locator("#run-message")).to_contain_text("Only 20 sheets")
+            shop.get_by_label("Spoiled sheets").fill("2")
+            shop.get_by_label("Shift note (optional)").fill("Two wet backs.")
+            shop.get_by_role("button", name="Record batch", exact=True).click()
+            expect(shop.locator("#run-cards figcaption span")).to_have_text(["18 / 20 accepted"] * 2)
+            expect(shop.locator("#run-log li").first).to_contain_text("Two wet backs.")
+
+            # Preparing a different sheet at the table can't change this run's artwork or counts.
+            shop.get_by_role("button", name="Press sheet", exact=True).click()
+            shop.get_by_role("button", name="Swap fronts").click()
+            shop.get_by_role("button", name="Press run", exact=True).click()
+            expect(shop.locator("#run-cards strong")).to_have_text(["Market Oranges", "Bay Leaves"])
+            with shop.expect_download() as saved:
+                shop.get_by_role("button", name="Save run", exact=True).click()
+            handoff = tmp_path / "evening.pullrun"
+            saved.value.save_as(handoff)
+
+            receiver = context.new_page()
+            receiver.on("pageerror", lambda error: errors.append(str(error)))
+            receiver.goto(url)
+            receiver.get_by_role("button", name="Press run", exact=True).click()
+            receiver.locator("#run-file").set_input_files(handoff)
+            expect(receiver.locator("#run-cards figcaption span")).to_have_text(["18 / 20 accepted"] * 2)
+            expect(receiver.locator("#run-rows td:last-child")).to_have_text(["2", "2", "2"])
+            expect(receiver.locator("#run-rows td:nth-last-child(2)")).to_have_text(["2", "0", "0"])
+            expect(receiver.locator("#run-pass option:enabled")).to_have_count(1)
+            # A damaged handoff leaves the live ticket and the operator's note intact.
+            receiver.locator("#run-file").set_input_files({"name": "bad.pullrun", "mimeType": "application/json", "buffer": b"{}"})
+            expect(receiver.locator("#run-message")).to_contain_text("Open a Second Pull")
+            expect(receiver.locator("#run-log li").first).to_contain_text("Two wet backs.")
+            for stage in ["front-1", "front-2", "back"]:
+                count(receiver, stage, 2, 0)
+            expect(receiver.locator("#run-next")).to_contain_text("Order filled")
+            expect(receiver.locator("#run-entry")).to_be_hidden()
+            expect(receiver.locator("#run-cards figcaption span")).to_have_text(["20 / 20 accepted"] * 2)
+            receiver.get_by_role("button", name="Undo last batch", exact=True).click()
+            expect(receiver.locator("#run-ready")).to_have_text("2 sheets ready for this pass.")
+            expect(receiver.locator("#run-pass")).to_have_value("back")
+            assert receiver.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert not errors

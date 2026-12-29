@@ -21,6 +21,7 @@ const traps = require("../src/one_row_apart/second_pull_assets/trapping.js");
 const sheet = require("../src/one_row_apart/second_pull_assets/press-sheet.js");
 const backs = require("../src/one_row_apart/second_pull_assets/card-back.js");
 const bay = require("../src/one_row_apart/second_pull_assets/bay-leaves.js");
+const runs = require("../src/one_row_apart/second_pull_assets/press-run.js");
 
 function imageJob(paint, settings = edition.defaults) {
   const width = 600;
@@ -755,4 +756,83 @@ test("a full-length artist credit wraps inside the message half and leaves every
   assert.equal(words.join("").replaceAll(" ", ""), credit.replaceAll(" ", ""));
   // A legacy title can expand when transliterated to a starting credit.
   assert.equal(backs.read(backs.forTitle("ﬃ".repeat(50))).credit.length, 72);
+});
+
+test("spoil two of twenty backs, hand off eighteen of each card and run two replacements through all passes", async () => {
+  const pair = await bay.sampleSheet();
+  let {ticket} = await runs.create(pair, 20);
+  assert.deepEqual(runs.tally(ticket).rows.map(row => [row.ready, row.due]), [[20, 20], [0, 20], [0, 20]]);
+  for (const pass of ["front-1", "front-2"]) {
+    ticket = runs.record(ticket, {pass, good: 20, spoiled: 0});
+    assert.equal(runs.tally(ticket).accepted, 0);
+  }
+  ticket = runs.record(ticket, {pass: "back", good: 18, spoiled: 2, note: "Two wet backs."});
+  const received = await runs.open(JSON.parse(runs.serialize(ticket)));
+  const count = runs.tally(received.ticket);
+  assert.equal(count.accepted, 18);
+  assert.equal(count.remaining, 2);
+  assert.deepEqual(received.sheet.fronts.map(f => f.job.title), ["Market Oranges", "Bay Leaves"]);
+  assert.deepEqual(count.rows, [
+    {pass: "front-1", good: 20, spoiled: 0, ready: 2, due: 2},
+    {pass: "front-2", good: 20, spoiled: 0, ready: 0, due: 2},
+    {pass: "back", good: 18, spoiled: 2, ready: 0, due: 2},
+  ]);
+  assert.equal(received.ticket.batches.at(-1).note, "Two wet backs.");
+  assert.deepEqual(runs.tally((await bay.sampleRun()).ticket), count);
+  ticket = received.ticket;
+  assert.throws(() => runs.record(ticket, {pass: "back", good: 2, spoiled: 0}), /0 sheets are ready/);
+  for (const pass of runs.passes) ticket = runs.record(ticket, {pass, good: 2, spoiled: 0});
+  const finished = runs.tally(ticket);
+  assert.equal(finished.accepted, 20);
+  assert.deepEqual(finished.rows.map(row => row.good), [22, 22, 20]);
+  assert.ok(finished.rows.every(row => row.ready === 0 && row.due === 0));
+  assert.throws(() => runs.record(ticket, {pass: "front-1", good: 1, spoiled: 0}), /0 sheets are ready/);
+});
+
+test("partial batches leave separate stacks in flight and spoiled fronts return to fresh stock", () => {
+  let log = {quantity: 5, batches: []};
+  log = runs.record(log, {pass: "front-1", good: 3, spoiled: 1});
+  log = runs.record(log, {pass: "front-2", good: 1, spoiled: 1});
+  assert.deepEqual(runs.tally(log).rows.map(row => [row.ready, row.due]), [[3, 3], [1, 4], [1, 5]]);
+  const next = runs.record(log, {pass: "back", good: 1, spoiled: 0});
+  assert.deepEqual(runs.tally(next).rows.map(row => [row.ready, row.due]), [[3, 3], [1, 4], [0, 4]]);
+  assert.equal(runs.tally(log).accepted, 0);
+  assert.equal(runs.tally(next).accepted, 1);
+  assert.deepEqual(runs.tally({...next, batches: next.batches.slice(0, -1)}), runs.tally(log));
+});
+
+test("a run replays the batch log and refuses impossible counts even in a received ticket", async () => {
+  const {ticket} = await runs.create(await bay.sampleSheet(), 10);
+  const valid = {pass: "front-1", good: 10, spoiled: 0};
+  for (const bad of [null, {...valid, pass: "side"}, {...valid, pass: "front-2"}, {...valid, good: 0},
+    {...valid, good: -1}, {...valid, good: "2"}, {...valid, good: 0.5}, {...valid, spoiled: -1},
+    {...valid, spoiled: 1}, {...valid, note: "x\nx"}, {...valid, note: "x".repeat(161)}]) {
+    assert.throws(() => runs.record(ticket, bad));
+    await assert.rejects(runs.open({...ticket, batches: [bad]}));
+  }
+  for (const change of [{format: "other"}, {version: 3}, {quantity: 0}, {quantity: Number.MAX_SAFE_INTEGER + 1},
+    {quantity: 1.5}, {batches: {}}, {sheet: null}, {sheet: {...ticket.sheet, fronts: []}}]) {
+    await assert.rejects(runs.open({...ticket, ...change}));
+  }
+  assert.equal(ticket.batches.length, 0);
+});
+
+test("a run keeps the approved artwork, turn and stock apart from later layout edits", async () => {
+  const pair = await sheet.decode({format: "second-pull-sheet", version: 1, layout: sheet.defaults,
+    fronts: [starter, {...starter, title: "Garden card"}]});
+  pair.pass = {turn: "long", ink: 1};
+  const frontMaster = sheet.pdf(pair.fronts, pair.layout), backMaster = sheet.backPdf(pair.fronts, pair.layout, pair.pass);
+  const created = await runs.create(pair, 8);
+  pair.fronts.reverse();
+  pair.fronts[0].back = {credit: "Replacement", lines: 3, motif: "leaf"};
+  pair.pass.ink = 2;
+  pair.layout = {...pair.layout, sheet: "letter"};
+  for (const run of [created, await runs.open(JSON.parse(runs.serialize(created.ticket)))]) {
+    const {fronts, layout, pass} = run.sheet;
+    assert.deepEqual(fronts.map(f => f.job.title), ["Market Oranges", "Garden card"]);
+    assert.deepEqual(sheet.pdf(fronts, layout), frontMaster);
+    assert.deepEqual(sheet.backPdf(fronts, layout, pass), backMaster);
+  }
+  const layout = {...sheet.defaults, margins: {top: 46, right: 10, bottom: 0, left: 10}};
+  await assert.rejects(runs.create({...pair, layout, pass: {turn: "short", ink: 1}}, 3), /back crosses/);
 });
