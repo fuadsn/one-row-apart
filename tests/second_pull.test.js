@@ -7,6 +7,8 @@ const edition = require("../src/one_row_apart/second_pull_assets/edition.js");
 const press = require("../src/one_row_apart/second_pull_assets/separation.js");
 const masters = require("../src/one_row_apart/second_pull_assets/masters.js");
 const starter = require("../src/one_row_apart/second_pull_assets/market-oranges.js");
+const registration = require("../src/one_row_apart/second_pull_assets/registration.js");
+const sampleScan = require("../src/one_row_apart/second_pull_assets/sample-scan.js");
 
 function imageJob(paint, settings = edition.defaults) {
   const width = 600;
@@ -118,4 +120,73 @@ test("invalid settings, wrong dimensions and short or oversized inflated images 
     const data = deflateSync(Buffer.alloc(size)).toString("base64");
     await assert.rejects(edition.decode({...starter, rgbaDeflate: data}), /picture/);
   }
+});
+
+test("the marked test pull measures both axes and the opposite press move brings both crosses together", async () => {
+  const reading = registration.measure(sampleScan);
+  assert.equal(reading.pxPerMm, 12);
+  for (const offset of [reading.upperLeft, reading.lowerRight, reading.shift]) {
+    assert.ok(Math.abs(offset.x - 1.5) < 0.1);
+    assert.ok(Math.abs(offset.y - 0.5) < 0.1);
+  }
+  assert.equal(registration.describe(reading.adjustment), "1.5 mm left, 0.5 mm up");
+  const pulled = registration.preview(reading, false);
+  const corrected = registration.preview(reading, true);
+  for (const offset of Object.values(corrected)) assert.deepEqual(offset, {x: 0, y: 0});
+
+  const job = await edition.decode(starter);
+  const run = press.separate(job);
+  const pdf = masters.pdf(job, run);
+  const slipped = press.measuredProof(run, pulled.shift);
+  const aligned = press.measuredProof(run, corrected.shift);
+  assert.notDeepEqual(slipped.pixels, aligned.pixels);
+  // Read both previews back at every master mark on the actual Market Oranges edition.
+  for (const [frame, dx, dy] of [[slipped, 3, 1], [aligned, 0, 0]]) {
+    assert.deepEqual([frame.width, frame.height], [1800, 1200]);
+    const expected = press.proof(run, "proof", dx, dy);
+    for (let y = 0; y < run.height; y++) {
+      for (let x = 0; x < run.width; x++) {
+        const p = 4 * (y * run.width + x);
+        const q = 4 * ((6 * y + 3) * frame.width + 6 * x + 3);
+        for (let i = 0; i < 4; i++) assert.equal(frame.pixels[q + i], expected[p + i]);
+      }
+    }
+  }
+  assert.deepEqual(masters.pdf(job, run), pdf);
+});
+
+test("the printed rule sets the axes on a rotated scan and unequal corners keep their residuals", () => {
+  // Sheet right points down in this crop. The first corner shifted left and
+  // down on paper, the second left and up. Both are 10 pixels per mm.
+  const marks = {ruleStart: [700, 200], ruleEnd: [700, 700],
+    upperFirst: [650, 100], upperSecond: [640, 82], lowerFirst: [150, 800], lowerSecond: [164, 778]};
+  const record = {width: 900, height: 900, marks};
+  const reading = registration.measure(record);
+  assert.deepEqual(reading.upperLeft, {x: -1.8, y: 1});
+  assert.deepEqual(reading.lowerRight, {x: -2.2, y: -1.4});
+  assert.equal(registration.describe(reading.adjustment), "2 mm right, 0.2 mm down");
+  const after = registration.preview(reading, true);
+  assert.equal(registration.describe(after.upperLeft), "0.2 mm right, 1.2 mm down");
+  assert.equal(registration.describe(after.lowerRight), "0.2 mm left, 1.2 mm up");
+  const aligned = registration.measure({...record, marks: {...marks, upperSecond: marks.upperFirst, lowerSecond: marks.lowerFirst}});
+  assert.equal(registration.describe(aligned.shift), "In register");
+});
+
+test("the measured proof translates plate 2 by part of a coarse mark and clips the impression", () => {
+  const run = {width: 3, height: 1, grain: 1, cells: Uint8Array.of(2, 1, 2), tones: press.palette(edition.defaults)};
+  const {width, pixels} = press.measuredProof(run, {x: 0.25, y: -0.5});
+  const row = y => Array.from({length: width}, (_, x) => {
+    const p = (y * width + x) * 4;
+    return run.tones.findIndex(rgb => rgb.every((v, i) => v === pixels[p + i]));
+  });
+  assert.equal(row(5).join(""), "000222222222333111111111000222222222");
+  assert.equal(row(6).join(""), "000000000000111111111111000000000000");
+});
+
+test("a reading needs a usable ruler and two complete, distinct corners inside the original image", () => {
+  for (const marks of [{ruleEnd: sampleScan.marks.ruleStart}, {ruleStart: [-1, 0]}, {lowerSecond: null},
+    {upperFirst: [2520, 100]}, {upperSecond: [NaN, 2]}, {lowerFirst: sampleScan.marks.upperFirst}]) {
+    assert.throws(() => registration.measure({...sampleScan, marks: {...sampleScan.marks, ...marks}}), /[Mm]ark/);
+  }
+  assert.throws(() => registration.measure({marks: sampleScan.marks}), /width and height/);
 });

@@ -11,6 +11,9 @@
   <script defer src="separation.js"></script>
   <script defer src="masters.js"></script>
   <script defer src="market-oranges.js"></script>
+  <script defer src="registration.js"></script>
+  <script defer src="sample-scan.js"></script>
+  <script defer src="scan.js"></script>
   <script defer src="table.js"></script>
 </head>
 <body>
@@ -40,15 +43,70 @@
         <button type="button" data-view="first" aria-pressed="false">Plate 1</button>
         <button type="button" data-view="second" aria-pressed="false">Plate 2</button>
         <button type="button" data-view="source" aria-pressed="false">Original</button>
+        <button type="button" data-view="scan" aria-pressed="false">Measure a pull</button>
       </div>
-      <div class="board">
-        <div id="card" class="card">
-          <i class="cross nw" aria-hidden="true"></i><i class="cross ne" aria-hidden="true"></i>
-          <i class="cross sw" aria-hidden="true"></i><i class="cross se" aria-hidden="true"></i>
-          <canvas id="art" width="300" height="200" role="img" aria-label="Postcard proof">Postcard proof</canvas>
+      <div id="proof-panel">
+        <div class="board">
+          <div id="card" class="card">
+            <i class="cross nw" aria-hidden="true"></i><i class="cross ne" aria-hidden="true"></i>
+            <i class="cross sw" aria-hidden="true"></i><i class="cross se" aria-hidden="true"></i>
+            <canvas id="art" width="300" height="200" role="img" aria-label="Postcard proof">Postcard proof</canvas>
+            <div id="proof-crosses" aria-hidden="true" hidden></div>
+          </div>
         </div>
+        <div class="caption"><span id="caption"></span><span id="mesh"></span></div>
       </div>
-      <div class="caption"><span id="caption"></span><span id="mesh"></span></div>
+      <section id="scan-panel" class="scan-panel" aria-labelledby="scan-title" hidden>
+        <h3 id="scan-title">Measure registration</h3>
+        <p class="hint">On a face-up, untrimmed sheet, mark where ink 1’s 50 mm rule meets each end tick, from left to right. Then mark each ink’s cross centre at the upper left and lower right of the card. The sample opens with all six points marked.</p>
+        <div class="scan-actions">
+          <button id="open-scan" type="button">Open scan…</button>
+          <button id="sample-scan" type="button">Try sample scan</button>
+          <input id="scan-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+        </div>
+        <p id="scan-message" role="status"></p>
+        <div id="scan-work" hidden>
+          <div class="scan-tools">
+            <label for="scan-target">Mark to place <select id="scan-target"></select></label>
+            <button id="clear-marks" type="button">Clear marks</button>
+          </div>
+          <div class="scan-images">
+            <figure>
+              <figcaption>Full sheet <span id="scan-name"></span></figcaption>
+              <div class="scan-bed">
+                <canvas id="scan-overview" role="img" aria-label="Full scan. Tap to aim the loupe."></canvas>
+              </div>
+            </figure>
+            <figure>
+              <figcaption><label for="scan-zoom">Loupe</label>
+                <select id="scan-zoom"><option value="1">1×</option><option value="3" selected>3×</option><option value="6">6×</option></select>
+              </figcaption>
+              <canvas id="scan-loupe" width="330" height="220" tabindex="0" aria-label="Place the selected mark" aria-describedby="loupe-help"></canvas>
+              <p id="scan-progress" role="status"></p>
+            </figure>
+          </div>
+          <p class="hint" id="loupe-help">Tap the sheet to aim the loupe. Tap a point in the loupe to mark it. Or focus the loupe, move its centre with the arrow keys and press Enter. Hold Shift for larger steps.</p>
+        </div>
+      </section>
+      <section id="reading" class="reading" aria-labelledby="reading-title" hidden>
+        <div class="reading-head"><h3 id="reading-title">Registration reading</h3><span id="rule-scale"></span></div>
+        <p class="hint">Average of the two corners, looking at the printed face.<span id="residual"></span></p>
+        <dl class="moves">
+          <div><dt>Plate 2 on the sheet</dt><dd id="measured-shift"></dd></div>
+          <div><dt>Move plate 2</dt><dd id="press-move"></dd></div>
+        </dl>
+        <div class="scan-actions" role="group" aria-label="Preview the registration reading">
+          <button id="preview-pull" type="button" aria-pressed="false">Preview measured pull</button>
+          <button id="preview-move" type="button" aria-pressed="false">Preview adjustment</button>
+        </div>
+        <h4 id="corner-state"></h4>
+        <dl class="corner-readings" aria-labelledby="corner-state">
+          <div><dt>Upper left</dt><dd id="upper-offset"></dd></div>
+          <div><dt>Lower right</dt><dd id="lower-offset"></dd></div>
+        </dl>
+        <button id="save-marks" type="button">Save readings</button>
+        <button id="use-sliders" type="button" hidden>Use registration sliders</button>
+      </section>
       <fieldset id="registration" disabled>
         <legend>Test the registration</legend>
         <div class="sliders">

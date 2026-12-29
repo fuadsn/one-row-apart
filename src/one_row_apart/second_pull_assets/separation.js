@@ -86,19 +86,22 @@ const SpotPlates = (() => {
     return {width, height, grain, tones, cells, counts};
   }
 
-  function proof(run, view = "proof", dx = 0, dy = 0) {
+  function proof(run, view = "proof", dx = 0, dy = 0, samplesPerMark = 1) {
     const {width, height, cells, tones} = run;
-    const pixels = new Uint8ClampedArray(cells.length * 4);
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const i = y * width + x;
-        const p = i * 4;
+    const columns = width * samplesPerMark;
+    const rows = height * samplesPerMark;
+    const pixels = new Uint8ClampedArray(columns * rows * 4);
+    for (let y = 0; y < rows; y++) {
+      const row = Math.floor(y / samplesPerMark) * width;
+      const sy = Math.floor((y + 0.5) / samplesPerMark - dy);
+      for (let x = 0; x < columns; x++) {
+        const i = row + Math.floor(x / samplesPerMark);
+        const p = (y * columns + x) * 4;
         if (view === "first" || view === "second") {
           const mask = view === "first" ? 1 : 2;
           pixels.fill(cells[i] & mask ? 0 : 255, p, p + 3);
         } else {
-          const sx = x - dx;
-          const sy = y - dy;
+          const sx = Math.floor((x + 0.5) / samplesPerMark - dx);
           const second = sx >= 0 && sx < width && sy >= 0 && sy < height ? cells[sy * width + sx] & 2 : 0;
           pixels.set(tones[(cells[i] & 1) | second], p);
         }
@@ -106,6 +109,13 @@ const SpotPlates = (() => {
       }
     }
     return pixels;
+  }
+
+  function measuredProof(run, shift) {
+    // Sample the actual masks at 12 pixels/mm, so a press move can split a mark.
+    const samples = 12 * run.grain;
+    return {width: run.width * samples, height: run.height * samples,
+      pixels: proof(run, "proof", shift.x / run.grain, shift.y / run.grain, samples)};
   }
 
   function pack(run, mask) {
@@ -121,6 +131,6 @@ const SpotPlates = (() => {
     return bytes;
   }
 
-  return {palette, separate, proof, pack};
+  return {palette, separate, proof, measuredProof, pack};
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = SpotPlates;

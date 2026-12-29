@@ -1,9 +1,65 @@
-# Second Pull at the print exchange
+# Second Pull roadmap
 
-| Date | Person at the table | Acceptance at the end of the session |
-| --- | --- | --- |
-| Dec 29, 2026 · this checkout | Artist preparing a two-ink postcard | Separate a photograph, lift each single-ink plate, and check the overprint with the second pass displaced. Give the printer two registered, actual-size masters. Reopen the edition on another machine and make the same pair. |
-| Dec 30 · planned | Press operator with a first physical pull | Bring a scan of the test pull back to the table. Mark the printed targets, measure the second ink's displacement in millimetres and try the measured correction on a fresh sheet. |
-| Dec 31 · planned | Two shops trading a small edition | Receive another shop's picture and separations, pair them with swatches measured from local stock and inks, and lay out a run of cards for the exchange. Take a cut card and its matching colour recipe home. |
+The starting point on 29 December 2026 is a single 150 × 100 mm postcard, two registered masters and a portable edition. The registration sliders simulate a displaced impression. Existing version 1 `.pull` editions must continue to reproduce their original masters.
 
-The first print is *Market Oranges*. [Make the two plates](README.md)
+Each twice-daily run ships the first unfinished step through the same print table. If a dated proposal repeats a feature that already passes its acceptance check or calls for a different product, take the next unfinished step here. [Product lock](VISION.md#product-lock)
+
+## 1. Measure registration on a scanned test pull
+
+**Done · 29 December 2026.** Open a local scan of the untrimmed sheet or try the supplied Market Oranges pull. Set the scale from the first ink’s printed 50 mm rule. Mark the centre of each ink’s cross at two corners. Preview the measured shift on the proof and the opposite move for the operator to make, with directions as seen from the printed face. [Try it at the table](README.md#measure-a-test-pull)
+
+**Acceptance** — On a sample scan with the second ink 1.5 mm right and 0.5 mm down, recover both distances within 0.1 mm and preview the crosses meeting after a 1.5 mm left, 0.5 mm up adjustment.
+
+## 2. Measure an ink pair on the shop’s paper
+
+Print a strip with four patches for bare paper, each ink alone and both inks together. Use the scan view to sample the dried strip. Save those four colours as a recipe named for the inks, stock and pass order, and use it to separate another picture.
+
+**Acceptance** — Sample a strip whose overlap is plum (`#684253`), then open the saved recipe on a second card and read that exact colour at a mark carrying both inks.
+
+## 3. Choose a halftone from a printed proof strip
+
+Select a troublesome crop on the card. With the measured recipe, put the current stipple and two sizes of round-dot screen on one pair of test masters at final scale. Let the artist choose a sample on paper and apply its screen to the whole card.
+
+**Acceptance** — Pick the fine round-dot sample from the three labelled trials and recover the same dot pattern, on both plates, in the corresponding crop of the full-card masters.
+
+## 4. Edit the plates by hand
+
+Give the artist a brush to reserve bare paper or assign a region to either ink or both. Let them work over the chosen screen, lift a plate as they draw, and reopen the edition with these edits in place.
+
+**Acceptance** — Clear a highlight and draw a maker’s mark in ink one, then reopen the edition and verify that both exported plates leave the highlight bare and only plate one carries the mark.
+
+## 5. Trap a seam that opens on press
+
+At a chosen boundary between solid inks, extend one ink under the other by a width in millimetres. Inspect the edge under magnification with the displacement from the test pull before adding the overlap to the master.
+
+**Acceptance** — At 0.5 mm grain, a 0.5 mm slip opens a paper line between two blocks, and a 0.5 mm trap closes that line in the displaced proof and adds one strip of marks to the first master.
+
+## 6. Lay out two cards on a press sheet
+
+Place two approved fronts that share inks and stock on one A4 or US Letter sheet. Set the gutter and printable margins, check the trim marks and export a labelled sheet for each drum from that layout.
+
+**Acceptance** — Fit two distinct 150 × 100 mm fronts on A4 and recover both approved designs at their original size from the two masters, with matching trim corners and room to cut between the cards.
+
+## 7. Print a back for each front
+
+Design a one-ink back for each card on the sheet. Choose which edge the operator will turn, preview the turn, and make the back master with the address lines and credit behind the correct front.
+
+**Acceptance** — Turn the two-card test sheet on its short edge and read the “Oranges” credit upright behind the orange card and “Leaves” upright behind the leaf card at the same trim corners.
+
+## 8. Run the edition through the press
+
+Enter the order quantity for the two-card sheet. Give the operator a count for each pass, record good and spoiled sheets at the press, and carry the remaining work into the next shift.
+
+**Acceptance** — Order 20 of each card, spoil two of the 20 sheets on the back pass, then resume the run with 18 of each accepted and two replacement sheets due through all passes.
+
+## 9. Inspect individual cards on a production sheet
+
+Attach a pull to the active run. Use its registration crosses to align the scan with the approved sheet and the recipe’s sampled colours to distinguish the inks. Highlight differences by card and ink so the operator can set aside one bad card and keep its neighbour.
+
+**Acceptance** — On a scan missing the second ink from “Leaves” alone, the overlay identifies that card and ink, and rejecting it puts one leaf card back on order while counting the orange card as good.
+
+## 10. Reissue an approved edition at a second shop
+
+Package the approved front and back masters, measured recipe, accepted scan and finished run together. A receiving printer can use that pull as a reference, substitute a local stock recipe, and issue a new run alongside the original.
+
+**Acceptance** — At a second offline laptop, reproduce the approved master files byte for byte, then start a reissue on different stock with its own sheet count and its proof beside the first shop’s accepted pull.

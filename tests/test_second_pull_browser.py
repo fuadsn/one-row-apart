@@ -100,3 +100,78 @@ def test_colour_proof_plate_slip_and_second_shop(tmp_path, capsys):
                 assert main(["plates", str(handoff), "--out", str(receipt)]) == 0
                 assert receipt.read_bytes() == original
             assert not errors
+
+
+def test_sight_a_test_pull_and_preview_the_press_move(tmp_path, capsys):
+    pw = pytest.importorskip("playwright.sync_api", reason="the browser-test extra operates the scan loupe")
+    root = Path(__file__).resolve().parents[1]
+    scan = root / "src/one_row_apart/second_pull_assets/market-oranges-scan.png"
+    assert main(["press", "--no-browser"]) == 0
+    url = capsys.readouterr().out.splitlines()[1].split("  ", 1)[1]
+    with pw.sync_playwright() as driver:
+        with driver.chromium.launch(executable_path=shutil.which("chromium") or shutil.which("google-chrome")) as browser:
+            page = browser.new_page(offline=True, viewport={"width": 1024, "height": 900}, accept_downloads=True)
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(url)
+            expect = pw.expect
+            measure = page.get_by_role("button", name="Measure a pull")
+            measure.click()
+            page.get_by_role("button", name="Try sample scan").click()
+            expect(page.locator("#measured-shift")).to_have_text("1.5 mm right, 0.5 mm down")
+            expect(page.locator("#press-move")).to_have_text("1.5 mm left, 0.5 mm up")
+            page.get_by_role("button", name="Preview measured pull").click()
+            art = page.locator("#art")
+            pulled = art.evaluate("c => c.toDataURL()")
+            crosses = page.locator("#proof-crosses i")
+            positions = """els => els.map(e => [e.getBoundingClientRect().left, e.getBoundingClientRect().top])"""
+            a, b, c, d = crosses.evaluate_all(positions)
+            for first, second in [(a, b), (c, d)]:
+                assert second[0] > first[0] and second[1] > first[1]
+            page.get_by_role("button", name="Preview adjustment").click()
+            assert art.evaluate("c => c.toDataURL()") != pulled
+            a, b, c, d = crosses.evaluate_all(positions)
+            assert a == b and c == d
+            expect(page.locator("#upper-offset")).to_have_text("Centres coincide")
+            expect(page.locator("#lower-offset")).to_have_text("Centres coincide")
+            with page.expect_download() as printed:
+                page.locator("#print").click()
+            assert Path(printed.value.path()).read_bytes() == (root / "docs/market-oranges-plates.pdf").read_bytes()
+
+            measure.click()
+            page.locator("#scan-file").set_input_files(scan)
+            expect(page.locator("#scan-progress")).to_have_text("0 of 6 marks")
+            expect(page.locator("#reading")).to_be_hidden()
+            page.locator("#scan-zoom").select_option("6")
+            sheet, loupe = page.locator("#scan-overview"), page.locator("#scan-loupe")
+            # Aim on the scaled sheet, then sight the same ink stroke at native resolution in the loupe.
+            for x, y in [(192, 3204), (792, 3204), (276, 1098), (294, 1104), (2244, 2466), (2262, 2472)]:
+                sheet.scroll_into_view_if_needed()
+                box = sheet.bounding_box()
+                u = round(box["x"] + x * box["width"] / 2520)
+                v = round(box["y"] + y * box["height"] / 3564)
+                page.mouse.click(u, v)
+                aim_x = (u - box["x"]) * 2520 / box["width"]
+                aim_y = (v - box["y"]) * 3564 / box["height"]
+                loupe.scroll_into_view_if_needed()
+                box = loupe.bounding_box()
+                page.mouse.click(round(box["x"] + box["width"] * (0.5 + (x - aim_x) * 6 / 330)),
+                                 round(box["y"] + box["height"] * (0.5 + (y - aim_y) * 6 / 220)))
+            expect(page.locator("#measured-shift")).to_have_text("1.5 mm right, 0.5 mm down")
+            expect(page.locator("#press-move")).to_have_text("1.5 mm left, 0.5 mm up")
+            with page.expect_download() as saved:
+                page.get_by_role("button", name="Save readings").click()
+            path = tmp_path / saved.value.suggested_filename
+            saved.value.save_as(path)
+            if shutil.which("node"):
+                assert main(["register", str(path)]) == 0
+                assert "1.5 mm left, 0.5 mm up" in capsys.readouterr().out
+            page.locator("#scan-file").set_input_files({"name": "broken.png", "mimeType": "image/png", "buffer": b"x"})
+            expect(page.locator("#scan-message")).to_contain_text("PNG, JPEG or WebP")
+            expect(page.locator("#reading")).to_be_visible()
+            page.set_viewport_size({"width": 390, "height": 844})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.get_by_role("button", name="Clear marks").click()
+            expect(page.locator("#reading")).to_be_hidden()
+            expect(page.locator("#scan-progress")).to_have_text("0 of 6 marks")
+            assert not errors

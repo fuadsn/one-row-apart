@@ -18,6 +18,16 @@ one-row-apart
 3. Pick the two ink colours and the paper stock. Change **Mark size** for a finer or coarser stipple. The press separates the picture again and shows how much of the card each ink covers.
 4. Choose **A4** or **US Letter**, then **Download plate PDF**. Print the two black masters single-sided at actual size and check the 50 mm rule. The first page carries ink 1 and the second carries ink 2. Align the four crosses for both pulls and trim at the corner ticks. [Print the sample masters](docs/market-oranges-plates.pdf)
 
+## Measure a test pull
+
+Choose **Measure a pull** and **Try sample scan**. The sample combines the two *Market Oranges* masters with the petrol ink **1.5 mm right and 0.5 mm down** at both corners. Choose **Preview measured pull** to see the slip on the card. **Preview adjustment** moves plate 2 **1.5 mm left and 0.5 mm up**. The crosses meet.
+
+![The untrimmed Market Oranges sheet, the split upper-left cross, the two inks aligned after the move, and the printed 50 mm rule.](docs/registration.png)
+
+For your own pull, choose **Open scan** and select a face-up PNG, JPEG or WebP. Tap the sheet to aim the loupe, then tap in the loupe to mark both ends of ink 1’s **50 mm rule**, from printed left to right. Mark each ink’s cross centre at the upper left and lower right of the card. The table averages the two shifts and shows what each corner would look like after the move. **Clear marks** lets you practise on the sample. [Full-size sample scan](src/one_row_apart/second_pull_assets/market-oranges-scan.png)
+
+**Save readings** keeps the six pixel positions. With Node.js 18+, run `one-row-apart register my-scan-marks.json` to read the press move again, or `one-row-apart register` to try the sample.
+
 ## Bring a picture to the shop
 
 **Open picture** accepts a local PNG, JPEG or WebP up to 16 MiB and 32 megapixels. The picture fits a 150 × 100 mm card, turning the card upright for portrait artwork. The whole image stays on the card. Transparent margins leave bare stock.

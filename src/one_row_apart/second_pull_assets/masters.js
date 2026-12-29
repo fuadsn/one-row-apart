@@ -1,6 +1,7 @@
 "use strict";
 
 const PullMasters = ((sheets, plates) => {
+  const cross = {fromTrim: 7, span: 5, stroke: 0.22};
   const papers = {
     a4: {width: 210, height: 297, name: "A4"},
     letter: {width: 215.9, height: 279.4, name: "US Letter"},
@@ -13,10 +14,10 @@ const PullMasters = ((sheets, plates) => {
         const cy = sy < 0 ? y : y + height;
         page.path([[cx + sx * 2, cy], [cx + sx * 6, cy]], {width: 0.18});
         page.path([[cx, cy + sy * 2], [cx, cy + sy * 6]], {width: 0.18});
-        const rx = cx + sx * 7;
-        const ry = cy + sy * 7;
-        page.path([[rx - 2.5, ry], [rx + 2.5, ry]], {width: 0.22});
-        page.path([[rx, ry - 2.5], [rx, ry + 2.5]], {width: 0.22});
+        const rx = cx + sx * cross.fromTrim;
+        const ry = cy + sy * cross.fromTrim;
+        page.path([[rx - cross.span / 2, ry], [rx + cross.span / 2, ry]], {width: cross.stroke});
+        page.path([[rx, ry - cross.span / 2], [rx, ry + cross.span / 2]], {width: cross.stroke});
       }
     }
   }
@@ -59,7 +60,7 @@ const PullMasters = ((sheets, plates) => {
     return sheets.document(papers[job.settings.sheet], [master(job, run, 0), master(job, run, 1)]);
   }
 
-  return {pdf};
+  return {pdf, cross};
 })(typeof module !== "undefined" && module.exports ? require("../atlas_assets/sheets.js") : PrintSheets,
    typeof module !== "undefined" && module.exports ? require("./separation.js") : SpotPlates);
 if (typeof module !== "undefined" && module.exports) module.exports = PullMasters;

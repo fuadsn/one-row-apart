@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import webbrowser
 import zlib
+from collections import Counter
 from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import url2pathname
@@ -48,6 +49,63 @@ def test_default_print_table_runs_from_outside_the_checkout(tmp_path, monkeypatc
 @needs_node
 def test_separation_registration_and_portable_edition_engine():
     subprocess.run([NODE, Path(__file__).with_name("second_pull.test.js")], check=True, timeout=30)
+
+
+@needs_node
+def test_registration_from_pixels_on_the_supplied_scan(tmp_path, capsys):
+    """Sight the ink strokes in the raster independently of the built-in sample readings."""
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        pytest.skip("FFmpeg reads the supplied scan")
+    scan = ROOT / "src/one_row_apart/second_pull_assets/market-oranges-scan.png"
+    width, height = 2520, 3564
+    pixels = subprocess.run([ffmpeg, "-v", "error", "-i", scan, "-f", "rawvideo", "-pix_fmt", "rgb24",
+                             "-threads", "1", "-"], check=True, capture_output=True, timeout=10).stdout
+    assert len(pixels) == width * height * 3
+    red, teal = bytes((237, 83, 49)), bytes((23, 102, 98))
+
+    def sight(box, ink):
+        left, top, right, bottom = box
+        columns, rows = Counter(), Counter()
+        for y in range(top, bottom):
+            for x in range(left, right):
+                i = (y * width + x) * 3
+                if pixels[i:i + 3] == ink:
+                    columns[x] += 1
+                    rows[y] += 1
+        # The long vertical and horizontal strokes intersect at the centre.
+        centre = []
+        for projection in (columns, rows):
+            peak = max(projection.values())
+            band = [pos for pos, hits in projection.items() if hits > peak / 2]
+            centre.append((min(band) + max(band) + 1) / 2)
+        return centre
+
+    upper, lower = (230, 1050, 335, 1145), (2200, 2420, 2310, 2515)
+    marks = {"ruleStart": sight((150, 3170, 230, 3230), red), "ruleEnd": sight((754, 3170, 820, 3230), red),
+             "upperFirst": sight(upper, red), "upperSecond": sight(upper, teal),
+             "lowerFirst": sight(lower, red), "lowerSecond": sight(lower, teal)}
+    readings = tmp_path / "shop-readings.json"
+    readings.write_text(json.dumps({"width": width, "height": height, "marks": marks}))
+    assert main(["register", str(readings)]) == 0
+    report = capsys.readouterr().out
+    assert "12 px/mm" in report
+    assert report.count("1.5 mm right, 0.5 mm down") == 3  # both sightings and their mean
+    assert "Move plate 2    1.5 mm left, 0.5 mm up" in report
+    assert report.count("In register") == 2  # both crosses in the adjusted preview
+    assert main(["register"]) == 0
+    assert capsys.readouterr().out == report
+
+
+@needs_node
+def test_register_rejects_incomplete_or_unreadable_readings(tmp_path, capsys):
+    path = tmp_path / "marks.json"
+    for bad in [b"", b"{", b'{"width":200,"height":300,"marks":{}}', b" " * 65537]:
+        path.write_bytes(bad)
+        assert main(["register", str(path)]) == 2
+        result = capsys.readouterr()
+        assert result.err and not result.out
+        assert path.read_bytes() == bad
 
 
 @needs_node

@@ -11,6 +11,7 @@
   --serif: Georgia, "Times New Roman", serif;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; }
 button, input, select { font: inherit; }
 button, select { color: inherit; }
@@ -20,7 +21,7 @@ button {
   background: #fffdf6; padding: .59rem .9rem; font-size: .9rem; font-weight: 600;
 }
 button:hover:enabled { border-color: var(--dark); background: #f0efe4; }
-button:focus-visible, input:focus-visible, select:focus-visible {
+button:focus-visible, input:focus-visible, select:focus-visible, canvas:focus-visible {
   outline: 3px solid #146879; outline-offset: 3px;
 }
 button:disabled, fieldset:disabled { opacity: .65; }
@@ -98,6 +99,41 @@ select { padding: .46rem .55rem; background: #fffdf6; border: 1px solid var(--ru
 #notice { font-size: .88rem; line-height: 1.45; color: var(--dark); margin-bottom: .9rem; }
 #notice:empty { display: none; }
 #notice[data-error=true] { padding: .7rem 1rem; color: #822e1c; border-inline-start: 3px solid var(--accent); background: #fbebdf; }
+.scan-panel, .reading { border: 1px solid var(--rule); background: #fffdf6; padding: clamp(.85rem, 2vw, 1.45rem); }
+.scan-panel h3, .reading h3 { margin: 0; font: 600 1.5rem/1.2 var(--serif); letter-spacing: -.035em; }
+.scan-actions, .scan-tools, .reading-head { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; }
+.scan-actions { margin-top: .85rem; }
+.scan-tools, .reading-head { justify-content: space-between; }
+.scan-tools { margin: 1rem 0 .85rem; border-top: 1px solid var(--rule); padding-top: .9rem; }
+.scan-tools label { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .65rem; font-weight: 600; }
+.scan-images { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
+.scan-images figure { min-width: 0; margin: 0; }
+.scan-images figcaption { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; min-height: 2.5rem; font-size: .9rem; font-weight: 650; }
+#scan-name { overflow-wrap: anywhere; }
+#scan-name, #scan-progress, #rule-scale { font: .75rem/1.5 var(--mono); color: var(--muted); }
+.scan-bed { display: grid; place-items: center; padding: .45rem; background: #deded3; }
+#scan-overview { width: auto; max-width: 100%; max-height: 20rem; image-rendering: auto; cursor: crosshair; }
+#scan-loupe { cursor: crosshair; outline: 1px solid var(--rule); }
+#scan-loupe:focus-visible { outline: 3px solid #146879; }
+#scan-progress, #scan-message:not(:empty) { margin-top: .6rem; }
+#scan-message[data-error=true] { color: #822e1c; }
+.reading { margin-top: 1rem; border-top: 3px solid var(--dark); }
+.moves, .corner-readings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; margin: 1rem 0; }
+.moves dt, .corner-readings dt { font-size: .8rem; color: var(--muted); }
+.moves dd, .corner-readings dd { margin: .22rem 0 0; }
+.moves dd { color: var(--dark); font: 600 clamp(1.1rem, 2.1vw, 1.55rem)/1.25 var(--serif); }
+.moves div:last-child dd { color: var(--accent); }
+#corner-state { margin: .9rem 0 .4rem; border-top: 1px solid var(--rule); padding-top: .7rem; font-size: .88rem; }
+.corner-readings { margin-top: 0; }
+.corner-readings dd { font: .78rem/1.35 var(--mono); }
+.scan-actions button[aria-pressed=true] { color: #fffdf6; background: var(--dark); }
+.board:has(.measured) { overflow: hidden; background: var(--proof-paper); }
+.measured > .cross { display: none; }
+#proof-crosses { position: absolute; inset: 0; pointer-events: none; }
+.ink-cross { position: absolute; transform: translate(-50%, -50%); mix-blend-mode: multiply; }
+.ink-cross::before, .ink-cross::after { content: ""; position: absolute; background: currentColor; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+.ink-cross::before { width: 100%; height: max(1px, var(--stroke)); }
+.ink-cross::after { height: 100%; width: max(1px, var(--stroke)); }
 @media (max-width: 48rem) {
   .work { grid-template-columns: 1fr; }
   aside { border-left: 0; padding: 1.4rem 0 0; border-top: 1px solid var(--rule); }
@@ -109,4 +145,8 @@ select { padding: .46rem .55rem; background: #fffdf6; border: 1px solid var(--ru
   .device { width: 46px; }
   .views { gap: 0; }
   .views button { padding: .5rem .53rem; }
+}
+@media (max-width: 36rem) {
+  .scan-images { grid-template-columns: 1fr; }
+  #scan-overview { max-height: 14rem; }
 }

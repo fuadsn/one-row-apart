@@ -19,7 +19,7 @@ from .owner_response import ACTION_LABELS, attach_responses, display_response, l
 from .reader import InputError, replay
 from .review import review_branch
 from .search import DEFAULT_TOKENS, MAX_ATTEMPTS, MAX_TOKENS, MISS, search, search_request
-from .second_pull import print_plates
+from .second_pull import print_plates, registration_report
 from .studio import serve
 from .suite import check_suite
 from .table_relay import open_board
@@ -47,6 +47,9 @@ def parser() -> argparse.ArgumentParser:
                                  description="Print a two-page master PDF from a saved Second Pull edition.")
     plates.add_argument("edition", type=Path, nargs="?", help="saved .pull edition (default: Market Oranges)")
     plates.add_argument("--out", type=Path, required=True, help="destination PDF for both single-ink masters")
+    register = commands.add_parser("register", help="read the press move from a marked test pull",
+                                   description="Measure the shift of plate 2 using six points marked on a scanned pull.")
+    register.add_argument("readings", type=Path, nargs="?", help="JSON from Save readings (default: the sample scan)")
     booth = commands.add_parser("booth", description="Cueglass is a live surtitle booth for small theatres.")
     booth.add_argument("--no-browser", action="store_true", help="print the local booth URL and exit")
     blink = commands.add_parser("blink", description="Third Plate is a blink comparator for astronomy clubs.")
@@ -146,6 +149,8 @@ def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
                              open_browser=not opts.no_browser)
         if opts.command == "plates":
             return print_plates(opts.edition, opts.out)
+        if opts.command == "register":
+            return registration_report(opts.readings)
         if opts.command == "booth":
             return open_page("cueglass_assets", "Cueglass · Live surtitle booth", "Operator booth",
                              open_browser=not opts.no_browser)
