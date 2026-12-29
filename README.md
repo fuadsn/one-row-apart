@@ -90,6 +90,22 @@ The CLI takes the seam’s distance from the left and top trim, then the width, 
 one-row-apart plates --sample harbour-flags --trap 75 50 0.5 --out trapped-flags.pdf
 ```
 
+## Lay out two cards on a press sheet
+
+Choose **Press sheet → Try Oranges & Leaves**. *Market Oranges* and *Bay Leaves* share Madder and Indigo on Oat cover. Each trims to 150 × 100 mm on A4, with 8 mm between cuts. Switch from **Both inks** to **Drum 1 alone** to see the sun on the lower card. **Drum 2 alone** carries the bay sprig. [Print the sample drum masters](docs/oranges-and-leaves-drums.pdf)
+
+![The two fronts on an A4 sheet beside their Madder and Indigo masters. The eight trim corners line up on both passes.](docs/oranges-and-leaves.png)
+
+For your own pair, select **Top front** or **Bottom front** and place the card from the table or choose **Open front…** for a saved `.pull`. Both fronts need the same ink recipe or matching ink and paper swatches. Each keeps its own screen, brushwork and traps. Portrait cards turn clockwise to fit. Choose A4 or US Letter, set the four printable margins and leave at least 2 mm for the gutter. **Download drum masters** makes one page per pass. Print at 100%, align the crosses and trim at the ticks.
+
+**Save sheet layout** packs both fronts and the cut positions into one `.pullsheet` file. Use **Open sheet…** or the CLI to print it again. **Inspect on table** opens the selected front for a closer look. If you edit it, place it again when you approve the changes.
+
+```sh
+one-row-apart press-sheet --out oranges-and-leaves.pdf
+one-row-apart press-sheet top.pull bottom.pull --sheet letter --gutter 6 --margins 12 10 10 10 --out run.pdf
+one-row-apart press-sheet saved.pullsheet --out reprint.pdf
+```
+
 ## Bring a picture to the shop
 
 **Open picture** accepts a local PNG, JPEG or WebP up to 16 MiB and 32 megapixels. The picture fits a 150 × 100 mm card, turning the card upright for portrait artwork. The whole image stays on the card. Transparent margins leave bare stock.
@@ -137,6 +153,6 @@ python3 -m pip install -e '.[test]'
 python3 -m pytest -q
 ```
 
-Node.js 18+ runs the print engine tests under pytest. With Poppler installed, the tests read the individual ink marks back out of the PDF. The optional `browser-test` extra exercises picture import, registration, ink sampling, proof strip selection, plate brushing, seam trapping and edition handoffs in Chromium. [Product vision](VISION.md) · [Roadmap](ROADMAP.md)
+Node.js 18+ runs the print engine tests under pytest. With Poppler installed, the tests read the individual ink marks back out of the PDF. The optional `browser-test` extra exercises picture import, registration, ink sampling, proof strip selection, plate brushing, seam trapping, sheet layout and edition handoffs in Chromium. [Product vision](VISION.md) · [Roadmap](ROADMAP.md)
 
 MIT © 2026 Fuad Sanin. [License](LICENSE)

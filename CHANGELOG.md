@@ -4,6 +4,7 @@
 
 ### Second Pull · 2026-12-29
 
+- Lay out two approved postcards on A4 or US Letter, set the margins and gutter, and print a full-size sheet for each drum. (steered by: codex)
 - Close a paper line on a slipped pull by spreading one ink under the other. Check the seam in the loupe before adding the trap to the master. (steered by: codex)
 - Brush a highlight or maker’s mark onto the postcard plates and keep those edits in the edition for the next print run. (steered by: codex)
 - Print a postcard detail in stipple and two round-dot screens, then use the paper sample you prefer for the whole card. (steered by: codex)

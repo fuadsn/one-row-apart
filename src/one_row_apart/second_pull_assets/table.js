@@ -49,6 +49,8 @@
       el("proof-panel").scrollIntoView({block: "nearest"});
     },
   });
+  const sheetBench = openSheetBench({getJob: () => job, getRun: () => run, readEdition: edition,
+    inspectFront: card => open(() => card), download});
 
   function notice(message, error = false) {
     el("notice").textContent = message;
@@ -63,6 +65,7 @@
     el("screen-panel").inert = locked;
     el("edit-panel").inert = locked;
     el("trap-panel").inert = locked;
+    el("sheet-panel").inert = el("sheet-controls").inert = locked;
     el("registration").disabled = locked || !(view === "trap" ? trapBench.usesSliders() : view === "proof" && proofMode === "manual");
     views.forEach(button => { button.disabled = locked; });
   }
@@ -132,7 +135,8 @@
     const screening = view === "screens";
     const editing = view === "edit";
     const trapping = view === "trap";
-    const benchOpen = scanning || measuringInks || screening || editing || trapping;
+    const layingOut = view === "sheet";
+    const benchOpen = scanning || measuringInks || screening || editing || trapping || layingOut;
     const offsets = view === "proof" && reading && proofMode !== "manual"
       ? PullRegistration.preview(reading, proofMode === "adjusted") : null;
     el("proof-panel").hidden = benchOpen;
@@ -141,12 +145,18 @@
     el("screen-panel").hidden = !screening;
     el("edit-panel").hidden = !editing;
     el("trap-panel").hidden = !trapping;
+    el("sheet-panel").hidden = el("sheet-controls").hidden = !layingOut;
+    el("recipe").hidden = el("output").hidden = layingOut;
+    el("title").textContent = layingOut ? "Two-card press sheet" : job.title;
+    el("dimensions").textContent = layingOut ? "Two fronts · 150 × 100 mm each" :
+      (job.width / 4) + " × " + (job.height / 4) + " mm  ·  " + (job.width < job.height ? "Portrait" : "Landscape") + " postcard";
     el("registration").hidden = (trapping ? !trapBench.usesSliders() : benchOpen) || Boolean(offsets);
     views.forEach(button => button.setAttribute("aria-pressed", String(view === button.dataset.view)));
     controls();
     showReading(offsets);
     if (screening) screenBench.show(runFor);
     if (editing) editBench.show();
+    if (layingOut) sheetBench.show();
     const dx = Number(el("across").value);
     const dy = Number(el("down").value);
     el("across-mm").textContent = mm(dx);
@@ -270,11 +280,7 @@
       probe = null;
       el("across").value = el("down").value = "0";
       for (const key of ["grain", "sheet"]) el(key).value = String(job.settings[key]);
-      el("title").textContent = job.title;
-      const portrait = job.width < job.height;
-      el("card").classList.toggle("portrait", portrait);
-      el("dimensions").textContent = (job.width / 4) + " × " + (job.height / 4) + " mm  ·  " +
-        (portrait ? "Portrait" : "Landscape") + " postcard";
+      el("card").classList.toggle("portrait", job.width < job.height);
       redraw();
       const scanReady = !samplePull || await scan.openSample();
       if (request === generation) notice(scanReady ? "" : "The card is open. Choose Measure a pull to retry its sample scan.", !scanReady);

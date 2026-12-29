@@ -18,6 +18,8 @@ const edits = require("../src/one_row_apart/second_pull_assets/plate-edits.js");
 const openSignedPlum = require("../src/one_row_apart/second_pull_assets/signed-plum.js");
 const flags = require("../src/one_row_apart/second_pull_assets/harbour-flags.js");
 const traps = require("../src/one_row_apart/second_pull_assets/trapping.js");
+const sheet = require("../src/one_row_apart/second_pull_assets/press-sheet.js");
+const bay = require("../src/one_row_apart/second_pull_assets/bay-leaves.js");
 
 function imageJob(paint, settings = edition.defaults) {
   const width = 600;
@@ -597,4 +599,73 @@ test("a trap needs a touching pair of single inks, an on-card position and a pri
   assert.throws(() => traps.plan(run, undefined, {...good, ink: 3}), /plate 1 or plate 2/);
   assert.throws(() => traps.plan(run, undefined, {...good, x: 8, y: 1}), /No seam/);
   assert.throws(() => traps.plan(blockRun(["132", "102"]), undefined, {...good, x: 0.5, y: 0}), /No seam/);
+});
+
+test("both trim rectangles, register marks and tickets fit inside asymmetric printable margins", async () => {
+  const {fronts} = await bay.sampleSheet();
+  // Exactly 170 x 248 mm are printable, leaving only the reserved mark and ticket space.
+  const options = {sheet: "letter", gutter: 8, margins: {top: 23, right: 15.9, bottom: 8.4, left: 30}};
+  const layout = sheet.plan(options);
+  layout.slots.forEach((slot, index) => {
+    assert.ok(Math.abs(slot.x - 40) < 1e-8 && Math.abs(slot.y - (43 + index * 108)) < 1e-8);
+    assert.deepEqual([slot.width, slot.height], [150, 100]);
+  });
+  const region = layout.printable;
+  function inside(x, y) {
+    assert.ok(x >= region.x && x <= region.x + region.width);
+    assert.ok(y >= region.y && y <= region.y + region.height);
+    assert.ok(layout.slots.every(slot => x <= slot.x || x >= slot.x + slot.width ||
+      y <= slot.y || y >= slot.y + slot.height));
+  }
+  const pen = {
+    path(points) { points.forEach(([x, y]) => inside(x, y)); },
+    text(x, y, label, size) {
+      // All tickets use Courier, whose advance is 0.6 em.
+      inside(x, y - size * 25.4 / 72);
+      inside(x + label.length * size * 0.6 * 25.4 / 72, y + size * 0.25 * 25.4 / 72);
+    },
+  };
+  sheet.marks(pen, layout);
+  for (const pass of [1, 2]) sheet.ticket(pen, layout, fronts, pass);
+  for (const invalid of [{sheet: "legal"}, {gutter: NaN}, {gutter: 0}, {gutter: 8.1},
+    {margins: {...options.margins, top: -1}}, {margins: {...options.margins, right: 16}}, {margins: {}}]) {
+    assert.throws(() => sheet.plan({...options, ...invalid}), /sheet|gutter|margin/);
+  }
+});
+
+test("a sheet shares the physical ink pair and stock while each front keeps its own screen", async () => {
+  const {fronts, layout} = await bay.sampleSheet();
+  const [top, bottom] = fronts;
+  assert.deepEqual(fronts.map(f => f.run.grain), [0.5, 0.25]);
+  const settings = bottom.job.settings, recipe = settings.recipe;
+  const pair = settings => [top, {...bottom, job: {...bottom.job, settings}}];
+  for (const other of [undefined, {...recipe, firstInk: recipe.secondInk, secondInk: recipe.firstInk},
+    {...recipe, stockName: "Linen"}, {...recipe, colours: {...recipe.colours, both: "#604053"}}]) {
+    assert.throws(() => sheet.pdf(pair({...settings, recipe: other}), layout), /same measured ink recipe/);
+  }
+  const measured = pair({...settings, sheet: "letter", stock: "#ffffff"});
+  assert.deepEqual(sheet.pdf(measured, layout), sheet.pdf(fronts, layout)); // measured stock takes precedence
+  const legacy = sheet.front(await edition.decode(starter));
+  const changed = {...legacy, job: {...legacy.job, settings: {...legacy.job.settings, second: "#112233"}}};
+  assert.throws(() => sheet.pdf([legacy, changed], layout), /swatches/);
+  assert.throws(() => sheet.pdf([legacy, null], layout), /both positions/);
+});
+
+test("a portable sheet keeps a trapped front beside its version 1 neighbour in print order", async () => {
+  const flag = flags.open();
+  const proposal = traps.plan(press.separate(flag), undefined, {x: 75, y: 50, width: 0.5, ink: 1});
+  const fronts = [sheet.front({...flag, edits: proposal.layer}), sheet.front(await edition.decode(starter))];
+  const layout = {sheet: "letter", gutter: 6.5, margins: {top: 12, right: 9, bottom: 10, left: 8}};
+  const file = await sheet.encode(fronts, layout);
+  assert.deepEqual(file.fronts.map(f => [f.title, f.version]), [["Harbour Flags", 5], ["Market Oranges", 1]]);
+  const received = await sheet.decode(JSON.parse(JSON.stringify(file)));
+  assert.deepEqual(received.layout, layout);
+  assert.deepEqual(received.fronts[0].job.edits, proposal.layer);
+  assert.deepEqual(sheet.pdf(received.fronts, received.layout), sheet.pdf(fronts, layout));
+  const reversed = await sheet.encode([...fronts].reverse(), layout);
+  assert.deepEqual(reversed.fronts.map(f => f.title), ["Market Oranges", "Harbour Flags"]);
+  for (const damaged of [{version: 2}, {fronts: file.fronts.slice(1)}, {layout: {sheet: "a4"}},
+    {fronts: [file.fronts[1], {...file.fronts[0], editsDeflate: ""}]}]) {
+    await assert.rejects(sheet.decode({...file, ...damaged}));
+  }
 });

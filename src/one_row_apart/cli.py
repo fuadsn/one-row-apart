@@ -19,7 +19,7 @@ from .owner_response import ACTION_LABELS, attach_responses, display_response, l
 from .reader import InputError, replay
 from .review import review_branch
 from .search import DEFAULT_TOKENS, MAX_ATTEMPTS, MAX_TOKENS, MISS, search, search_request
-from .second_pull import print_ink_strip, print_plates, registration_report
+from .second_pull import print_ink_strip, print_plates, print_press_sheet, registration_report
 from .studio import serve
 from .suite import check_suite
 from .table_relay import open_board
@@ -59,13 +59,22 @@ def parser() -> argparse.ArgumentParser:
         source = command.add_mutually_exclusive_group() if command is plates else command
         source.add_argument("edition", type=Path, nargs="?", help=f"saved .pull edition (default: {sample})")
         if command is plates:
-            source.add_argument("--sample", choices=["market-oranges", "signed-plum", "harbour-flags"],
-                                help="print a shop sample, including the two-colour Harbour Flags")
+            source.add_argument("--sample", choices=["market-oranges", "signed-plum", "harbour-flags", "bay-leaves"],
+                                help="print one of the shop's sample fronts")
         command.add_argument("--recipe", type=Path, help="separate this picture with a saved ink recipe")
         command.add_argument("--out", type=Path, required=True, help="destination PDF for both single-ink masters")
     strip = commands.add_parser("ink-strip", help="print two masters for a four-patch ink strip")
     strip.add_argument("--sheet", choices=["a4", "letter"], default="a4", help="master sheet size (default: a4)")
     strip.add_argument("--out", type=Path, required=True, help="destination PDF for the ink strip")
+    layout = commands.add_parser("press-sheet", help="print two approved fronts on one sheet",
+                                 description="Lay out two full-size postcards and print one master per drum.")
+    layout.add_argument("sources", metavar="FILE", nargs="*", type=Path,
+                        help="two .pull editions (top, bottom), or one .pullsheet (default: Oranges & Leaves sample)")
+    layout.add_argument("--sheet", choices=["a4", "letter"], help="paper size (new sheets default to A4)")
+    layout.add_argument("--gutter", type=float, metavar="MM", help="gap between the trimmed cards (default: 8 mm)")
+    layout.add_argument("--margins", nargs=4, type=float, metavar=("TOP", "RIGHT", "BOTTOM", "LEFT"),
+                        help="unprintable edges in mm, clockwise from the top (default: 10 mm each)")
+    layout.add_argument("--out", type=Path, required=True, help="destination PDF for the two drum masters")
     register = commands.add_parser("register", help="read the press move from a marked test pull",
                                    description="Measure the shift of plate 2 using six points marked on a scanned pull.")
     register.add_argument("readings", type=Path, nargs="?", help="JSON from Save readings (default: the sample scan)")
@@ -173,6 +182,8 @@ def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
             return print_plates(opts.edition, opts.out, opts.recipe, proof_strip=True, crop=opts.crop)
         if opts.command == "ink-strip":
             return print_ink_strip(opts.sheet, opts.out)
+        if opts.command == "press-sheet":
+            return print_press_sheet(opts.sources, opts.out, sheet=opts.sheet, gutter=opts.gutter, margins=opts.margins)
         if opts.command == "register":
             return registration_report(opts.readings)
         if opts.command == "booth":

@@ -13,13 +13,18 @@ const PullMasters = ((sheets, plates, screens) => {
       .replace(/[^ -~]/g, " ").replace(/\s+/g, " ").trim();
   }
 
-  function marks(page, x, y, width, height) {
+  function marks(page, x, y, width, height, gutter) {
     for (const sx of [-1, 1]) {
       for (const sy of [-1, 1]) {
         const cx = sx < 0 ? x : x + width;
         const cy = sy < 0 ? y : y + height;
+        // Facing ticks share the gutter. Leave its centre clear for cutting.
+        const inner = gutter?.edge === (sy < 0 ? "top" : "bottom");
+        const start = inner ? Math.min(2, gutter.width / 6) : 2;
+        const end = inner ? Math.min(6, gutter.width * 0.45) : 6;
         page.path([[cx + sx * 2, cy], [cx + sx * 6, cy]], {width: 0.18});
-        page.path([[cx, cy + sy * 2], [cx, cy + sy * 6]], {width: 0.18});
+        page.path([[cx, cy + sy * start], [cx, cy + sy * end]], {width: 0.18});
+        if (inner) continue;
         const rx = cx + sx * cross.fromTrim;
         const ry = cy + sy * cross.fromTrim;
         page.path([[rx - cross.span / 2, ry], [rx + cross.span / 2, ry]], {width: cross.stroke});
@@ -157,7 +162,7 @@ const PullMasters = ((sheets, plates, screens) => {
     return sheets.document(paper, pages);
   }
 
-  return {pdf, inkStrip, screenStrip, cross};
+  return {pdf, inkStrip, screenStrip, cross, marks, papers, printable};
 })(typeof module !== "undefined" && module.exports ? require("../atlas_assets/sheets.js") : PrintSheets,
    typeof module !== "undefined" && module.exports ? require("./separation.js") : SpotPlates,
    typeof module !== "undefined" && module.exports ? require("./screens.js") : PullScreens);

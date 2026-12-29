@@ -8,6 +8,24 @@ const plates = require("./separation.js");
 const masters = require("./masters.js");
 const traps = require("./trapping.js");
 
+async function pressSheet(options) {
+  const sheets = require("./press-sheet.js");
+  let pair;
+  if (options.saved !== undefined) {
+    pair = await sheets.decode(options.saved);
+  } else if (options.editions) {
+    const fronts = await Promise.all(options.editions.map(async file => sheets.front(await edition.decode(file))));
+    pair = {layout: sheets.defaults, fronts};
+  } else {
+    pair = await require("./bay-leaves.js").sampleSheet();
+  }
+  const layout = {...pair.layout};
+  for (const key of ["sheet", "gutter", "margins"]) {
+    if (options[key] !== undefined) layout[key] = options[key];
+  }
+  return sheets.pdf(pair.fronts, layout);
+}
+
 async function render() {
   const input = fs.readFileSync(0, "utf8");
   let source;
@@ -22,10 +40,15 @@ async function render() {
     process.stdout.write(masters.inkStrip(source));
     return;
   }
+  if (mode === "press-sheet") {
+    process.stdout.write(await pressSheet(source));
+    return;
+  }
   const options = mode ? source : {edition: source};
   const sample = mode === "proof-strip" ? require("./orange-slice.js") : require("./market-oranges.js");
   const job = options.sample === "signed-plum" ? await require("./signed-plum.js")()
     : options.sample === "harbour-flags" ? require("./harbour-flags.js").open()
+    : options.sample === "bay-leaves" ? require("./bay-leaves.js").open()
     : await edition.decode(options.edition === undefined ? sample : options.edition);
   if (options.recipe !== undefined) job.settings.recipe = recipes.read(options.recipe);
   if (options.screen !== undefined) job.settings.screen = screens.choice(options.screen).id;

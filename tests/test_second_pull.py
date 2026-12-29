@@ -479,3 +479,120 @@ def test_marked_flag_scan_shows_a_half_mm_slip_and_bare_paper_at_the_join():
         left, right = detail.index(paper), detail.index(second)
         assert (right - left) / px_per_mm == 0.5
         assert detail == [first] * left + [paper] * (right - left) + [second] * (len(detail) - right)
+
+
+@needs_node
+def test_a4_sheet_recovers_both_approved_fronts_at_actual_size_from_each_drum(tmp_path):
+    output = tmp_path / "drums.pdf"
+    assert main(["press-sheet", "--out", str(output)]) == 0
+    printed = output.read_bytes()
+    assert printed == (ROOT / "docs/oranges-and-leaves-drums.pdf").read_bytes()
+    assert printed.count(b"/MediaBox [0 0 595.276 841.89]") == 2
+    pages = re.findall(rb"\nstream\n(.*?)endstream", printed, re.S)
+    assert len(pages) == 2
+    singles = [["--recipe", str(ROOT / "examples/madder-indigo-oat.ink.json")], ["--sample", "bay-leaves"]]
+    approved = []
+    for options in singles:
+        assert main(["plates", *options, "--out", str(output)]) == 0
+        approved.append(master_bitmaps(output.read_bytes()))
+    pt = 72 / 25.4
+    for drum, (page, ink) in enumerate(zip(pages, [b"Madder", b"Indigo"])):
+        assert f"DRUM {drum + 1} / 2".encode() in page and ink in page
+        assert all(label in page for label in (b"Market Oranges", b"Bay Leaves", b"Oat cover", b"50 mm"))
+        masks = master_bitmaps(page)
+        assert len(masks) == 2
+        for position, (box, width, height, bits) in enumerate(masks):
+            # From the top on A4 the cuts are at 44.5, 144.5, 152.5 and 252.5 mm.
+            from_bottom = [152.5, 44.5][position]
+            assert box == pytest.approx(tuple(mm * pt for mm in (150, 100, 30, from_bottom)), abs=0.001)
+            assert (width, height) == [(300, 200), (600, 400)][position]
+            # Compare every bit, including the padding at the end of each native row.
+            assert (width, height, bits) == approved[position][drum][1:]
+
+
+def test_both_printed_sheets_have_eight_matching_trim_corners_and_a_clear_cutting_lane(tmp_path):
+    rasterizer = shutil.which("pdftoppm")
+    if not rasterizer:
+        pytest.skip("Poppler sights the trim ticks on the drum masters")
+    pdf = ROOT / "docs/oranges-and-leaves-drums.pdf"
+    subprocess.run([rasterizer, "-gray", "-r", "203.2", pdf, tmp_path / "drum"], check=True, timeout=10)
+    # Eight pixels per millimetre on the rasterized page, measured from the printed face.
+    for drum in (1, 2):
+        magic, size, maximum, pixels = (tmp_path / f"drum-{drum}.pgm").read_bytes().split(b"\n", 3)
+        width, height = map(int, size.split())
+        assert magic == b"P5" and maximum == b"255"
+        assert width / 8 == pytest.approx(210, abs=0.13) and height / 8 == pytest.approx(297, abs=0.13)
+
+        def sight(x, y):
+            col, row = round(x * 8), round(y * 8)
+            return min(min(pixels[r * width + col - 1:r * width + col + 2]) for r in range(row - 1, row + 2))
+
+        for cx, sx in [(30, -1), (180, 1)]:
+            for cy, sy in [(44.5, -1), (144.5, 1), (152.5, -1), (252.5, 1)]:
+                assert sight(cx + sx * 4, cy) < 100 and sight(cx, cy + sy * 2.5) < 100
+                assert sight(cx + sx * 4, cy + sy * 2.5) == 255
+            for cy, sy in [(44.5, -1), (252.5, 1)]:
+                assert sight(cx + sx * 7, cy + sy * 7) < 100
+        for row in range(144 * 8 + 5, 152 * 8 + 3):
+            assert min(pixels[row * width + 31 * 8:row * width + 179 * 8]) == 255
+        centre = int(148.5 * 8) * width
+        assert min(pixels[centre:centre + width]) == 255
+
+
+@needs_node
+def test_letter_sheet_turns_a_legacy_portrait_and_reprints_its_saved_layout(tmp_path):
+    portrait = portrait_edition()
+    landscape = {**portrait, "title": "Red field", "width": 600, "height": 400,
+                 "rgbaDeflate": base64.b64encode(zlib.compress(bytes([255, 0, 0, 255]) * 600 * 400)).decode()}
+    paths = [tmp_path / "top.pull", tmp_path / "bottom.pull"]
+    for path, card in zip(paths, [landscape, portrait]):
+        path.write_text(json.dumps(card))
+    pdf = tmp_path / "pair.pdf"
+    assert main(["press-sheet", *map(str, paths), "--sheet", "letter", "--gutter", "6.5",
+                 "--margins", "12", "14", "8", "18", "--out", str(pdf)]) == 0
+    printed = pdf.read_bytes()
+    assert printed.count(b"/MediaBox [0 0 612 792]") == 2
+    masks = master_bitmaps(printed)
+    assert len(masks) == 4
+    for i, (box, width, height, bits) in enumerate(masks):
+        left, top = 34.95, 38.45 + (i % 2) * 106.5
+        assert box == pytest.approx(tuple(mm * 72 / 25.4 for mm in (150, 100, left, 279.4 - top - 100)), abs=0.001)
+        assert (width, height) == (150, 100)
+        if i % 2:
+            drum = i // 2 + 1
+            for y in range(height):
+                for x in range(width):
+                    # Clockwise, a mark in the original lower half is now on the left.
+                    first, second = y >= 50, x < 75
+                    assert (bits[y * 19 + x // 8] & (128 >> (x % 8)) == 0) == (first if drum == 1 else second)
+    layout = {"sheet": "letter", "gutter": 6.5, "margins": {"top": 12, "right": 14, "bottom": 8, "left": 18}}
+    saved = tmp_path / "visitor.pullsheet"
+    saved.write_text(json.dumps({"format": "second-pull-sheet", "version": 1,
+                                 "layout": layout, "fronts": [landscape, portrait]}))
+    assert main(["press-sheet", str(saved), "--out", str(pdf)]) == 0
+    assert pdf.read_bytes() == printed
+    assert main(["press-sheet", str(saved), "--sheet", "a4", "--out", str(pdf)]) == 0
+    assert pdf.read_bytes().count(b"/MediaBox [0 0 595.276 841.89]") == 2
+    assert json.loads(saved.read_bytes())["layout"] == layout
+
+
+@needs_node
+def test_bad_sheet_or_mismatched_stock_preserves_fronts_and_previous_drums(tmp_path, capsys):
+    card = portrait_edition()
+    first, second = tmp_path / "first.pull", tmp_path / "second.pull"
+    first.write_text(json.dumps(card))
+    second.write_text(json.dumps({**card, "settings": {**card["settings"], "stock": "#ebebeb"}}))
+    output = tmp_path / "drums.pdf"
+    output.write_bytes(b"previous pair")
+    pair = [str(first), str(second)]
+    for args, expected in [(pair, "swatches"), ([str(first)], ".pullsheet"), ([*pair, str(first)], "two .pull"),
+                           (["--gutter", "nan"], "gutter"), (["--gutter", "1"], "two cuts"),
+                           (["--margins", "0", "45", "0", "0"], "inside the margins")]:
+        assert main(["press-sheet", *args, "--out", str(output)]) == 2
+        assert expected in capsys.readouterr().err
+        assert output.read_bytes() == b"previous pair"
+    for path in (first, second):
+        before = path.read_bytes()
+        assert main(["press-sheet", *pair, "--out", str(path)]) == 2
+        assert "different from the input" in capsys.readouterr().err
+        assert path.read_bytes() == before

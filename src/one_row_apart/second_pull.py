@@ -37,6 +37,48 @@ def print_ink_strip(sheet: str, output: Path) -> int:
     return 0
 
 
+def _read_input(path: Path, output: Path, key: str, limit: int, description: str):
+    if path.resolve() == output.resolve():
+        raise ValueError(f"Choose a PDF path different from the input {key}.")
+    with path.open("rb") as source:
+        data = source.read(limit + 1)
+    if not data or len(data) > limit:
+        raise ValueError(f"Choose a nonempty {description}.")
+    try:
+        return json.loads(data)
+    except (ValueError, RecursionError) as exc:
+        raise ValueError(f"Open a readable Second Pull {key}.") from exc
+
+
+def print_press_sheet(sources: list[Path], output: Path, *, sheet: str | None = None,
+                      gutter: float | None = None, margins: list[float] | None = None) -> int:
+    node = shutil.which("node")
+    if node is None:
+        raise ValueError("The press-sheet command needs Node.js 18+. Open one-row-apart press to lay out a sheet.")
+    if len(sources) > 2:
+        raise ValueError("Give two .pull fronts in top-to-bottom order, or one saved .pullsheet.")
+    request = {}
+    if len(sources) == 1:
+        request["saved"] = _read_input(sources[0], output, "sheet", 5 * 1024 * 1024, "press sheet of at most 5 MiB")
+    elif sources:
+        request["editions"] = [_read_input(path, output, "edition", 2 * 1024 * 1024, "edition of at most 2 MiB")
+                               for path in sources]
+    if sheet is not None:
+        request["sheet"] = sheet
+    if gutter is not None:
+        if not math.isfinite(gutter):
+            raise ValueError("Give a finite gutter in millimetres.")
+        request["gutter"] = gutter
+    if margins is not None:
+        if not all(math.isfinite(mm) for mm in margins):
+            raise ValueError("Give four finite printable margins in millimetres.")
+        request["margins"] = dict(zip(("top", "right", "bottom", "left"), margins, strict=True))
+    script = Path(__file__).with_name("second_pull_assets") / "render.cjs"
+    render_pdf(node, script, json.dumps(request).encode(), output, "press-sheet")
+    print(f"Second Pull · Two fronts on one sheet\nDrum masters  {output}")
+    return 0
+
+
 def print_plates(edition: Path | None, output: Path, recipe: Path | None = None, *,
                  screen: str | None = None, proof_strip: bool = False, crop: list[int] | None = None,
                  sample: str | None = None, trap: list[float] | None = None, trap_ink: int | None = None) -> int:
@@ -49,18 +91,8 @@ def print_plates(edition: Path | None, output: Path, recipe: Path | None = None,
         ("edition", edition, 2 * 1024 * 1024, "Second Pull edition of at most 2 MiB"),
         ("recipe", recipe, 8192, "ink recipe of at most 8 KiB"),
     ]:
-        if path is None:
-            continue
-        if path.resolve() == output.resolve():
-            raise ValueError(f"Choose a PDF path different from the input {key}.")
-        with path.open("rb") as source:
-            data = source.read(limit + 1)
-        if not data or len(data) > limit:
-            raise ValueError(f"Choose a nonempty {description}.")
-        try:
-            request[key] = json.loads(data)
-        except (ValueError, RecursionError) as exc:
-            raise ValueError(f"Open a readable Second Pull {key}.") from exc
+        if path is not None:
+            request[key] = _read_input(path, output, key, limit, description)
     if screen is not None:
         request["screen"] = screen
     if crop is not None:

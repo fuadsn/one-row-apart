@@ -36,7 +36,7 @@ Each twice-daily run ships the first unfinished step through the same print tabl
 
 ## 6. Lay out two cards on a press sheet
 
-Place two approved fronts that share inks and stock on one A4 or US Letter sheet. Set the gutter and printable margins, check the trim marks and export a labelled sheet for each drum from that layout.
+**Done · 29 December 2026.** Place two approved fronts on A4 or US Letter, set the gutter and printable margins, and print a labelled master for each drum. The sample pairs *Market Oranges* with *Bay Leaves* at their original size with 8 mm between cuts. Save the layout with both fronts for the next run. [Try the two-card sheet](README.md#lay-out-two-cards-on-a-press-sheet)
 
 **Acceptance** — Fit two distinct 150 × 100 mm fronts on A4 and recover both approved designs at their original size from the two masters, with matching trim corners and room to cut between the cards.
 

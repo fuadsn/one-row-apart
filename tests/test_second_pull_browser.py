@@ -501,3 +501,96 @@ def test_proof_a_seam_at_the_measured_slip_then_approve_undo_and_reprint(tmp_pat
             receiver.get_by_role("button", name="Trap a seam").click()
             assert receiver.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert not errors
+
+
+def test_place_two_fronts_check_cuts_and_reopen_a_press_sheet_offline(tmp_path, capsys):
+    pw = pytest.importorskip("playwright.sync_api", reason="the browser-test extra operates the sheet table")
+    assert main(["--no-browser"]) == 0
+    url = capsys.readouterr().out.splitlines()[1].split("  ", 1)[1]
+    with pw.sync_playwright() as driver:
+        with driver.chromium.launch(executable_path=shutil.which("chromium") or shutil.which("google-chrome")) as browser:
+            context = browser.new_context(offline=True, accept_downloads=True)
+            shop = context.new_page()
+            errors = []
+            shop.on("pageerror", lambda error: errors.append(str(error)))
+            shop.goto(url)
+            shop.get_by_role("button", name="Press sheet", exact=True).click()
+            expect = pw.expect
+            expect(shop.locator("#sheet-top-name")).to_have_text("Market Oranges")
+            expect(shop.locator("#print-sheet")).to_be_disabled()
+            shop.get_by_role("button", name="Try Oranges & Leaves").click()
+            expect(shop.locator("#sheet-bottom-name")).to_have_text("Bay Leaves")
+            expect(shop.locator("#sheet-stock")).to_have_text("Madder then Indigo on Oat cover")
+            expect(shop.locator("#sheet-trims")).to_contain_text("44.5 and 152.5 mm")
+            art = shop.locator("#sheet-art")
+            proof = art.evaluate("c => c.toDataURL()")
+            shop.locator("#sheet-view").select_option("first")
+            drum1 = art.evaluate("c => c.toDataURL()")
+            shop.locator("#sheet-view").select_option("second")
+            assert len({proof, drum1, art.evaluate("c => c.toDataURL()")}) == 3
+            # The table still holds the original swatch edition. Placing it
+            # alongside a measured front must require a shared recipe.
+            shop.locator("#place-card").click()
+            expect(shop.locator("#sheet-fit")).to_contain_text("same measured ink recipe")
+            expect(shop.locator("#save-sheet")).to_be_disabled()
+            shop.locator("#sample-sheet").click()
+            expect(shop.locator("#save-sheet")).to_be_enabled()
+            shop.locator("#margin-left").fill("60")
+            expect(shop.locator("#sheet-fit")).to_contain_text("inside the margins")
+            expect(shop.locator("#print-sheet")).to_be_disabled()
+            shop.locator("#margin-left").fill("18")
+            shop.locator("#sheet-paper").select_option("letter")
+            shop.locator("#sheet-gutter").fill("6.5")
+            shop.locator("#swap-fronts").click()
+            expect(shop.locator("#sheet-top-name")).to_have_text("Bay Leaves")
+            with shop.expect_download() as saved:
+                shop.locator("#save-sheet").click()
+            handoff = tmp_path / "two-fronts.pullsheet"
+            saved.value.save_as(handoff)
+            data = json.loads(handoff.read_bytes())
+            assert data["layout"] == {"sheet": "letter", "gutter": 6.5,
+                                      "margins": {"top": 10, "right": 10, "bottom": 10, "left": 18}}
+            with shop.expect_download() as printed:
+                shop.locator("#print-sheet").click()
+            approved = Path(printed.value.path()).read_bytes()
+
+            receiver = context.new_page()
+            receiver.on("pageerror", lambda error: errors.append(str(error)))
+            receiver.set_viewport_size({"width": 390, "height": 844})
+            receiver.goto(url)
+            receiver.get_by_role("button", name="Press sheet", exact=True).click()
+            receiver.locator("#sheet-file").set_input_files(handoff)
+            expect(receiver.locator("#sheet-top-name")).to_have_text("Bay Leaves")
+            expect(receiver.locator("#margin-left")).to_have_value("18")
+            expect(receiver.locator("#print-sheet")).to_be_enabled()
+            with receiver.expect_download() as reprinted:
+                receiver.locator("#print-sheet").click()
+            assert Path(reprinted.value.path()).read_bytes() == approved
+            if shutil.which("node"):
+                pdf = tmp_path / "reprint.pdf"
+                assert main(["press-sheet", str(handoff), "--out", str(pdf)]) == 0
+                assert pdf.read_bytes() == approved
+
+            # Load the two individual editions at another position on the same stock.
+            for slot, front in enumerate(reversed(data["fronts"])):
+                receiver.locator(f'input[name="sheet-slot"][value="{slot}"]').check()
+                receiver.locator("#front-file").set_input_files({
+                    "name": "card.pull", "mimeType": "application/json", "buffer": json.dumps(front).encode()})
+                expect(receiver.locator(["#sheet-top-name", "#sheet-bottom-name"][slot])).to_have_text(front["title"])
+            expect(receiver.locator("#print-sheet")).to_be_enabled()
+            assert receiver.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            with receiver.expect_download() as before_edit:
+                receiver.locator("#print-sheet").click()
+            original = Path(before_edit.value.path()).read_bytes()
+            receiver.get_by_role("button", name="Inspect on table").click()
+            expect(receiver.locator("#title")).to_have_text("Bay Leaves")
+            receiver.locator("#grain").select_option("1")
+            receiver.get_by_role("button", name="Press sheet", exact=True).click()
+            with receiver.expect_download() as still_approved:
+                receiver.locator("#print-sheet").click()
+            assert Path(still_approved.value.path()).read_bytes() == original
+            receiver.locator("#place-card").click()
+            with receiver.expect_download() as replaced:
+                receiver.locator("#print-sheet").click()
+            assert Path(replaced.value.path()).read_bytes() != original
+            assert not errors
