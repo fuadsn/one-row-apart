@@ -52,7 +52,11 @@ def parser() -> argparse.ArgumentParser:
     proof_strip.add_argument("--crop", nargs=2, type=int, metavar=("X", "Y"),
                              help="top left of the 40 × 30 mm crop, in mm from the left and top of the card")
     for command, sample in [(plates, "Market Oranges"), (proof_strip, "measured orange slice")]:
-        command.add_argument("edition", type=Path, nargs="?", help=f"saved .pull edition (default: {sample})")
+        source = command.add_mutually_exclusive_group() if command is plates else command
+        source.add_argument("edition", type=Path, nargs="?", help=f"saved .pull edition (default: {sample})")
+        if command is plates:
+            source.add_argument("--sample", choices=["market-oranges", "signed-plum"],
+                                help="print a shop sample, including the hand-edited Signed Plum Branch")
         command.add_argument("--recipe", type=Path, help="separate this picture with a saved ink recipe")
         command.add_argument("--out", type=Path, required=True, help="destination PDF for both single-ink masters")
     strip = commands.add_parser("ink-strip", help="print two masters for a four-patch ink strip")
@@ -159,7 +163,7 @@ def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
             return open_page("second_pull_assets", "Second Pull · Two-ink postcard press", "Print table",
                              open_browser=not opts.no_browser)
         if opts.command == "plates":
-            return print_plates(opts.edition, opts.out, opts.recipe, screen=opts.screen)
+            return print_plates(opts.edition, opts.out, opts.recipe, screen=opts.screen, sample=opts.sample)
         if opts.command == "proof-strip":
             return print_plates(opts.edition, opts.out, opts.recipe, proof_strip=True, crop=opts.crop)
         if opts.command == "ink-strip":

@@ -7,6 +7,7 @@
   const ctx = canvas.getContext("2d");
   let job;
   let run;
+  let baseFor;
   let runFor;
   let view = "proof";
   let reading = null;
@@ -24,6 +25,15 @@
   openInkBench({readImage, download, saveRecipe, applyRecipe, sheet: () => job.settings.sheet});
   const screenBench = openScreenBench({getJob: () => job, setCrop(crop) { job = {...job, crop}; },
     openSample: () => open(() => PullEdition.decode(OrangeSlice), "screens"), apply: applyScreen, download, notice});
+  const editBench = openEditBench({
+    getJob: () => job, getRun: () => run, getBase: () => baseFor(job.settings.screen ?? "stipple"),
+    setLayer(edits) {
+      job = {...job, edits};
+      notice("");
+      redraw(baseFor);
+    },
+    openSample: () => open(openSignedPlum, "edit"),
+  });
 
   function notice(message, error = false) {
     el("notice").textContent = message;
@@ -36,6 +46,7 @@
     el("output").disabled = locked;
     el("ink-panel").inert = locked;
     el("screen-panel").inert = locked;
+    el("edit-panel").inert = locked;
     el("registration").disabled = locked || view !== "proof" || proofMode !== "manual";
     views.forEach(button => { button.disabled = locked; });
   }
@@ -103,18 +114,21 @@
     const scanning = view === "scan";
     const measuringInks = view === "inks";
     const screening = view === "screens";
-    const benchOpen = scanning || measuringInks || screening;
+    const editing = view === "edit";
+    const benchOpen = scanning || measuringInks || screening || editing;
     const offsets = view === "proof" && reading && proofMode !== "manual"
       ? PullRegistration.preview(reading, proofMode === "adjusted") : null;
     el("proof-panel").hidden = benchOpen;
     el("scan-panel").hidden = !scanning;
     el("ink-panel").hidden = !measuringInks;
     el("screen-panel").hidden = !screening;
+    el("edit-panel").hidden = !editing;
     el("registration").hidden = benchOpen || Boolean(offsets);
     views.forEach(button => button.setAttribute("aria-pressed", String(view === button.dataset.view)));
     controls();
     showReading(offsets);
     if (screening) screenBench.show(runFor);
+    if (editing) editBench.show();
     if (benchOpen) return;
     const dx = Number(el("across").value);
     const dy = Number(el("down").value);
@@ -188,8 +202,10 @@
     event.preventDefault();
   };
 
-  function redraw(masks = SpotPlates.screensFor(job)) {
-    runFor = masks;
+  function redraw(bases = SpotPlates.screenBases(job)) {
+    editBench.cancel();
+    baseFor = bases;
+    runFor = SpotPlates.screensFor(job, bases);
     const screen = PullScreens.choice(job.settings.screen ?? "stipple");
     run = runFor(screen.id);
     el("grain-label").textContent = screen.pitch ? "Stipple mark size" : "Mark size";
@@ -219,11 +235,13 @@
   async function open(read, initialView = "proof") {
     const request = ++generation;
     loading = true;
+    editBench.finish();
     controls();
     notice("Opening the picture and preparing its plates…");
     try {
       const next = await read();
       if (request !== generation) return;
+      editBench.reset();
       job = next;
       scan.reset();
       reading = null;
@@ -314,21 +332,22 @@
     download(new Blob([JSON.stringify(recipe, null, 2)], {type: "application/json"}), PullRecipe.title(recipe), ".ink.json");
   }
   function applyRecipe(recipe) {
+    editBench.finish();
     recipeRequest++;
     job = {...job, settings: PullEdition.settings({...job.settings, recipe})};
-    if (view !== "screens") view = "proof";
+    if (view !== "screens" && view !== "edit") view = "proof";
     proofMode = "manual";
     el("across").value = el("down").value = "0";
     redraw();
     notice("Separated " + job.title + " with " + PullRecipe.title(recipe) + ".");
-    el(view === "screens" ? "screen-panel" : "proof-panel").scrollIntoView({block: "nearest"});
+    el({screens: "screen-panel", edit: "edit-panel", proof: "proof-panel"}[view]).scrollIntoView({block: "nearest"});
   }
   function applyScreen(screen) {
     job = {...job, crop: PullScreens.crop(job), settings: PullEdition.settings({...job.settings, screen})};
     view = "proof";
     proofMode = "manual";
     el("across").value = el("down").value = "0";
-    redraw(runFor);
+    redraw(baseFor);
     notice("Applied " + PullScreens.choice(screen).name + " to the whole card.");
     el("art").focus({preventScroll: true});
     el("proof-panel").scrollIntoView({block: "nearest"});
@@ -350,6 +369,7 @@
     }
   };
   el("restore-swatches").onclick = () => {
+    editBench.finish();
     recipeRequest++;
     const settings = {...job.settings};
     delete settings.recipe;
@@ -374,6 +394,7 @@
   }
 
   views.forEach(button => button.onclick = () => {
+    editBench.finish();
     view = button.dataset.view;
     show();
   });
@@ -393,6 +414,7 @@
     const change = () => {
       const value = key === "grain" ? Number(control.value) : control.value;
       if (job.settings[key] === value) return;
+      editBench.finish();
       job = {...job, settings: PullEdition.settings({...job.settings, [key]: value})};
       notice("");
       if (key === "grain") el("across").value = el("down").value = "0";
@@ -407,16 +429,19 @@
     show();
   };
   el("print").onclick = () => {
+    editBench.finish();
     const bytes = PullMasters.pdf(job, run);
     download(new Blob([bytes], {type: "application/pdf"}), job.title, "-plates.pdf");
     notice("Downloaded both aligned masters for " + job.title + ".");
   };
   el("save").onclick = async () => {
+    editBench.finish();
     const saved = job;
     try {
       const payload = await PullEdition.encode(saved);
       download(new Blob([JSON.stringify(payload)], {type: "application/json"}), saved.title, ".pull");
-      if (job === saved) notice("Saved the picture and print settings for " + saved.title + ".");
+      if (job === saved) notice(saved.edits ? "Saved the picture, print settings and hand-edited plates for " + saved.title + "."
+        : "Saved the picture and print settings for " + saved.title + ".");
     } catch (error) {
       if (job === saved) notice(error.message, true);
     }

@@ -1,6 +1,6 @@
 "use strict";
 
-const PullEdition = ((recipes, screens) => {
+const PullEdition = ((recipes, screens, edits) => {
   // A quarter millimetre is the finest addressable mark on the 150 x 100 mm card.
   const LONG = 600;
   const SHORT = 400;
@@ -39,7 +39,7 @@ const PullEdition = ((recipes, screens) => {
     return result;
   }
 
-  function header(value, version = 3) {
+  function header(value, version = 4) {
     const {title, width, height} = value;
     if (typeof title !== "string" || !title.trim() || title.length > 100 || /[\x00-\x1f\x7f]/.test(title)) {
       throw new Error("Give the edition a title of 1 to 100 printable characters.");
@@ -57,27 +57,35 @@ const PullEdition = ((recipes, screens) => {
     if (!(pixels instanceof Uint8ClampedArray) || pixels.length !== BYTE_COUNT) {
       throw new Error("The working picture is incomplete.");
     }
+    if (value.edits !== undefined) meta.edits = edits.validate(value.edits, meta.width * meta.height);
     return {...meta, pixels};
   }
 
-  async function encode(job) {
-    const stream = new Blob([job.pixels]).stream().pipeThrough(new CompressionStream("deflate"));
+  async function compress(data) {
+    const stream = new Blob([data]).stream().pipeThrough(new CompressionStream("deflate"));
     const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
     let binary = "";
     for (let i = 0; i < bytes.length; i += 8192) {
       binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
     }
-    const meta = header(job);
-    if (meta.crop) meta.settings.screen ??= "stipple";
-    const version = meta.settings.screen ? 3 : meta.settings.recipe ? 2 : 1;
-    return {format: "second-pull", version, ...meta, rgbaDeflate: btoa(binary)};
+    return btoa(binary);
   }
 
-  async function unpackPixels(data, byteCount) {
+  async function encode(job) {
+    const meta = header(job);
+    const painted = job.edits !== undefined && edits.validate(job.edits, meta.width * meta.height).some(Boolean);
+    if (meta.crop || painted) meta.settings.screen ??= "stipple";
+    const version = painted ? 4 : meta.settings.screen ? 3 : meta.settings.recipe ? 2 : 1;
+    const file = {format: "second-pull", version, ...meta, rgbaDeflate: await compress(job.pixels)};
+    if (painted) file.editsDeflate = await compress(job.edits);
+    return file;
+  }
+
+  async function unpack(data, byteCount, part) {
     if (typeof data !== "string" || !data.length || data.length > FILE_LIMIT) {
-      throw new Error("The edition has no usable picture data.");
+      throw new Error("The edition has no usable " + part + " data.");
     }
-    const pixels = new Uint8ClampedArray(byteCount);
+    const result = new Uint8Array(byteCount);
     let used = 0;
     try {
       const bytes = Uint8Array.from(atob(data), ch => ch.charCodeAt(0));
@@ -87,34 +95,43 @@ const PullEdition = ((recipes, screens) => {
         for (;;) {
           const next = await reader.read();
           if (next.done) break;
-          if (next.value.length > pixels.length - used) {
+          if (next.value.length > byteCount - used) {
             await reader.cancel();
             throw new Error();
           }
-          pixels.set(next.value, used);
+          result.set(next.value, used);
           used += next.value.length;
         }
       } finally {
         reader.releaseLock();
       }
     } catch {
-      throw new Error("The edition's compressed picture could not be read.");
+      throw new Error("The edition's compressed " + part + " could not be read.");
     }
-    if (used !== byteCount) throw new Error("The edition's working picture is incomplete.");
-    return pixels;
+    if (used !== byteCount) throw new Error("The edition's " + part + " is incomplete.");
+    return result;
+  }
+
+  async function unpackPixels(data, byteCount) {
+    return new Uint8ClampedArray((await unpack(data, byteCount, "picture")).buffer);
   }
 
   async function decode(value) {
-    if (value?.format !== "second-pull" || ![1, 2, 3].includes(value.version)) {
-      throw new Error("Open a version 1, 2 or 3 Second Pull edition.");
+    if (value?.format !== "second-pull" || ![1, 2, 3, 4].includes(value.version)) {
+      throw new Error("Open a version 1, 2, 3 or 4 Second Pull edition.");
     }
     if (value.version === 2 && !value.settings?.recipe) throw new Error("This edition needs its measured ink recipe.");
-    if (value.version === 3 && value.settings?.screen === undefined) throw new Error("This edition needs its card screen.");
+    if (value.version >= 3 && value.settings?.screen === undefined) throw new Error("This edition needs its card screen.");
     const meta = header(value, value.version);
+    if (value.version === 4) {
+      const length = meta.width * meta.height;
+      meta.edits = edits.validate(await unpack(value.editsDeflate, length, "plate edit layer"), length);
+    }
     return {...meta, pixels: await unpackPixels(value.rgbaDeflate, BYTE_COUNT)};
   }
 
   return {defaults, FILE_LIMIT, fit, settings, fromPixels, encode, decode, unpackPixels};
 })(typeof module !== "undefined" && module.exports ? require("./ink-recipe.js") : PullRecipe,
-   typeof module !== "undefined" && module.exports ? require("./screens.js") : PullScreens);
+   typeof module !== "undefined" && module.exports ? require("./screens.js") : PullScreens,
+   typeof module !== "undefined" && module.exports ? require("./plate-edits.js") : PullEdits);
 if (typeof module !== "undefined" && module.exports) module.exports = PullEdition;

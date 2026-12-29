@@ -37,7 +37,8 @@ def print_ink_strip(sheet: str, output: Path) -> int:
 
 
 def print_plates(edition: Path | None, output: Path, recipe: Path | None = None, *,
-                 screen: str | None = None, proof_strip: bool = False, crop: list[int] | None = None) -> int:
+                 screen: str | None = None, proof_strip: bool = False, crop: list[int] | None = None,
+                 sample: str | None = None) -> int:
     command = "proof-strip" if proof_strip else "plates"
     node = shutil.which("node")
     if node is None:
@@ -63,6 +64,8 @@ def print_plates(edition: Path | None, output: Path, recipe: Path | None = None,
         request["screen"] = screen
     if crop is not None:
         request["crop"] = {"x": crop[0], "y": crop[1]}
+    if sample is not None:
+        request["sample"] = sample
     script = Path(__file__).with_name("second_pull_assets") / "render.cjs"
     render_pdf(node, script, json.dumps(request).encode(), output, command)
     if proof_strip:

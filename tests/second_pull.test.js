@@ -14,6 +14,8 @@ const strip = require("../src/one_row_apart/second_pull_assets/sample-strip.js")
 const plums = require("../src/one_row_apart/second_pull_assets/plum-branch.js");
 const screens = require("../src/one_row_apart/second_pull_assets/screens.js");
 const slice = require("../src/one_row_apart/second_pull_assets/orange-slice.js");
+const edits = require("../src/one_row_apart/second_pull_assets/plate-edits.js");
+const openSignedPlum = require("../src/one_row_apart/second_pull_assets/signed-plum.js");
 
 function imageJob(paint, settings = edition.defaults) {
   const width = 600;
@@ -364,4 +366,123 @@ test("legacy editions ignore later screen fields and an invalid new crop or scre
   assert.equal(proofed.settings.screen, "stipple");
   assert.deepEqual(proofed.crop, {x: 7, y: 13});
   assert.equal(proofed.settings.recipe, undefined);
+});
+
+test("brush strokes join samples, clip to the work area and restore the screen beneath overlapping inks", () => {
+  const cells = Uint8Array.from({length: 70}, (_, i) => i % 4);
+  const counts = values => [0, 1, 2, 3].map(state => values.filter(value => value === state).length);
+  const base = {width: 7, height: 10, grain: 0.5, cells, counts: counts(cells)};
+  const layer = new Uint8Array(14 * 20);
+  const expected = cells.slice();
+  // The ends leave opposite sides of a portrait card.
+  edits.paint(layer, base, [-3, 2], [11, 2], 0.5, "paper");
+  expected.fill(0, 14, 21);
+  edits.paint(layer, base, [0, 0], [6, 6], 0.5, "first");
+  for (let i = 0; i <= 6; i++) expected[i * 7 + i] = 1;
+  edits.paint(layer, base, [3, 1], [3, 8], 0.5, "both", {x: 1, y: 2, width: 4, height: 3});
+  for (let y = 2; y <= 4; y++) expected[y * 7 + 3] = 3;
+  edits.paint(layer, base, [3, 3], [3, 3], 1.5, "second");
+  for (let y = 2; y <= 4; y++) expected.fill(2, y * 7 + 2, y * 7 + 5);
+  edits.paint(layer, base, [3, 3], [3, 3], 0.5, "screen");
+  expected[24] = cells[24];
+  const painted = edits.apply(base, layer);
+  assert.deepEqual(painted.cells, expected);
+  assert.deepEqual(painted.counts, counts(expected));
+  assert.deepEqual(base.cells, Uint8Array.from({length: 70}, (_, i) => i % 4));
+  assert.deepEqual(base.counts, counts(base.cells));
+  // Each 0.5 mm brush mark is still a square of four addresses on a fine screen.
+  const fine = {width: 14, height: 20, grain: 0.25, cells: new Uint8Array(280), counts: [280, 0, 0, 0]};
+  const fineRun = edits.apply(fine, layer);
+  for (const [x, y, state] of [[0, 0, 1], [2, 4, 2], [3, 3, 0], [6, 2, 0], [6, 6, 1]]) {
+    for (const offset of [0, 1, 14, 15]) assert.equal(fineRun.cells[2 * y * 14 + 2 * x + offset], state);
+  }
+});
+
+test("reserve a highlight, sign in the first ink and read both exported plates after reopening the edition", async () => {
+  const job = await edition.decode({...plums, version: 3, settings: {...plums.settings,
+    recipe: slice.settings.recipe, screen: "round-fine"}, crop: {x: 95, y: 58}});
+  const bases = press.screenBases(job);
+  const base = bases("round-fine");
+  const layer = new Uint8Array(job.width * job.height);
+  // The highlight cuts through both plates on the right-hand plum. The
+  // angular signature begins on the fruit and ends on the unprinted margin.
+  edits.paint(layer, base, [398, 262], [408, 246], 1.25, "paper");
+  const mark = [[444, 294], [457, 282], [460, 314], [495, 334]];
+  for (let i = 1; i < mark.length; i++) edits.paint(layer, base, mark[i - 1], mark[i], 1, "first");
+  assert.equal(press.stateAt(base, 398, 262), 3);
+  assert.equal(press.stateAt(base, 444, 294), 3);
+  assert.equal(press.stateAt(base, 495, 334), 0);
+  const painted = {...job, edits: layer};
+  const file = await edition.encode(painted);
+  assert.equal(file.version, 4);
+  const received = await edition.decode(JSON.parse(JSON.stringify(file)));
+  assert.deepEqual(received, painted);
+  const full = press.separate(received);
+  const pdf = masters.pdf(received, full);
+  assert.deepEqual(pdf, masters.pdf(painted, press.screensFor(painted, bases)()));
+  const masks = Array.from(Buffer.from(pdf).toString("ascii").matchAll(/\/AHx ID\n([\da-f]+)>/g),
+    match => Buffer.from(match[1], "hex"));
+  assert.equal(masks.length, 2);
+  const overprint = press.proof(full);
+  for (const [x, y, state] of [[398, 262, 0], [403, 254, 0], [408, 246, 0],
+    ...mark.map(([x, y]) => [x, y, 1]), [477, 324, 1], [430, 268, 3]]) {
+    const p = y * full.width + x, stride = Math.ceil(full.width / 8);
+    assert.deepEqual([...overprint.slice(4 * p, 4 * p + 3)], full.tones[state]);
+    for (const pass of [1, 2]) {
+      const black = !(masks[pass - 1][y * stride + (x >> 3)] & (128 >> (x % 8)));
+      assert.equal(black, Boolean(state & pass), "pass " + pass + " at " + x + ", " + y);
+    }
+  }
+  // Screen choice, proof-strip crop, coverage and slip all read the edited plates.
+  for (const {screen, run} of press.trials(received)) {
+    const rescreened = press.separate({...received, settings: {...received.settings, screen: screen.id}});
+    assert.deepEqual(run.cells, screens.cut(rescreened, received.crop).cells);
+    const highlight = [Math.floor(100.75 / run.grain), Math.floor(63.5 / run.grain)];
+    assert.equal(press.stateAt(rescreened, ...highlight), 0);
+    assert.deepEqual(rescreened.counts, [0,1,2,3].map(state => rescreened.cells.filter(v => v === state).length));
+  }
+  assert.equal(press.stateAt(full, 398, 262, -32, -6), 2);
+  assert.equal(press.stateAt(bases("round-fine"), 398, 262), 3);
+});
+
+test("only painted editions need the edit layer, and a damaged layer cannot silently lose brushwork", async () => {
+  const job = await openSignedPlum();
+  const saved = await edition.encode(job);
+  const size = job.width * job.height;
+  for (const editsDeflate of [undefined, "bad!", ...[Buffer.alloc(1), Buffer.alloc(size + 1), Buffer.alloc(size, 5)]
+    .map(bytes => deflateSync(bytes).toString("base64"))]) {
+    await assert.rejects(edition.decode({...saved, editsDeflate}), /plate edit layer/);
+  }
+  const old = await edition.decode(starter);
+  assert.equal((await edition.encode({...old, edits: new Uint8Array(size)})).version, 1);
+  for (const version of [1, 2, 3]) {
+    const legacy = {...saved, version};
+    delete legacy.editsDeflate;
+    const clean = await edition.decode(legacy);
+    const received = await edition.decode({...legacy, editsDeflate: saved.editsDeflate});
+    assert.deepEqual(received, clean);
+    assert.equal(received.edits, undefined);
+    assert.equal((await edition.encode(received)).version, version);
+  }
+});
+
+test("a hand mark on a transparent portrait margin stays at the same trim corner after a grain change", async () => {
+  const job = edition.fromPixels({title: "Visitor's card", width: 400, height: 600,
+    settings: {...edition.defaults, grain: 1}}, new Uint8ClampedArray(400 * 600 * 4));
+  const grid = press.separate(job);
+  const layer = new Uint8Array(job.width * job.height);
+  edits.paint(layer, grid, [99, 149], [99, 149], 1, "second");
+  const received = await edition.decode(await edition.encode({...job, edits: layer}));
+  assert.equal(received.settings.screen, "stipple");
+  assert.equal(received.crop, undefined);
+  for (const grain of [1, 0.5, 0.25]) {
+    const run = press.separate({...received, settings: {...received.settings, grain}});
+    const painted = 1 / grain;
+    assert.deepEqual(run.counts, [run.cells.length - painted ** 2, 0, painted ** 2, 0]);
+    for (let y = run.height - painted; y < run.height; y++) {
+      for (let x = run.width - painted; x < run.width; x++) assert.equal(press.stateAt(run, x, y), 2);
+    }
+  }
+  edits.paint(received.edits, grid, [99, 149], [99, 149], 1, "screen");
+  assert.deepEqual(press.separate(received).cells, grid.cells);
 });

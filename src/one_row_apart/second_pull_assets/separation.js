@@ -1,6 +1,6 @@
 "use strict";
 
-const SpotPlates = (screens => {
+const SpotPlates = ((screens, edits) => {
   const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 
   function palette({first, second, stock, recipe}) {
@@ -90,7 +90,7 @@ const SpotPlates = (screens => {
 
   // Moving the proof crop only slices these masks. Keep diffusion history
   // and dot phase from the whole card, and share one fine pass across screens.
-  function screensFor(job) {
+  function screenBases(job) {
     const runs = new Map();
     function stippleAt(grain) {
       if (!runs.has(grain)) runs.set(grain, stipple(job, grain));
@@ -100,6 +100,14 @@ const SpotPlates = (screens => {
       const {pitch} = screens.choice(id);
       if (!pitch) return stippleAt(job.settings.grain);
       if (!runs.has(id)) runs.set(id, screens.roundDots(stippleAt(0.25), job.pixels, pitch));
+      return runs.get(id);
+    };
+  }
+
+  function screensFor(job, bases = screenBases(job)) {
+    const runs = new Map();
+    return (id = job.settings.screen ?? "stipple") => {
+      if (!runs.has(id)) runs.set(id, edits.apply(bases(id), job.edits));
       return runs.get(id);
     };
   }
@@ -163,6 +171,7 @@ const SpotPlates = (screens => {
     return bytes;
   }
 
-  return {palette, separate, screensFor, trials, stateAt, proof, measuredProof, pack};
-})(typeof module !== "undefined" && module.exports ? require("./screens.js") : PullScreens);
+  return {palette, separate, screenBases, screensFor, trials, stateAt, proof, measuredProof, pack};
+})(typeof module !== "undefined" && module.exports ? require("./screens.js") : PullScreens,
+   typeof module !== "undefined" && module.exports ? require("./plate-edits.js") : PullEdits);
 if (typeof module !== "undefined" && module.exports) module.exports = SpotPlates;

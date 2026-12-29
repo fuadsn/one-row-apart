@@ -9,12 +9,14 @@
   <script defer src="../atlas_assets/sheets.js"></script>
   <script defer src="ink-recipe.js"></script>
   <script defer src="screens.js"></script>
+  <script defer src="plate-edits.js"></script>
   <script defer src="edition.js"></script>
   <script defer src="separation.js"></script>
   <script defer src="masters.js"></script>
   <script defer src="market-oranges.js"></script>
   <script defer src="orange-slice.js"></script>
   <script defer src="plum-branch.js"></script>
+  <script defer src="signed-plum.js"></script>
   <script defer src="registration.js"></script>
   <script defer src="sample-scan.js"></script>
   <script defer src="sample-strip.js"></script>
@@ -22,6 +24,7 @@
   <script defer src="scan.js"></script>
   <script defer src="ink-bench.js"></script>
   <script defer src="screen-bench.js"></script>
+  <script defer src="edit-bench.js"></script>
   <script defer src="table.js"></script>
 </head>
 <body>
@@ -55,6 +58,7 @@
         <button type="button" data-view="scan" aria-pressed="false">Measure a pull</button>
         <button type="button" data-view="inks" aria-pressed="false">Measure inks</button>
         <button type="button" data-view="screens" aria-pressed="false">Proof strip</button>
+        <button type="button" data-view="edit" aria-pressed="false">Edit plates</button>
       </div>
       <div id="proof-panel">
         <div class="board">
@@ -176,6 +180,48 @@
           <button id="print-trials" type="button">Download proof strip PDF</button>
           <button id="apply-screen" type="button">Apply screen to card</button>
         </div>
+      </section>
+      <section id="edit-panel" class="scan-panel" aria-labelledby="edit-title" hidden>
+        <header class="edit-head">
+          <h3 id="edit-title">Plate brush</h3>
+          <button id="sample-edits" type="button">Try the signed plum</button>
+        </header>
+        <fieldset class="brushes">
+          <legend>Paint with</legend>
+          <div>
+            <label><input type="radio" name="brush" value="paper" checked><span>Bare paper</span></label>
+            <label><input type="radio" name="brush" value="first"><span>Ink 1</span></label>
+            <label><input type="radio" name="brush" value="second"><span>Ink 2</span></label>
+            <label><input type="radio" name="brush" value="both"><span>Both inks</span></label>
+            <label><input type="radio" name="brush" value="screen"><span>Restore screen</span></label>
+          </div>
+        </fieldset>
+        <div class="brush-controls">
+          <label>Brush width <select id="brush-width">
+            <option value="mark">One mark</option><option value="1">1 mm</option>
+            <option value="2" selected>2 mm</option><option value="4">4 mm</option><option value="8">8 mm</option>
+          </select></label>
+          <label>View <select id="edit-view">
+            <option value="proof">Aligned overprint</option><option value="first">Plate 1 alone</option>
+            <option value="second">Plate 2 alone</option>
+          </select></label>
+          <label>Work area <select id="edit-area">
+            <option value="card">Whole card</option><option value="crop">Proof strip detail</option>
+          </select></label>
+        </div>
+        <div class="edit-bed">
+          <div id="edit-card">
+            <canvas id="edit-art" width="300" height="200" tabindex="0" aria-label="Paint the aligned plates"
+                    aria-describedby="brush-help edit-position"></canvas>
+            <i id="brush-tip" aria-hidden="true" hidden></i>
+          </div>
+        </div>
+        <div class="brush-history">
+          <button id="undo-stroke" type="button" disabled>Undo stroke</button>
+          <button id="redo-stroke" type="button" disabled>Redo stroke</button>
+          <span id="edit-position"></span>
+        </div>
+        <p id="brush-help" class="hint">Drag to paint, or aim with the arrow keys and press Space to dab. Restore screen brings back the marks underneath. Choose Proof strip detail to paint inside the 40 × 30 mm frame.</p>
       </section>
       <section id="reading" class="reading" aria-labelledby="reading-title" hidden>
         <div class="reading-head"><h3 id="reading-title">Registration reading</h3><span id="rule-scale"></span></div>

@@ -23,7 +23,8 @@ async function render() {
   }
   const options = mode ? source : {edition: source};
   const sample = mode === "proof-strip" ? require("./orange-slice.js") : require("./market-oranges.js");
-  const job = await edition.decode(options.edition === undefined ? sample : options.edition);
+  const job = options.sample === "signed-plum" ? await require("./signed-plum.js")()
+    : await edition.decode(options.edition === undefined ? sample : options.edition);
   if (options.recipe !== undefined) job.settings.recipe = recipes.read(options.recipe);
   if (options.screen !== undefined) job.settings.screen = screens.choice(options.screen).id;
   if (options.crop !== undefined) job.crop = screens.crop(job, options.crop);

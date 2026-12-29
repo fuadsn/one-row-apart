@@ -103,6 +103,102 @@ def test_colour_proof_plate_slip_and_second_shop(tmp_path, capsys):
             assert not errors
 
 
+def test_brush_on_a_lifted_plate_and_handoff_the_edited_masters(tmp_path, capsys):
+    pw = pytest.importorskip("playwright.sync_api", reason="the browser-test extra operates the plate brush")
+    assert main(["press", "--no-browser"]) == 0
+    url = capsys.readouterr().out.splitlines()[1].split("  ", 1)[1]
+    with pw.sync_playwright() as driver:
+        with driver.chromium.launch(executable_path=shutil.which("chromium") or shutil.which("google-chrome")) as browser:
+            context = browser.new_context(offline=True, accept_downloads=True, viewport={"width": 1100, "height": 900})
+            shop = context.new_page()
+            errors = []
+            shop.on("pageerror", lambda error: errors.append(str(error)))
+            shop.goto(url)
+            shop.get_by_role("button", name="Edit plates").click()
+            shop.get_by_role("button", name="Try the signed plum").click()
+            pw.expect(shop.locator("#title")).to_have_text("Signed Plum Branch")
+            shop.locator("#edit-area").select_option("crop")
+            shop.locator("#edit-view").select_option("second")
+            art = shop.locator("#edit-art")
+            assert art.evaluate("c => [c.width, c.height]") == [160, 120]
+            read = "(c, [x, y]) => Array.from(c.getContext('2d').getImageData(x, y, 1, 1).data)"
+            white, black = [255, 255, 255, 255], [0, 0, 0, 255]
+
+            def start_stroke(points):
+                art.scroll_into_view_if_needed()
+                box = art.bounding_box()
+                for i, (x, y) in enumerate(points):
+                    shop.mouse.move(box["x"] + (x + 0.5) * box["width"] / 160,
+                                    box["y"] + (y + 0.5) * box["height"] / 120)
+                    if i == 0:
+                        shop.mouse.down()
+
+            assert art.evaluate(read, [52, 42]) == black
+            start_stroke([(46, 42), (58, 42)])
+            shop.wait_for_function("document.getElementById('edit-art').getContext('2d')"
+                                   ".getImageData(52, 42, 1, 1).data[0] === 255")
+            shop.mouse.up()
+            assert art.evaluate(read, [52, 42]) == white
+            shop.locator("#edit-view").select_option("first")
+            assert art.evaluate(read, [52, 42]) == white
+            shop.get_by_role("radio", name="Ink 1", exact=True).check()
+            assert art.evaluate(read, [138, 22]) == white
+            start_stroke([(131, 12), (138, 22), (148, 12)])
+            shop.mouse.up()
+            assert art.evaluate(read, [138, 22]) == black
+            shop.get_by_role("button", name="Undo stroke").click()
+            assert art.evaluate(read, [138, 22]) == white
+            shop.get_by_role("button", name="Redo stroke").click()
+            assert art.evaluate(read, [138, 22]) == black
+            shop.locator("#edit-view").select_option("second")
+            assert art.evaluate(read, [138, 22]) == white
+            with shop.expect_download() as saved:
+                shop.locator("#save").click()
+            handoff = tmp_path / saved.value.suggested_filename
+            saved.value.save_as(handoff)
+            assert json.loads(handoff.read_text())["version"] == 4
+            with shop.expect_download() as printed:
+                shop.locator("#print").click()
+            pdf = Path(printed.value.path()).read_bytes()
+
+            receiver = context.new_page()
+            receiver.on("pageerror", lambda error: errors.append(str(error)))
+            receiver.goto(url)
+            receiver.locator("#edition-file").set_input_files(handoff)
+            pw.expect(receiver.locator("#title")).to_have_text("Signed Plum Branch")
+            proof = receiver.locator("#art")
+            # The proof crop starts at (380, 232) on the full-card fine screen.
+            assert proof.evaluate(read, [432, 274]) == [243, 230, 207, 255]
+            assert proof.evaluate(read, [518, 254]) == [196, 98, 83, 255]
+            with receiver.expect_download() as printed_again:
+                receiver.locator("#print").click()
+            assert Path(printed_again.value.path()).read_bytes() == pdf
+            if shutil.which("node"):
+                reprint = tmp_path / "received.pdf"
+                assert main(["plates", str(handoff), "--out", str(reprint)]) == 0
+                assert reprint.read_bytes() == pdf
+
+            receiver.get_by_role("button", name="Edit plates").click()
+            pw.expect(receiver.locator("#undo-stroke")).to_be_disabled()
+            receiver.get_by_role("radio", name="Both inks", exact=True).check()
+            receiver.locator("#edit-area").select_option("crop")
+            art = receiver.locator("#edit-art")
+            art.focus()
+            for _ in range(10):
+                art.press("Shift+ArrowRight")
+            assert art.evaluate(read, [130, 60]) == [243, 230, 207, 255]
+            art.press("Space")
+            assert art.evaluate(read, [130, 60]) == [104, 66, 83, 255]
+            receiver.get_by_role("radio", name="Restore screen", exact=True).check()
+            receiver.locator("#edit-view").select_option("first")
+            box = art.bounding_box()
+            art.click(position={"x": 52.5 * box["width"] / 160, "y": 42.5 * box["height"] / 120})
+            assert art.evaluate(read, [52, 42]) == black
+            receiver.set_viewport_size({"width": 390, "height": 844})
+            assert receiver.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert not errors
+
+
 def test_sight_a_test_pull_and_preview_the_press_move(tmp_path, capsys):
     pw = pytest.importorskip("playwright.sync_api", reason="the browser-test extra operates the scan loupe")
     root = Path(__file__).resolve().parents[1]

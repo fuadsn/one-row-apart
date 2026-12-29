@@ -181,6 +181,39 @@ select { padding: .46rem .55rem; background: #fffdf6; border: 1px solid var(--ru
 .trial input { margin: 0; accent-color: var(--dark); }
 .trial small { display: block; }
 #card-screen { margin-bottom: .85rem; }
+.edit-head, .brush-history, .brushes > div, .brush-controls {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .45rem;
+}
+.edit-head { justify-content: space-between; }
+.edit-head button, .brush-history button { padding: .4rem .65rem; font-size: .82rem; }
+.brushes { margin: 1rem 0 .75rem; }
+.brushes legend { font: 600 .85rem/1.4 system-ui, sans-serif; letter-spacing: normal; margin-bottom: .4rem; }
+.brushes label { position: relative; cursor: pointer; }
+.brushes input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.brushes span {
+  display: flex; align-items: center; gap: .4rem; padding: .43rem .65rem;
+  border: 1px solid var(--rule); border-radius: 3px; font-size: .85rem;
+}
+.brushes span::before {
+  content: ""; width: .85rem; height: .85rem; border-radius: 50%;
+  border: 1px solid #39413d66; background: var(--brush-colour);
+}
+.brushes input[value="screen"] + span::before { background: repeating-linear-gradient(45deg, #faf8ee 0 2px, #58615b 2px 3px); }
+.brushes :checked + span { border-color: var(--dark); box-shadow: inset 0 0 0 1px var(--dark); background: #edf0e8; }
+.brushes :focus-visible + span { outline: 3px solid #146879; outline-offset: 2px; }
+.brush-controls { align-items: end; gap: .55rem .85rem; margin-bottom: .8rem; }
+.brush-controls label { display: grid; gap: .2rem; font-size: .82rem; font-weight: 600; }
+.edit-bed { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; background: #dfded1; padding: .75rem; }
+#edit-card { position: relative; overflow: hidden; width: min(100%, 44rem); box-shadow: 0 1px 5px #34392a35; }
+#edit-card.portrait { width: min(100%, 17rem); }
+#edit-card:focus-within { outline: 3px solid #146879; outline-offset: 2px; }
+#edit-art { touch-action: none; cursor: crosshair; }
+#brush-tip {
+  position: absolute; transform: translate(-50%, -50%); pointer-events: none; border-radius: 50%;
+  border: 1px solid white; box-shadow: 0 0 0 1px #233c3a, inset 0 0 0 1px #233c3a;
+}
+.brush-history { margin-top: .65rem; }
+#edit-position { margin-left: auto; color: var(--muted); font: .73rem/1.4 var(--mono); }
 @media (max-width: 48rem) {
   .work { grid-template-columns: 1fr; }
   aside { border-left: 0; padding: 1.4rem 0 0; border-top: 1px solid var(--rule); }

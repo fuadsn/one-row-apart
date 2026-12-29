@@ -61,6 +61,21 @@ one-row-apart proof-strip my-card.pull --crop 23 17 --out trials.pdf
 one-row-apart plates my-card.pull --screen round-fine --out card.pdf
 ```
 
+## Edit the plates by hand
+
+Choose **Edit plates → Try the signed plum**, then choose **Proof strip detail** under **Work area** to enlarge the right-hand plum. Switch between **Plate 1 alone** and **Plate 2 alone**. The curved highlight is white on both. The little leaf beside the fruit prints only on the Madder plate.
+
+![Signed Plum Branch with the same detail before and after brushwork. The two black masters both leave the highlight bare. Only plate one carries the leaf signature.](docs/plate-brush.png)
+
+On your own card, drag with **Bare paper**, **Ink 1**, **Ink 2** or **Both inks**. Choose a width in millimetres, or **One mark** for a fine correction. You can paint with either plate lifted. If you change grain, each new mark reads the brushwork at its centre. **Restore screen** brings back the halftone under the brush, even after you reopen the file.
+
+**Save editable edition** keeps the brushwork with the picture, screen and recipe in a version 4 `.pull` file. To print the sample or reprint your saved card from the command line, run
+
+```sh
+one-row-apart plates --sample signed-plum --out signed-plum.pdf
+one-row-apart plates my-card.pull --out reprint.pdf
+```
+
 ## Bring a picture to the shop
 
 **Open picture** accepts a local PNG, JPEG or WebP up to 16 MiB and 32 megapixels. The picture fits a 150 × 100 mm card, turning the card upright for portrait artwork. The whole image stays on the card. Transparent margins leave bare stock.
@@ -108,6 +123,6 @@ python3 -m pip install -e '.[test]'
 python3 -m pytest -q
 ```
 
-Node.js 18+ runs the print engine tests under pytest. With Poppler installed, the tests read the individual ink marks back out of the PDF. The optional `browser-test` extra exercises picture import, registration, ink sampling, proof strip selection and edition handoffs in Chromium. [Product vision](VISION.md) · [Roadmap](ROADMAP.md)
+Node.js 18+ runs the print engine tests under pytest. With Poppler installed, the tests read the individual ink marks back out of the PDF. The optional `browser-test` extra exercises picture import, registration, ink sampling, proof strip selection, plate brushing and edition handoffs in Chromium. [Product vision](VISION.md) · [Roadmap](ROADMAP.md)
 
 MIT © 2026 Fuad Sanin. [License](LICENSE)

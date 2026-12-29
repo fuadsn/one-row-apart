@@ -24,7 +24,7 @@ Each twice-daily run ships the first unfinished step through the same print tabl
 
 ## 4. Edit the plates by hand
 
-Give the artist a brush to reserve bare paper or assign a region to either ink or both. Let them work over the chosen screen, lift a plate as they draw, and reopen the edition with these edits in place.
+**Done · 29 December 2026.** Brush bare paper, either ink or both onto the chosen screen. Lift either plate while drawing, work up close in the proof strip crop and save the edits with the edition. The signed plum has a bare highlight and a small leaf in the first ink. [Try the plate brush](README.md#edit-the-plates-by-hand)
 
 **Acceptance** — Clear a highlight and draw a maker’s mark in ink one, then reopen the edition and verify that both exported plates leave the highlight bare and only plate one carries the mark.
 

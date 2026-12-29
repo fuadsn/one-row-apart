@@ -375,3 +375,40 @@ def test_print_a_saved_portrait_strip_at_the_trim_and_preserve_it_on_a_bad_crop(
     assert output.read_bytes() == printed
     assert main(["proof-strip", str(card), "--out", str(card)]) == 2
     assert json.loads(card.read_text()) == edition
+
+
+@needs_node
+def test_reprint_the_brushed_plum_sample_from_a_saved_edition(tmp_path, capsys):
+    # Save the example with the very same writer the print table uses.
+    assets = ROOT / "src/one_row_apart/second_pull_assets"
+    saved = subprocess.run([NODE, "-e", "require('./signed-plum.js')().then(require('./edition.js').encode)"
+                            ".then(file => process.stdout.write(JSON.stringify(file)))"],
+                           cwd=assets, check=True, capture_output=True, timeout=10).stdout
+    card = tmp_path / "signed-plum.pull"
+    card.write_bytes(saved)
+    sample, reprint = tmp_path / "shop.pdf", tmp_path / "reprint.pdf"
+    assert main(["plates", "--sample", "signed-plum", "--out", str(sample)]) == 0
+    assert main(["plates", str(card), "--out", str(reprint)]) == 0
+    pdf = reprint.read_bytes()
+    assert pdf == sample.read_bytes()
+    masters = master_bitmaps(pdf)
+    assert len(masters) == 2
+    for plate, (_, width, height, bits) in enumerate(masters, 1):
+        assert (width, height) == (600, 400)
+
+        def ink(x, y):
+            col, row = int(x * 4), int(y * 4)
+            return not bits[row * 75 + col // 8] & (128 >> (col % 8))
+
+        # Follow the bend of the highlight and both sides of the leaf signature.
+        assert all(not ink(x, y) for x, y in [(99, 68), (100, 64.5), (102, 61.5), (104, 60)])
+        assert all(ink(x, y) == (plate == 1) for x, y in [(124, 87), (127, 85), (130.5, 81.75),
+                                                           (134, 78.5), (128.75, 80), (129.5, 85)])
+        assert ink(107.5, 67)  # The fruit alongside the highlight still takes both inks.
+    assert card.read_bytes() == saved
+
+    broken = {**json.loads(saved), "editsDeflate": base64.b64encode(zlib.compress(b"short")).decode()}
+    card.write_text(json.dumps(broken))
+    assert main(["plates", str(card), "--out", str(reprint)]) == 2
+    assert "plate edit layer" in capsys.readouterr().err
+    assert reprint.read_bytes() == pdf
