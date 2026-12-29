@@ -22,6 +22,8 @@ const sheet = require("../src/one_row_apart/second_pull_assets/press-sheet.js");
 const backs = require("../src/one_row_apart/second_pull_assets/card-back.js");
 const bay = require("../src/one_row_apart/second_pull_assets/bay-leaves.js");
 const runs = require("../src/one_row_apart/second_pull_assets/press-run.js");
+const inspection = require("../src/one_row_apart/second_pull_assets/inspection.js");
+const missingIndigo = require("../src/one_row_apart/second_pull_assets/missing-indigo.js");
 
 function imageJob(paint, settings = edition.defaults) {
   const width = 600;
@@ -835,4 +837,132 @@ test("a run keeps the approved artwork, turn and stock apart from later layout e
   }
   const layout = {...sheet.defaults, margins: {top: 46, right: 10, bottom: 0, left: 10}};
   await assert.rejects(runs.create({...pair, layout, pass: {turn: "short", ink: 1}}, 3), /back crosses/);
+});
+
+test("align the production scan, find every missing Indigo mark on Leaves alone and put just that card back on order", async () => {
+  const sample = await bay.inspectionRun();
+  const run = await runs.open(JSON.parse(runs.serialize(sample.ticket)));
+  const pull = run.ticket.pendingPull;
+  const [oranges, leaves] = inspection.compare(run.sheet, pull, await inspection.pixels(pull));
+  assert.deepEqual(oranges.observed, oranges.run.cells);
+  assert.deepEqual(leaves.observed, leaves.run.cells.map(bits => bits & 1));
+  assert.equal(oranges.unknown + leaves.unknown, 0);
+  assert.deepEqual([oranges.different, leaves.different], [0, 40538]);
+  assert.deepEqual(leaves.inks, [{missing: 0, extra: 0}, {missing: 40538, extra: 0}]);
+  assert.equal(leaves.different, leaves.run.counts[2] + leaves.run.counts[3]);
+  const first = inspection.overlay(leaves, 1), second = inspection.overlay(leaves, 2);
+  const [r, g, b] = inspection.colours.missing;
+  assert.ok(leaves.run.cells.every((bits, i) => {
+    const p = i * 4;
+    const marked = second[p] === r && second[p + 1] === g && second[p + 2] === b;
+    return marked === Boolean(bits & 2) && first[p] === first[p + 1];
+  }));
+
+  assert.throws(() => runs.record(run.ticket, {pass: "back", good: 1, spoiled: 0}), /Reserve one sheet/);
+  const sorted = runs.decide(run, [true, false]);
+  assert.equal(sorted.pendingPull, undefined);
+  const handoff = await runs.open(JSON.parse(runs.serialize(sorted)));
+  assert.deepEqual(handoff.ticket.batches.at(-1).pull, pull);
+  assert.deepEqual(runs.tally(handoff.ticket).cards, [{accepted: 20, due: 0, spare: 0}, {accepted: 19, due: 1, spare: 0}]);
+  assert.deepEqual(runs.tally(sorted).rows.map(row => [row.ready, row.due]), [[1, 1], [0, 1], [0, 1]]);
+  assert.equal(runs.tally(sorted).split, 1);
+  assert.throws(() => runs.decide(handoff, [true, false]), /Attach/);
+  assert.deepEqual(runs.undo(sorted), run.ticket);
+
+  let next = handoff.ticket;
+  for (const pass of runs.passes) next = runs.record(next, {pass, good: 1, spoiled: 0});
+  assert.deepEqual(runs.tally(next).cards, [{accepted: 20, due: 0, spare: 1}, {accepted: 20, due: 0, spare: 0}]);
+  assert.equal(runs.tally(next).remaining, 0);
+});
+
+test("read either ink, substitutions and unclassifiable marks against a different shop's four dried patches", async () => {
+  const colours = {stock: "#eadcb3", first: "#2d7274", second: "#953161", both: "#824c3a"};
+  const recipe = recipes.create({firstInk: "Green", secondInk: "Berry", stockName: "Linen"}, colours);
+  const settings = {...edition.defaults, recipe, grain: 1};
+  const tones = press.palette(settings);
+  const top = sheet.front(imageJob(() => [...tones[1], 255], settings));
+  const bottom = sheet.front(imageJob(() => [...tones[3], 255], settings));
+  const layout = {...sheet.defaults, sheet: "letter", gutter: 6, margins: {left: 12, right: 10, top: 9, bottom: 12}};
+  const pair = {layout, fronts: [top, bottom]};
+  const {slots, paper} = sheet.plan(layout);
+  const width = Math.ceil(paper.width * 4), height = Math.ceil(paper.height * 4);
+  const pixels = new Uint8ClampedArray(width * height * 4);
+  const edge = masters.cross.fromTrim;
+  const [upper, lower] = slots, x = upper.x - edge, y = upper.y - edge, right = upper.x + 150 + edge, foot = lower.y + 100 + edge;
+  const crosses = [[x, y], [right, y], [right, foot], [x, foot]].map(point => point.map(mm => mm * 4));
+  for (const [i, slot] of slots.entries()) {
+    const {run} = pair.fronts[i];
+    for (let row = 0; row < run.height; row++) {
+      for (let col = 0; col < run.width; col++) {
+        const p = (Math.floor((slot.y + row + 0.5) * 4) * width + Math.floor((slot.x + col + 0.5) * 4)) * 4;
+        let rgb = i ? tones[3] : tones[1], alpha = 255;
+        if (i === 0 && col === 0) rgb = tones[2]; // Replaced first ink with second.
+        if (i === 1 && row === 0) rgb = tones[0]; // Missing both inks.
+        if (i === 1 && row === 1) alpha = 0; // Transparent scanner border.
+        if (i === 1 && row === 2) rgb = [0, 255, 0]; // Outside all four measured colours.
+        pixels.set([...rgb.map(c => Math.max(0, c - 2)), alpha], p);
+      }
+    }
+  }
+  const pull = {name: "Shop scan", width, height, crosses, rgbaDeflate: await edition.compress(pixels)};
+  const [a, b] = inspection.compare(pair, pull, await inspection.pixels(pull));
+  assert.deepEqual(a.inks, [{missing: 100, extra: 0}, {missing: 0, extra: 100}]);
+  assert.equal(a.different, 100);
+  assert.deepEqual(b.inks, [{missing: 150, extra: 0}, {missing: 150, extra: 0}]);
+  assert.deepEqual([b.different, b.unknown], [150, 300]);
+  for (const [mask, colour] of [[1, "missing"], [2, "extra"], [3, "mixed"]]) {
+    assert.deepEqual([...inspection.overlay(a, mask).slice(0, 3)], inspection.colours[colour]);
+  }
+  assert.deepEqual([...inspection.overlay(b).slice(150 * 4, 150 * 4 + 3)], inspection.colours.unread);
+});
+
+test("split sheets can fill opposite stacks, and an inspected sheet can also be wholly good or spoiled", async () => {
+  const run = await runs.create(await bay.sampleSheet(), 3);
+  run.ticket = runs.attach(run.ticket, missingIndigo);
+  assert.throws(() => runs.decide(run, [true, false]), /both front passes/);
+  for (const pass of ["front-1", "front-2"]) run.ticket = runs.record(run.ticket, {pass, good: 3, spoiled: 0});
+  function inspect(keep) {
+    run.ticket = runs.attach(run.ticket, missingIndigo);
+    run.ticket = runs.decide(run, keep);
+  }
+  run.ticket = runs.decide(run, [true, false]);
+  assert.equal(runs.tally(run.ticket).rows[0].ready, 1);
+  inspect([false, true]);
+  assert.equal(runs.tally(run.ticket).rows[0].ready, 1);
+  inspect([false, false]);
+  const count = runs.tally(run.ticket);
+  assert.equal(count.rows[0].ready, 2);
+  assert.deepEqual(count.rows[2], {pass: "back", ready: 0, good: 0, spoiled: 1, due: 2});
+  assert.deepEqual(count.cards.map(card => card.accepted), [1, 1]);
+  for (const pass of ["front-1", "front-2"]) run.ticket = runs.record(run.ticket, {pass, good: 2, spoiled: 0});
+  run.ticket = runs.attach(run.ticket, missingIndigo);
+  run.ticket = runs.record(run.ticket, {pass: "back", good: 1, spoiled: 0}); // Other sheet in the same stack.
+  run.ticket = runs.decide(run, [true, true]);
+  assert.equal(runs.tally(run.ticket).remaining, 0);
+  assert.deepEqual(runs.tally(run.ticket).cards.map(card => [card.accepted, card.spare]), [[3, 0], [3, 0]]);
+});
+
+test("resume partial cross readings, reject bad alignment and refuse damaged or double-counted inspection records", async () => {
+  const run = await bay.inspectionRun(), {sheet: pair, ticket} = run, pull = ticket.pendingPull;
+  assert.throws(() => runs.attach(ticket, pull), /Finish the attached pull/);
+  for (const crosses of [[...pull.crosses.slice(0, 3), null], [...pull.crosses].reverse(), Array(4).fill([20, 20]),
+    [[30, 40], [40, 40], [40, 50], [30, 50]]]) {
+    const marked = runs.placeCrosses(ticket, crosses);
+    assert.throws(() => runs.decide({sheet: pair, ticket: marked}, [true, false]), /cross|scan/);
+  }
+  const draft = runs.placeCrosses(ticket, [[240, 320], null, null, null]);
+  const opened = await runs.open(JSON.parse(runs.serialize(draft)));
+  assert.deepEqual(opened.ticket.pendingPull.crosses, [[240, 320], null, null, null]);
+  opened.ticket = runs.placeCrosses(opened.ticket, pull.crosses);
+  assert.equal(runs.tally(runs.decide(opened, [true, false])).cards[1].due, 1);
+  for (const crosses of [[], [[-1, 0], ...pull.crosses.slice(1)], [[0, Infinity], ...pull.crosses.slice(1)]]) {
+    assert.throws(() => runs.placeCrosses(ticket, crosses), /inside the scan/);
+  }
+  const sorted = runs.decide(run, [false, true]), last = sorted.batches.at(-1);
+  for (const bad of [{...last, good: 1}, {...last, keep: [true]}, {...last, keep: [true, 0]}, {...last, pass: "front-2"},
+    {...last, pull: {...pull, rgbaDeflate: "bad"}}, {...last, pull: {...pull, width: pull.width + 1}}]) {
+    await assert.rejects(runs.open({...sorted, batches: [...ticket.batches, bad]}));
+  }
+  await assert.rejects(runs.open({...sorted, version: 1}));
+  assert.equal(runs.tally(runs.detach(ticket)).rows[2].ready, 1);
 });

@@ -51,7 +51,7 @@
   });
   const sheetBench = openSheetBench({getJob: () => job, getRun: () => run, readEdition: edition,
     inspectFront: card => open(() => card), onLoaded: () => { if (view === "run") runBench.show(); }, download});
-  const runBench = openRunBench({sheetBench, setView, download});
+  const runBench = openRunBench({sheetBench, setView, download, readImage});
 
   function notice(message, error = false) {
     el("notice").textContent = message;

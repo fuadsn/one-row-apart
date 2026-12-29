@@ -9,7 +9,7 @@ from pathlib import Path
 from .local_print import render_pdf, write_atomic
 
 
-RUN_LIMIT = 6 * 1024 * 1024
+RUN_LIMIT = 32 * 1024 * 1024
 
 
 def registration_report(readings: Path | None) -> int:
@@ -70,7 +70,7 @@ def print_press_sheet(sources: list[Path], output: Path, *, sheet: str | None = 
             request[key] = value
     if len(sources) == 1:
         if sources[0].suffix.lower() == ".pullrun":
-            request["saved"] = _read_input(sources[0], output, "run", RUN_LIMIT, "press run of at most 6 MiB")
+            request["saved"] = _read_input(sources[0], output, "run", RUN_LIMIT, "press run of at most 32 MiB")
         else:
             request["saved"] = _read_input(sources[0], output, "sheet", 5 * 1024 * 1024, "press sheet of at most 5 MiB")
     elif sources:
@@ -96,22 +96,29 @@ def print_press_sheet(sources: list[Path], output: Path, *, sheet: str | None = 
 
 
 def press_run(source: Path | None, output: Path | None, order: int | None,
-              record: list[str] | None, note: str | None) -> int:
+              record: list[str] | None, note: str | None, *, sample_inspection: bool = False,
+              decisions: list[str] | None = None) -> int:
     node = shutil.which("node")
     if node is None:
         raise ValueError("The press-run command needs Node.js 18+. Open one-row-apart press to work at the table.")
-    if (order is not None or record) and output is None:
+    if (order is not None or record or decisions) and output is None:
         raise ValueError("Give --out FILE.pullrun to save the new counts.")
     if note is not None and not record:
         raise ValueError("Use --record to leave a shift note with a batch.")
-    request = {"save": output is not None}
+    if sample_inspection and order is not None:
+        raise ValueError("The inspection sample already has an order for 20 of each card.")
+    request = {"save": output is not None, "sampleInspection": sample_inspection}
+    if decisions is not None:
+        if len(decisions) != 2 or any(choice not in ("keep", "reject") for choice in decisions):
+            raise ValueError("Choose keep or reject for the top card and the bottom card.")
+        request["keep"] = [choice == "keep" for choice in decisions]
     if order is not None:
         request["order"] = order
     if source is not None:
         if order is not None:
             request["source"] = _read_input(source, output, "sheet", 5 * 1024 * 1024, "press sheet of at most 5 MiB")
         else:
-            request["source"] = _read_input(source, output, "run", RUN_LIMIT, "press run of at most 6 MiB")
+            request["source"] = _read_input(source, output, "run", RUN_LIMIT, "press run of at most 32 MiB")
     if record:
         try:
             good, spoiled = int(record[1]), int(record[2])

@@ -15,14 +15,16 @@ const SpotPlates = ((screens, edits) => {
       paper.map((v, i) => Math.round(v * a[i] * b[i] / (255 * 255)))];
   }
 
+  function colourDistance(sample, tone, offset = 0) {
+    const r = sample[offset] - tone[0], g = sample[offset + 1] - tone[1], b = sample[offset + 2] - tone[2];
+    return 3 * r * r + 5 * g * g + 2 * b * b;
+  }
+
   function nearest(sample, tones) {
     let best = 0;
     let bestDistance = Infinity;
     for (let i = 0; i < tones.length; i++) {
-      const r = sample[0] - tones[i][0];
-      const g = sample[1] - tones[i][1];
-      const b = sample[2] - tones[i][2];
-      const distance = 3 * r * r + 5 * g * g + 2 * b * b;
+      const distance = colourDistance(sample, tones[i]);
       if (distance < bestDistance) {
         bestDistance = distance;
         best = i;
@@ -172,7 +174,7 @@ const SpotPlates = ((screens, edits) => {
     return bytes;
   }
 
-  return {palette, separate, screenBases, screensFor, trials, stateAt, proof, measuredProof, pack};
+  return {palette, colourDistance, separate, screenBases, screensFor, trials, stateAt, proof, measuredProof, pack};
 })(typeof module !== "undefined" && module.exports ? require("./screens.js") : PullScreens,
    typeof module !== "undefined" && module.exports ? require("./plate-edits.js") : PullEdits);
 if (typeof module !== "undefined" && module.exports) module.exports = SpotPlates;

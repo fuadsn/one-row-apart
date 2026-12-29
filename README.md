@@ -138,6 +138,21 @@ one-row-apart press-run examples/oranges-and-leaves.pullrun --record front-1 2 0
 one-row-apart press-run saved.pullsheet --order 20 --out order.pullrun
 ```
 
+## Inspect individual cards
+
+Choose **Press run → Try missing ink**. The sample simulates the last pull in an order of twenty. Select **Ink 2 · Indigo** under **Compare marks**. The red overlay traces the whole missing bay sprig. The orange card matches both masters. Choose **Keep card** for Market Oranges and **Reject card** for Bay Leaves, then **Record both cards**. The orange order is full. One leaf card is still due.
+
+![The scanned pull has a bare Madder sun on the lower card. The Indigo overlay highlights 40,538 missing marks on Bay Leaves and none on Market Oranges.](docs/missing-indigo-inspection.png)
+
+For your own run, scan the untrimmed front of a sheet leaving the back pass. Before counting it in a batch, choose **Attach pull…** and open a PNG, JPEG or WebP. Mark the four outer crosses clockwise from the upper left, using the loupe. The table compares each mark with the four dried colours in the sheet’s recipe. Switch between the aligned scan, approved fronts and either ink’s differences. **Save run** keeps a working scan of up to four megapixels, the cross readings and both card decisions. [Practise with the sample scan](examples/missing-indigo.png)
+
+The CLI can read the same overlay counts and record decisions in top-to-bottom order.
+
+```sh
+one-row-apart press-run --sample-inspection --out last-sheet.pullrun
+one-row-apart press-run last-sheet.pullrun --decide keep reject --out sorted.pullrun
+```
+
 ## Bring a picture to the shop
 
 **Open picture** accepts a local PNG, JPEG or WebP up to 16 MiB and 32 megapixels. The picture fits a 150 × 100 mm card, turning the card upright for portrait artwork. The whole image stays on the card. Transparent margins leave bare stock.
@@ -185,6 +200,6 @@ python3 -m pip install -e '.[test]'
 python3 -m pytest -q
 ```
 
-Node.js 18+ runs the print engine tests under pytest. With Poppler installed, the tests read the ink marks, back credits and trim positions from the PDFs. The optional `browser-test` extra exercises picture import, registration, ink sampling, proof strip selection, plate brushing, seam trapping, sheet turns, edition handoffs and press runs in Chromium. [Product vision](VISION.md) · [Roadmap](ROADMAP.md)
+Node.js 18+ runs the print engine tests under pytest. With Poppler installed, the tests read the ink marks, back credits and trim positions from the PDFs. The optional `browser-test` extra exercises picture import, registration, ink sampling, proof strip selection, plate brushing, seam trapping, sheet turns, edition handoffs, press runs and card inspection in Chromium. [Product vision](VISION.md) · [Roadmap](ROADMAP.md)
 
 MIT © 2026 Fuad Sanin. [License](LICENSE)

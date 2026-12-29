@@ -16,9 +16,11 @@
   <script defer src="masters.js"></script>
   <script defer src="card-back.js"></script>
   <script defer src="press-sheet.js"></script>
+  <script defer src="inspection.js"></script>
   <script defer src="press-run.js"></script>
   <script defer src="market-oranges.js"></script>
   <script defer src="orange-slice.js"></script>
+  <script defer src="missing-indigo.js"></script>
   <script defer src="bay-leaves.js"></script>
   <script defer src="plum-branch.js"></script>
   <script defer src="signed-plum.js"></script>
@@ -33,6 +35,7 @@
   <script defer src="edit-bench.js"></script>
   <script defer src="trap-bench.js"></script>
   <script defer src="sheet-bench.js"></script>
+  <script defer src="inspection-bench.js"></script>
   <script defer src="run-bench.js"></script>
   <script defer src="table.js"></script>
 </head>
@@ -305,6 +308,7 @@
           <h3 id="run-title">Run ticket</h3>
           <div class="run-actions">
             <button id="sample-run" type="button">Try shift handoff</button>
+            <button id="sample-inspection" type="button">Try missing ink</button>
             <button id="open-run" type="button">Open run…</button>
             <input id="run-file" type="file" accept=".pullrun,.json,application/json" hidden>
           </div>
@@ -315,10 +319,61 @@
           <figure><canvas aria-label="Bottom front proof" role="img"></canvas><figcaption><strong></strong><span></span></figcaption></figure>
         </div>
         <button id="setup-run-sheet" type="button">Set up press sheet</button>
+        <section class="inspection" id="inspection-panel" aria-labelledby="inspection-title" hidden>
+          <header class="edit-head">
+            <h3 id="inspection-title">Inspect one sheet</h3>
+            <button type="button" id="attach-pull">Attach pull…</button>
+            <input id="production-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+          </header>
+          <p id="inspection-help" class="hint"></p>
+          <label id="inspection-history" hidden>Saved pulls <select id="inspection-select"></select></label>
+          <div id="inspection-work" hidden>
+            <p id="inspection-name"></p>
+            <details id="inspection-register">
+              <summary>Align registration crosses</summary>
+              <p id="production-guidance" class="hint"></p>
+              <div class="scan-tools">
+                <label><span id="production-target-label">Cross to mark</span> <select id="production-target"></select></label>
+                <span id="production-progress"></span>
+              </div>
+              <div class="scan-images">
+                <figure>
+                  <figcaption>Full scan</figcaption>
+                  <div class="scan-bed"><canvas id="production-overview" role="img" aria-label="Full production scan. Tap to aim the loupe."></canvas></div>
+                </figure>
+                <figure>
+                  <figcaption><label for="production-zoom">Loupe</label>
+                    <select id="production-zoom"><option value="1">1×</option><option value="3" selected>3×</option><option value="6">6×</option></select>
+                  </figcaption>
+                  <canvas id="production-loupe" width="330" height="220" tabindex="0" aria-label="Mark the selected cross"></canvas>
+                </figure>
+              </div>
+            </details>
+            <div id="inspection-results" hidden>
+              <div class="sheet-proof-tools">
+                <label>Compare marks <select id="inspection-view">
+                  <option value="3">Both inks</option><option value="1">Ink 1</option><option value="2">Ink 2</option>
+                  <option value="scan">Aligned scan</option><option value="approved">Approved fronts</option>
+                </select></label>
+                <span id="inspection-basis" class="hint"></span>
+              </div>
+              <div class="inspection-key" id="inspection-key" aria-label="Difference colours">
+                <span data-tint="missing">Missing</span><span data-tint="extra">Extra</span>
+                <span data-tint="mixed">Ink swapped</span><span data-tint="unread">Unreadable</span>
+              </div>
+              <form id="inspection-verdict">
+                <div class="inspection-cards" id="inspection-cards"></div>
+                <button id="count-cards" class="primary" type="submit">Record both cards</button>
+              </form>
+            </div>
+            <button id="remove-pull" type="button">Remove uncounted pull</button>
+          </div>
+          <p id="inspection-message" role="status"></p>
+        </section>
         <div id="run-counts" hidden>
           <table class="run-table">
             <caption>Sheets by pass</caption>
-            <thead><tr><th scope="col">Pass</th><th scope="col">Good</th><th scope="col">Spoiled</th><th scope="col">Ready</th><th scope="col">Still due</th></tr></thead>
+            <thead><tr><th scope="col">Pass</th><th scope="col">Good</th><th scope="col" id="split-heading" hidden>Split</th><th scope="col">Spoiled</th><th scope="col">Ready</th><th scope="col">Still due</th></tr></thead>
             <tbody id="run-rows"></tbody>
           </table>
           <p class="hint">Ready sheets can go through that pass now. Still due includes sheets waiting on earlier passes.</p>
@@ -488,7 +543,7 @@
         </form>
         <div id="run-handoff" hidden>
           <button id="save-run" class="save" type="button">Save run</button>
-          <p class="hint">Give the next shift the .pullrun file. It holds both fronts, the back pass and every batch.</p>
+          <p class="hint">Give the next shift the .pullrun file. It holds the approved sheet, batch log and inspected pulls.</p>
           <details><summary>Print the run masters</summary>
             <div class="scan-actions">
               <button id="run-drums" type="button">Download drum masters</button>

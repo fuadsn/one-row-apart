@@ -54,7 +54,7 @@ Each twice-daily run ships the first unfinished step through the same print tabl
 
 ## 9. Inspect individual cards on a production sheet
 
-Attach a pull to the active run. Use its registration crosses to align the scan with the approved sheet and the recipe’s sampled colours to distinguish the inks. Highlight differences by card and ink so the operator can set aside one bad card and keep its neighbour.
+**Done · 29 December 2026.** Attach a production pull to the run and mark its four outer crosses. Compare each card with its approved masks using the dried ink colours. On the sample sheet, Indigo is missing from the bay sprig. Keep the orange card and put one leaf card back on order. [Inspect the last sheet](README.md#inspect-individual-cards)
 
 **Acceptance** — On a scan missing the second ink from “Leaves” alone, the overlay identifies that card and ink, and rejecting it puts one leaf card back on order while counting the orange card as good.
 

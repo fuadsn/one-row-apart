@@ -83,8 +83,8 @@ const PullEdition = ((recipes, screens, edits) => {
     return file;
   }
 
-  async function unpack(data, byteCount, part) {
-    if (typeof data !== "string" || !data.length || data.length > FILE_LIMIT) {
+  async function unpack(data, byteCount, part, limit = FILE_LIMIT) {
+    if (typeof data !== "string" || !data.length || data.length > limit) {
       throw new Error("The edition has no usable " + part + " data.");
     }
     const result = new Uint8Array(byteCount);
@@ -114,8 +114,8 @@ const PullEdition = ((recipes, screens, edits) => {
     return result;
   }
 
-  async function unpackPixels(data, byteCount) {
-    return new Uint8ClampedArray((await unpack(data, byteCount, "picture")).buffer);
+  async function unpackPixels(data, byteCount, part = "picture", limit = FILE_LIMIT) {
+    return new Uint8ClampedArray((await unpack(data, byteCount, part, limit)).buffer);
   }
 
   async function decode(value) {
@@ -132,7 +132,7 @@ const PullEdition = ((recipes, screens, edits) => {
     return {...meta, pixels: await unpackPixels(value.rgbaDeflate, BYTE_COUNT)};
   }
 
-  return {defaults, FILE_LIMIT, fit, settings, fromPixels, encode, decode, unpackPixels};
+  return {defaults, FILE_LIMIT, fit, settings, fromPixels, encode, decode, compress, unpackPixels};
 })(typeof module !== "undefined" && module.exports ? require("./ink-recipe.js") : PullRecipe,
    typeof module !== "undefined" && module.exports ? require("./screens.js") : PullScreens,
    typeof module !== "undefined" && module.exports ? require("./plate-edits.js") : PullEdits);

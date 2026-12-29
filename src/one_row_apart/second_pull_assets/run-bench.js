@@ -1,10 +1,11 @@
 "use strict";
 
-function openRunBench({sheetBench, setView, download}) {
+function openRunBench({sheetBench, setView, download, readImage}) {
   const el = id => document.getElementById(id);
   const pass = el("run-pass");
   let active = null, repeatSheet = null, dirty = false, busy = false;
   let visibleBatches = 10;
+  const inspection = openInspectionBench({readImage, change, attach});
 
   function message(text, error = false) {
     el("run-message").textContent = text;
@@ -20,36 +21,47 @@ function openRunBench({sheetBench, setView, download}) {
       canvas.height = 160;
       canvas.getContext("2d").drawImage(sheetBench.picture(run, "proof"), 0, 0, 240, 160);
       figure.querySelector("strong").textContent = job.title;
-      figure.querySelector("span").textContent = counts ? counts.accepted + " / " + active.ticket.quantity + " accepted" : (i ? "Bottom front" : "Top front");
+      const card = counts?.cards[i];
+      figure.querySelector("span").textContent = card ? card.accepted + " / " + active.ticket.quantity + " accepted" +
+        (card.spare ? " · " + card.spare + " spare" : "") + (counts.split && card.due ? " · " + card.due + " still due" : "") :
+        (i ? "Bottom front" : "Top front");
     });
   }
 
   function sheets(n) { return n + (n === 1 ? " sheet" : " sheets"); }
 
-  function showCounts({rows, remaining}) {
+  function available(row) {
+    return row.pass === "back" && active.ticket.pendingPull ? Math.max(0, row.ready - 1) : row.ready;
+  }
+
+  function showCounts({rows, remaining, split}) {
     const {sheet} = active, labels = PullRun.passLabels(sheet);
     const previous = pass.value;
     pass.replaceChildren();
     el("run-rows").replaceChildren();
+    el("split-heading").hidden = !split;
     rows.forEach((row, index) => {
       const option = new Option(labels[index], row.pass);
-      option.disabled = row.ready === 0;
+      option.disabled = available(row) === 0;
       pass.add(option);
       const tr = el("run-rows").insertRow();
       const th = document.createElement("th");
       th.scope = "row";
       th.textContent = labels[index];
       tr.append(th);
-      for (const key of ["good", "spoiled", "ready", "due"]) tr.insertCell().textContent = String(row[key]);
+      tr.insertCell().textContent = String(row.good);
+      if (split) tr.insertCell().textContent = index === 2 ? String(split) : "—";
+      for (const key of ["spoiled", "ready", "due"]) tr.insertCell().textContent = String(row[key]);
     });
-    const next = rows.find(row => row.pass === previous && row.ready) || rows.find(row => row.ready);
+    const next = rows.find(row => row.pass === previous && available(row)) || rows.find(available);
     if (next) pass.value = next.pass;
-    el("run-ready").textContent = next ? sheets(next.ready) + " ready for this pass." : "";
+    el("run-ready").textContent = next ? sheets(available(next)) + " ready for this pass." : "";
     el("run-next").textContent = !remaining ? "Order filled. Both card stacks are ready to trim."
+      : !next ? "Record both cards on the reserved inspection sheet."
       : rows[0].ready ? "Feed " + sheets(rows[0].ready) + " of fresh stock through both fronts and the back."
       : rows[1].ready ? "Feed " + sheets(rows[1].ready) + " from the first front stack through drum 2."
-      : "Turn " + sheets(rows[2].ready) + " " + PullSheet.turns[sheet.pass.turn] + " for the back pass.";
-    el("run-entry").hidden = !remaining;
+      : "Turn " + sheets(available(rows[2])) + " " + PullSheet.turns[sheet.pass.turn] + " for the back pass.";
+    el("run-entry").hidden = !next;
     showLog(labels);
   }
 
@@ -61,7 +73,9 @@ function openRunBench({sheetBench, setView, download}) {
     list.start = batches.length;
     for (const batch of recent) {
       const item = document.createElement("li");
-      item.textContent = labels[PullRun.passes.indexOf(batch.pass)] + " · " + batch.good + " good · " + batch.spoiled + " spoiled";
+      item.textContent = batch.pull ? batch.pull.name + " · " + batch.keep.map((kept, i) =>
+        active.sheet.fronts[i].job.title + (kept ? " kept" : " rejected")).join(" · ") :
+        labels[PullRun.passes.indexOf(batch.pass)] + " · " + batch.good + " good · " + batch.spoiled + " spoiled";
       if (batch.note) {
         const note = document.createElement("span");
         note.textContent = batch.note;
@@ -90,7 +104,31 @@ function openRunBench({sheetBench, setView, download}) {
     if (active) showCounts(counts);
     el("start-run").disabled = busy || !sheet;
     el("run-entry-fields").disabled = busy;
-    for (const id of ["sample-run", "open-run", "new-run", "setup-run-sheet", "save-run"]) el(id).disabled = busy;
+    for (const id of ["sample-run", "sample-inspection", "open-run", "new-run", "setup-run-sheet", "save-run"]) el(id).disabled = busy;
+    inspection.show(active, counts, busy);
+  }
+
+  function change(ticket, feedback = "") {
+    active.ticket = ticket;
+    dirty = true;
+    clearEntry();
+    show();
+    message(feedback);
+  }
+
+  async function attach(read) {
+    if (busy || !active) return;
+    busy = true;
+    show();
+    inspection.message("Attaching the production scan…");
+    try {
+      change(PullRun.attach(active.ticket, await read()), "Attached one uncounted sheet.");
+    } catch (error) {
+      inspection.message(error.message, true);
+    } finally {
+      busy = false;
+      show();
+    }
   }
 
   function clearEntry() {
@@ -141,13 +179,14 @@ function openRunBench({sheetBench, setView, download}) {
     load(() => PullRun.create(repeatSheet || sheetBench.current(), el("run-quantity").valueAsNumber), "Order started.", true);
   };
   el("sample-run").onclick = () => load(BayLeaves.sampleRun, "Opened the Oranges & Leaves shift handoff.", false);
+  el("sample-inspection").onclick = () => load(BayLeaves.inspectionRun, "The last sheet of twenty is ready for inspection.", false);
   el("open-run").onclick = () => el("run-file").click();
   el("run-file").onchange = event => {
     const file = event.target.files[0];
     event.target.value = "";
     if (!file) return;
     load(async () => {
-      if (file.size > PullRun.FILE_LIMIT) throw new Error("Choose a press run of at most 6 MiB.");
+      if (file.size > PullRun.FILE_LIMIT) throw new Error("Choose a press run of at most 32 MiB.");
       let ticket;
       try { ticket = JSON.parse(await file.text()); }
       catch { throw new Error("Open a readable Second Pull .pullrun file."); }
@@ -157,7 +196,7 @@ function openRunBench({sheetBench, setView, download}) {
   pass.onchange = () => {
     clearEntry();
     const row = PullRun.tally(active.ticket).rows[pass.selectedIndex];
-    el("run-ready").textContent = sheets(row.ready) + " ready for this pass.";
+    el("run-ready").textContent = sheets(available(row)) + " ready for this pass.";
     message("");
   };
   el("run-entry").onsubmit = event => {
@@ -166,21 +205,14 @@ function openRunBench({sheetBench, setView, download}) {
     const note = el("run-note").value.trim();
     if (note) batch.note = note;
     try {
-      active.ticket = PullRun.record(active.ticket, batch);
-      dirty = true;
-      clearEntry();
-      show();
-      message("Recorded " + batch.good + " good and " + batch.spoiled + " spoiled on " + batch.pass + ".");
+      change(PullRun.record(active.ticket, batch), "Recorded " + batch.good + " good and " + batch.spoiled + " spoiled on " + batch.pass + ".");
     } catch (error) {
       message(error.message, true);
     }
   };
   el("undo-batch").onclick = () => {
-    active.ticket = {...active.ticket, batches: active.ticket.batches.slice(0, -1)};
-    dirty = true;
-    clearEntry();
-    show();
-    message("Removed the last batch and restored its sheets to the ready stack.");
+    try { change(PullRun.undo(active.ticket), "Removed the last batch and restored its sheets to the ready stack."); }
+    catch (error) { message(error.message, true); }
   };
   el("earlier-batches").onclick = () => { visibleBatches += 10; showLog(PullRun.passLabels(active.sheet)); };
   const title = () => active.sheet.fronts.map(front => front.job.title).join(" and ");

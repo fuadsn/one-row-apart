@@ -1,6 +1,6 @@
 "use strict";
 
-function openScanLoupe(prefix, points, mark) {
+function openScanLoupe(prefix, points, mark, outlineCrosses = false) {
   const overview = document.getElementById(prefix + "-overview");
   const loupe = document.getElementById(prefix + "-loupe");
   const zoomControl = document.getElementById(prefix + "-zoom");
@@ -15,10 +15,19 @@ function openScanLoupe(prefix, points, mark) {
     const small = overview.getContext("2d");
     small.drawImage(thumbnail, 0, 0);
     const scaleX = overview.width / width, scaleY = overview.height / height;
+    const marked = points();
     for (const [stroke, width] of [["#fff", 5], ["#233c3a", 2]]) {
       small.strokeStyle = stroke;
       small.lineWidth = width;
       small.strokeRect(left * scaleX, top * scaleY, w * scaleX, h * scaleY);
+      if (outlineCrosses) {
+        small.beginPath();
+        for (const [x, y] of marked) {
+          small.moveTo(x * scaleX + 6, y * scaleY);
+          small.arc(x * scaleX, y * scaleY, 6, 0, 2 * Math.PI);
+        }
+        small.stroke();
+      }
     }
     const pen = loupe.getContext("2d");
     pen.fillStyle = "#deded3";
@@ -26,7 +35,7 @@ function openScanLoupe(prefix, points, mark) {
     pen.imageSmoothingEnabled = false;
     pen.drawImage(sheet, left, top, w, h, 0, 0, loupe.width, loupe.height);
     pen.beginPath();
-    for (const [x, y] of points()) {
+    for (const [x, y] of marked) {
       const u = (x - left) * zoom, v = (y - top) * zoom;
       pen.moveTo(u + 7, v);
       pen.arc(u, v, 7, 0, 2 * Math.PI);

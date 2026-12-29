@@ -741,3 +741,48 @@ def test_press_run_counts_follow_a_legacy_sheet_and_a_bad_batch_preserves_both_f
     run.write_text("{")
     assert main(["press-run", str(run), "--out", str(output)]) == 2
     assert output.read_bytes() == b"previous shift"
+
+
+@needs_node
+def test_inspect_a_pull_on_the_cli_and_print_the_same_approved_sheet(tmp_path, capsys):
+    waiting = tmp_path / "last-sheet.pullrun"
+    assert main(["press-run", "--sample-inspection", "--out", str(waiting)]) == 0
+    report = capsys.readouterr().out
+    assert "Market Oranges   19 / 20 accepted" in report
+    assert "One sheet reserved" in report
+    top, bottom = report.split("Bottom · Bay Leaves · awaiting decision")
+    assert "Top · Market Oranges · awaiting decision" in top and top.count("0 missing · 0 extra") == 2
+    assert "Front 1 · Madder   0 missing · 0 extra" in bottom
+    assert "Front 2 · Indigo   40538 missing · 0 extra" in bottom
+    pending = json.loads(waiting.read_bytes())
+    assert pending["version"] == 2 and pending["pendingPull"]["name"] == "missing-indigo.png"
+    # The standalone scan an operator can open has the same pixels as the portable sample.
+    if ffmpeg := shutil.which("ffmpeg"):
+        scan = ROOT / "examples/missing-indigo.png"
+        pixels = subprocess.run([ffmpeg, "-v", "error", "-i", scan, "-f", "rawvideo", "-pix_fmt", "rgba",
+                                 "-threads", "1", "-"], check=True, capture_output=True, timeout=10).stdout
+        assert pixels == zlib.decompress(base64.b64decode(pending["pendingPull"]["rgbaDeflate"]))
+
+    sorted_run = tmp_path / "sorted.pullrun"
+    assert main(["press-run", str(waiting), "--decide", "keep", "reject", "--out", str(sorted_run)]) == 0
+    capsys.readouterr()
+    assert main(["press-run", str(sorted_run)]) == 0
+    report = capsys.readouterr().out
+    assert "Market Oranges   20 / 20 accepted · 0 still due" in report
+    assert "Bay Leaves   19 / 20 accepted · 1 still due" in report
+    assert "Front 1 · Madder   20 good · 0 spoiled · 1 ready · 1 still due" in report
+    assert "Top · Market Oranges · kept" in report and "Bottom · Bay Leaves · rejected" in report
+    assert json.loads(waiting.read_bytes()) == pending
+    ticket = json.loads(sorted_run.read_bytes())
+    assert ticket["batches"][-1]["pull"] == pending["pendingPull"]
+
+    for flags, master in [([], "drums"), (["--back"], "back")]:
+        pdf = tmp_path / f"{master}.pdf"
+        assert main(["press-sheet", str(sorted_run), *flags, "--out", str(pdf)]) == 0
+        assert pdf.read_bytes() == (ROOT / f"docs/oranges-and-leaves-{master}.pdf").read_bytes()
+
+    before = waiting.read_bytes()
+    assert main(["press-run", str(sorted_run), "--decide", "keep", "reject", "--out", str(waiting)]) == 2
+    assert waiting.read_bytes() == before
+    assert main(["press-run", str(waiting), "--record", "back", "1", "0", "--out", str(sorted_run)]) == 2
+    assert json.loads(sorted_run.read_bytes()) == ticket

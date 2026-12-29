@@ -2,7 +2,7 @@
 
 // A cut-paper bay sprig over a Madder sun. Each leaf runs from its stem
 // to its tip in millimetres, with a curved rib and four pairs of cut veins.
-const BayLeaves = ((edition, plates, orangeSlice, sheet, runs) => {
+const BayLeaves = ((edition, plates, orangeSlice, sheet, runs, missingIndigo) => {
   const leaves = [
     [40, 76, 22, 39, 8, -3], [46, 71, 83, 85, 8, 2.5],
     [56, 64, 45, 22, 9, -2], [67, 57, 110, 67, 9, 3],
@@ -60,19 +60,27 @@ const BayLeaves = ((edition, plates, orangeSlice, sheet, runs) => {
     leaves.back = {credit: "Leaves", lines: 3, motif: "leaf"};
     return {layout: sheet.defaults, fronts: [oranges, leaves], pass: sheet.defaultPass};
   }
-  async function sampleRun() {
+  async function sampleAtBack() {
     const run = await runs.create(await sampleSheet(), 20);
-    for (const batch of [
-      {pass: "front-1", good: 20, spoiled: 0},
-      {pass: "front-2", good: 20, spoiled: 0},
-      {pass: "back", good: 18, spoiled: 2, note: "Two backs smeared. Pull two fresh sheets of Oat cover."},
-    ]) run.ticket = runs.record(run.ticket, batch);
+    for (const pass of ["front-1", "front-2"]) run.ticket = runs.record(run.ticket, {pass, good: 20, spoiled: 0});
     return run;
   }
-  return {open, sampleSheet, sampleRun};
+  async function sampleRun() {
+    const run = await sampleAtBack();
+    run.ticket = runs.record(run.ticket, {pass: "back", good: 18, spoiled: 2, note: "Two backs smeared. Pull two fresh sheets of Oat cover."});
+    return run;
+  }
+  async function inspectionRun() {
+    const run = await sampleAtBack();
+    run.ticket = runs.record(run.ticket, {pass: "back", good: 19, spoiled: 0});
+    run.ticket = runs.attach(run.ticket, missingIndigo);
+    return run;
+  }
+  return {open, sampleSheet, sampleRun, inspectionRun};
 })(typeof module !== "undefined" && module.exports ? require("./edition.js") : PullEdition,
    typeof module !== "undefined" && module.exports ? require("./separation.js") : SpotPlates,
    typeof module !== "undefined" && module.exports ? require("./orange-slice.js") : OrangeSlice,
    typeof module !== "undefined" && module.exports ? require("./press-sheet.js") : PullSheet,
-   typeof module !== "undefined" && module.exports ? require("./press-run.js") : PullRun);
+   typeof module !== "undefined" && module.exports ? require("./press-run.js") : PullRun,
+   typeof module !== "undefined" && module.exports ? require("./missing-indigo.js") : MissingIndigo);
 if (typeof module !== "undefined" && module.exports) module.exports = BayLeaves;

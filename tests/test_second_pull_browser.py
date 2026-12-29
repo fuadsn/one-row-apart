@@ -743,3 +743,71 @@ def test_press_run_counts_batches_and_resumes_the_two_replacement_sheets(tmp_pat
             expect(receiver.locator("#run-pass")).to_have_value("back")
             assert receiver.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert not errors
+
+
+def test_inspect_missing_indigo_and_keep_the_orange_card(tmp_path, capsys):
+    pw = pytest.importorskip("playwright.sync_api", reason="the browser-test extra operates the inspection loupe")
+    scan = Path(__file__).resolve().parents[1] / "examples/missing-indigo.png"
+    assert main(["--no-browser"]) == 0
+    url = capsys.readouterr().out.splitlines()[1].split("  ", 1)[1]
+    with pw.sync_playwright() as driver:
+        with driver.chromium.launch(executable_path=shutil.which("chromium") or shutil.which("google-chrome")) as browser:
+            context = browser.new_context(offline=True, accept_downloads=True, viewport={"width": 1100, "height": 900})
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(url)
+            expect = pw.expect
+            page.get_by_role("button", name="Press run", exact=True).click()
+            page.get_by_role("button", name="Try missing ink").click()
+            readings = page.locator("#inspection-cards")
+            expect(readings.locator("strong")).to_have_text(["All marks match", "40,538 marks differ"])
+            expect(readings).to_contain_text("Ink 2 · Indigo · 40,538 missing · 0 extra")
+            leaves = readings.locator("canvas").last
+            page.get_by_label("Compare marks").select_option("1")
+            first = leaves.evaluate("c => c.toDataURL()")
+            page.get_by_label("Compare marks").select_option("2")
+            assert leaves.evaluate("c => c.toDataURL()") != first
+
+            # Sight the standalone PNG as a shop scan, using the scaled overview then the native loupe.
+            page.get_by_role("button", name="Remove uncounted pull").click()
+            page.locator("#production-file").set_input_files(scan)
+            expect(page.locator("#production-progress")).to_have_text("0 of 4 crosses marked")
+            expect(page.locator("#inspection-message")).to_be_empty()
+            page.locator("#production-zoom").select_option("6")
+            sheet, loupe = page.locator("#production-overview"), page.locator("#production-loupe")
+            for x, y in [(212.13, 279.305), (1287.97, 305.545), (1248.01, 1759.645), (172.17, 1733.405)]:
+                sheet.scroll_into_view_if_needed()
+                box = sheet.bounding_box()
+                u, v = round(box["x"] + x * box["width"] / 1480), round(box["y"] + y * box["height"] / 2040)
+                page.mouse.click(u, v)
+                aim_x, aim_y = (u - box["x"]) * 1480 / box["width"], (v - box["y"]) * 2040 / box["height"]
+                loupe.scroll_into_view_if_needed()
+                box = loupe.bounding_box()
+                page.mouse.click(round(box["x"] + box["width"] * (0.5 + (x - aim_x) * 6 / 330)),
+                                 round(box["y"] + box["height"] * (0.5 + (y - aim_y) * 6 / 220)))
+            expect(readings).to_be_visible()
+            expect(readings).to_contain_text("Ink 2 · Indigo · 40,538 missing · 0 extra")
+            with page.expect_download() as saved:
+                page.get_by_role("button", name="Save run", exact=True).click()
+            handoff = tmp_path / "check-this-sheet.pullrun"
+            saved.value.save_as(handoff)
+
+            receiver = context.new_page()
+            receiver.on("pageerror", lambda error: errors.append(str(error)))
+            receiver.goto(url)
+            receiver.get_by_role("button", name="Press run", exact=True).click()
+            receiver.locator("#run-file").set_input_files(handoff)
+            receiver.get_by_label("Decision for top card, Market Oranges").select_option("keep")
+            receiver.get_by_label("Decision for bottom card, Bay Leaves").select_option("reject")
+            receiver.get_by_role("button", name="Record both cards").click()
+            expect(receiver.locator("#run-cards figcaption span")).to_have_text(["20 / 20 accepted", "19 / 20 accepted · 1 still due"])
+            expect(receiver.locator("#run-rows td:last-child")).to_have_text(["1", "1", "1"])
+            expect(receiver.locator("#inspection-cards b")).to_have_text(["Kept", "Rejected"])
+            expect(receiver.locator("#count-cards")).to_be_hidden()
+            receiver.set_viewport_size({"width": 390, "height": 844})
+            assert receiver.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            receiver.get_by_role("button", name="Undo last batch").click()
+            expect(receiver.locator("#count-cards")).to_be_visible()
+            expect(receiver.locator("#run-cards figcaption span")).to_have_text(["19 / 20 accepted"] * 2)
+            assert not errors

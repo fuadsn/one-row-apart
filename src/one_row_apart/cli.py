@@ -82,14 +82,18 @@ def parser() -> argparse.ArgumentParser:
     layout.add_argument("--out", type=Path, required=True, help="destination PDF for the selected masters")
     run = commands.add_parser("press-run", help="start, tally or resume a two-card press run",
                               description="Read a shift handoff, or save a new run ticket with the approved sheet and its batch log.")
-    run.add_argument("source", metavar="FILE", type=Path, nargs="?",
-                     help="a saved .pullrun, or a .pullsheet with --order (default: Oranges & Leaves)")
+    run_source = run.add_mutually_exclusive_group()
+    run_source.add_argument("source", metavar="FILE", type=Path, nargs="?",
+                            help="a saved .pullrun, or a .pullsheet with --order (default: Oranges & Leaves)")
+    run_source.add_argument("--sample-inspection", action="store_true", help="inspect the pull missing Indigo from Bay Leaves")
     action = run.add_mutually_exclusive_group()
     action.add_argument("--order", type=int, metavar="COUNT", help="start an order for this many of each card")
     action.add_argument("--record", nargs=3, metavar=("PASS", "GOOD", "SPOILED"),
                         help="count a batch on front-1, front-2 or back")
+    action.add_argument("--decide", nargs=2, choices=["keep", "reject"], metavar=("TOP", "BOTTOM"),
+                        help="keep or reject each card on the attached pull in front-face order")
     run.add_argument("--note", help="leave a short shift note with the recorded batch")
-    run.add_argument("--out", type=Path, help="write a new .pullrun file (required with --order or --record)")
+    run.add_argument("--out", type=Path, help="write a new .pullrun file (required when recording counts)")
     register = commands.add_parser("register", help="read the press move from a marked test pull",
                                    description="Measure the shift of plate 2 using six points marked on a scanned pull.")
     register.add_argument("readings", type=Path, nargs="?", help="JSON from Save readings (default: the sample scan)")
@@ -201,7 +205,8 @@ def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
             return print_press_sheet(opts.sources, opts.out, sheet=opts.sheet, gutter=opts.gutter, margins=opts.margins,
                                      back=opts.back, turn=opts.turn, back_ink=opts.back_ink, credits=opts.credits)
         if opts.command == "press-run":
-            return press_run(opts.source, opts.out, opts.order, opts.record, opts.note)
+            return press_run(opts.source, opts.out, opts.order, opts.record, opts.note,
+                             sample_inspection=opts.sample_inspection, decisions=opts.decide)
         if opts.command == "register":
             return registration_report(opts.readings)
         if opts.command == "booth":
