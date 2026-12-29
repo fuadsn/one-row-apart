@@ -1,0 +1,13 @@
+{
+  "format": "second-pull-recipe",
+  "version": 1,
+  "firstInk": "Madder",
+  "secondInk": "Indigo",
+  "stockName": "Blue flax",
+  "colours": {
+    "stock": "#ccdfe2",
+    "first": "#ae6463",
+    "second": "#48697c",
+    "both": "#523e56"
+  }
+}

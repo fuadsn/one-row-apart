@@ -786,3 +786,77 @@ def test_inspect_a_pull_on_the_cli_and_print_the_same_approved_sheet(tmp_path, c
     assert waiting.read_bytes() == before
     assert main(["press-run", str(waiting), "--record", "back", "1", "0", "--out", str(sorted_run)]) == 2
     assert json.loads(sorted_run.read_bytes()) == ticket
+
+
+@needs_node
+def test_receive_the_master_files_byte_for_byte_and_order_a_separate_stock_run(tmp_path, monkeypatch, capsys):
+    sample = json.loads((ROOT / "examples/oranges-and-leaves.pullpack").read_bytes())
+    for side in ("drums", "back"):
+        stored = sample["masters"][side]
+        pdf = zlib.decompress(base64.b64decode(stored["deflate"], validate=True))
+        assert len(pdf) == stored["length"]
+        assert pdf == (ROOT / f"docs/oranges-and-leaves-{side}.pdf").read_bytes()
+
+    # The first printer used their own titles, credits and turn on this run.
+    ticket = sample["run"]
+    ticket["sheet"]["fronts"][0]["title"] = "March oranges"
+    ticket["sheet"]["reverse"]["turn"] = "long"
+    ticket["sheet"]["reverse"]["cards"][0]["credit"] = "Édition de mars"
+    sender, receiver = tmp_path / "first", tmp_path / "second"
+    sender.mkdir()
+    receiver.mkdir()
+    monkeypatch.chdir(sender)
+    original = Path("approved.pullrun")
+    original.write_text(json.dumps(ticket))
+    assert main(["press-sheet", str(original), "--out", "drums.pdf"]) == 0
+    assert main(["press-sheet", str(original), "--back", "--out", "back.pdf"]) == 0
+    assert main(["press-pack", str(original), "--reference-batch", "4", "--out", "march.pullpack"]) == 0
+    assert json.loads(original.read_text()) == ticket
+
+    shutil.copy("march.pullpack", receiver)
+    monkeypatch.chdir(receiver)
+    handoff = Path("march.pullpack")
+    before = handoff.read_bytes()
+    for flags, name in [([], "drums.pdf"), (["--back"], "back.pdf")]:
+        assert main(["press-sheet", str(handoff), *flags, "--out", name]) == 0
+        assert Path(name).read_bytes() == (sender / name).read_bytes()
+
+    stock = ROOT / "examples/madder-indigo-blue-flax.ink.json"
+    assert main(["press-run", str(handoff), "--order", "12", "--recipe", str(stock), "--out", "local.pullrun"]) == 0
+    capsys.readouterr()
+    assert main(["press-run", "local.pullrun", "--record", "front-1", "7", "1", "--out", "next.pullrun"]) == 0
+    report = capsys.readouterr().out
+    assert "20 of each accepted" in report and "March oranges   0 / 12 accepted" in report
+    assert "Madder then Indigo on Blue flax" in report and "7 good · 1 spoiled · 5 ready" in report
+    assert main(["press-sheet", "next.pullrun", "--out", "flax.pdf"]) == 0
+    local_drums = Path("flax.pdf").read_bytes()
+    assert b"Blue flax" in local_drums and b"Oat cover" not in local_drums
+    assert master_bitmaps(local_drums) == master_bitmaps(Path("drums.pdf").read_bytes())
+    assert main(["press-sheet", "next.pullrun", "--back", "--out", "flax-back.pdf"]) == 0
+    assert Path("flax-back.pdf").read_bytes().replace(b"Blue flax", b"Oat cover") == Path("back.pdf").read_bytes()
+    assert json.loads(Path("next.pullrun").read_text())["reference"] == json.loads(before)
+    assert handoff.read_bytes() == before
+
+
+@needs_node
+def test_an_invalid_shop_handoff_or_recipe_preserves_the_output(tmp_path, capsys):
+    sample = ROOT / "examples/oranges-and-leaves.pullpack"
+    output = tmp_path / "previous"
+    output.write_bytes(b"previous work")
+    broken = tmp_path / "damaged.pullpack"
+    file = json.loads(sample.read_bytes())
+    file["masters"]["back"]["deflate"] = "missing"
+    broken.write_text(json.dumps(file))
+    recipe = tmp_path / "bad.ink.json"
+    recipe.write_text("null")
+    for args in [
+        ["press-sheet", str(broken), "--back"],
+        ["press-sheet", str(sample), "--gutter", "10"],
+        ["press-run", str(sample), "--order", "2", "--recipe", str(recipe)],
+        ["press-run", str(sample), "--record", "back", "1", "0"],
+        ["press-pack", str(ROOT / "examples/oranges-and-leaves.pullrun")],
+    ]:
+        assert main([*args, "--out", str(output)]) == 2
+        assert capsys.readouterr().err and output.read_bytes() == b"previous work"
+    assert main(["press-pack", str(broken), "--out", str(broken)]) == 2
+    assert json.loads(broken.read_text()) == file

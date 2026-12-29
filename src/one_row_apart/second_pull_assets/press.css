@@ -286,6 +286,23 @@ select { padding: .46rem .55rem; background: #fffdf6; border: 1px solid var(--ru
 #run-handoff { margin-top: 1.25rem; border-top: 1px solid var(--rule); }
 #run-message:not(:empty) { margin-top: .8rem; font-size: .86rem; }
 #run-message[data-error=true] { color: #822e1c; }
+#shop-comparison { margin-top: 1rem; border-top: 1px solid var(--rule); }
+.shop-proofs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.5rem, 1.5vw, 1.2rem); }
+.shop-proofs figure {
+  display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0;
+  margin: 0; min-width: 0; overflow-wrap: anywhere;
+}
+.shop-proofs figcaption { display: grid; align-content: start; gap: .2rem; margin: .35rem 0 .65rem; }
+.shop-proofs figcaption strong { font: 600 1.2rem/1.3 var(--serif); }
+.shop-proofs figcaption span, .shop-proofs p { color: var(--muted); font-size: .82rem; }
+.shop-proofs figure p { margin-top: .4rem; font-variant-numeric: tabular-nums; }
+.shop-proofs canvas { border: 1px solid var(--rule); }
+.shop-patches { display: flex; width: 100%; height: .65rem; margin-top: .4rem; }
+.shop-patches span { flex: 1; box-shadow: inset 0 0 0 1px #3332; }
+.original-files { margin: 1rem 0 .3rem; }
+.original-files button, #reissue-order .scan-actions button { font-size: .82rem; padding: .45rem .65rem; }
+#reissue-order .scan-actions { margin: .65rem 0 1rem; }
+#pack-reference-label, #pack-run { margin-top: .6rem; }
 .inspection { border-top: 2px solid var(--dark); margin-top: 1.2rem; padding-top: .85rem; }
 #inspection-name, #production-progress { font: .76rem/1.5 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
 #inspection-name, #inspection-history { display: block; margin: .75rem 0 .35rem; }

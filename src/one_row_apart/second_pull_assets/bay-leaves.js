@@ -2,7 +2,7 @@
 
 // A cut-paper bay sprig over a Madder sun. Each leaf runs from its stem
 // to its tip in millimetres, with a curved rib and four pairs of cut veins.
-const BayLeaves = ((edition, plates, orangeSlice, sheet, runs, missingIndigo) => {
+const BayLeaves = ((edition, plates, orangeSlice, sheet, runs, missingIndigo, acceptedPull) => {
   const leaves = [
     [40, 76, 22, 39, 8, -3], [46, 71, 83, 85, 8, 2.5],
     [56, 64, 45, 22, 9, -2], [67, 57, 110, 67, 9, 3],
@@ -76,11 +76,21 @@ const BayLeaves = ((edition, plates, orangeSlice, sheet, runs, missingIndigo) =>
     run.ticket = runs.attach(run.ticket, missingIndigo);
     return run;
   }
-  return {open, sampleSheet, sampleRun, inspectionRun};
+  async function finishedRun() {
+    const run = await sampleAtBack();
+    run.ticket = runs.record(run.ticket, {pass: "back", good: 19, spoiled: 0, note: "Keep the last sheet for the other shop."});
+    run.ticket = runs.attach(run.ticket, acceptedPull);
+    run.ticket = runs.decide(run, [true, true]);
+    return run;
+  }
+  const blueFlax = {format: "second-pull-recipe", version: 1, firstInk: "Madder", secondInk: "Indigo",
+    stockName: "Blue flax", colours: {stock: "#ccdfe2", first: "#ae6463", second: "#48697c", both: "#523e56"}};
+  return {open, sampleSheet, sampleRun, inspectionRun, finishedRun, blueFlax};
 })(typeof module !== "undefined" && module.exports ? require("./edition.js") : PullEdition,
    typeof module !== "undefined" && module.exports ? require("./separation.js") : SpotPlates,
    typeof module !== "undefined" && module.exports ? require("./orange-slice.js") : OrangeSlice,
    typeof module !== "undefined" && module.exports ? require("./press-sheet.js") : PullSheet,
    typeof module !== "undefined" && module.exports ? require("./press-run.js") : PullRun,
-   typeof module !== "undefined" && module.exports ? require("./missing-indigo.js") : MissingIndigo);
+   typeof module !== "undefined" && module.exports ? require("./missing-indigo.js") : MissingIndigo,
+   typeof module !== "undefined" && module.exports ? require("./accepted-pull.js") : AcceptedPull);
 if (typeof module !== "undefined" && module.exports) module.exports = BayLeaves;

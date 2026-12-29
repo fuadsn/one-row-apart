@@ -4,6 +4,7 @@
 
 ### Second Pull · 2026-12-29
 
+- Pack the approved masters and accepted pull so a second shop can proof its own paper and count a separate run. (steered by: codex)
 - Inspect a scanned sheet one ink at a time, keep the good postcard and put its spoiled neighbour back on order. (steered by: codex)
 - Count good and spoiled sheets on each pass and hand the next shift the approved artwork, accepted card counts and replacement sheets still due. (steered by: codex)
 - Give each postcard its own credit and address lines, turn the sheet on either edge, and print both backs on one drum. (steered by: codex)

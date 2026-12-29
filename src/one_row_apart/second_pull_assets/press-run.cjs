@@ -32,9 +32,25 @@ async function pullReport({sheet, ticket}) {
 }
 
 async function main() {
-  const {source, order, batch, save, keep, sampleInspection} = JSON.parse(fs.readFileSync(0, "utf8"));
+  const {source, order, batch, save, keep, sampleInspection, pack, referenceBatch, recipe} = JSON.parse(fs.readFileSync(0, "utf8"));
+  if (pack) {
+    const run = source === undefined ? await sample.finishedRun() : await runs.open(source);
+    const file = await runs.pack(run, referenceBatch);
+    const name = file.run.batches[file.referenceBatch - 1].pull.name;
+    process.stdout.write(JSON.stringify({file: JSON.stringify(file),
+      report: "Second Pull · Shop package\n" + runs.stockLine(run.sheet) +
+        "\n" + file.run.quantity + " of each card accepted · Reference pull from batch " + file.referenceBatch + " · " + name}));
+    return;
+  }
   let run;
-  if (order !== undefined) {
+  if (source?.format === "second-pull-package") {
+    const original = await runs.openPackage(source);
+    if (order === undefined && (batch || keep)) throw new Error("Start a reissue with --order before recording local sheets.");
+    const stock = recipe === undefined ? original.sheet.fronts[0].job.settings.recipe : recipe;
+    run = order === undefined ? original : runs.reissue(original, stock, order);
+  } else if (recipe !== undefined) {
+    throw new Error("Use a finished shop package with --order and --recipe to start a reissue.");
+  } else if (order !== undefined) {
     const sheet = source === undefined ? await sample.sampleSheet() : await sheets.decode(source);
     run = await runs.create(sheet, order);
   } else if (sampleInspection) {
@@ -46,9 +62,13 @@ async function main() {
   if (keep) run.ticket = runs.decide(run, keep);
   const {sheet, ticket} = run, {rows, cards, split, remaining} = runs.tally(ticket);
   const labels = runs.passLabels(sheet);
-  const report = ["Second Pull · Press run", runs.stockLine(sheet) + " (" + sheets.turns[sheet.pass.turn] + ")", ...sheet.fronts.map(({job}, i) =>
+  const original = run.reference;
+  const report = [original ? "Second Pull · Reissue" : "Second Pull · Press run"];
+  if (original) report.push("Original · " + runs.stockLine(original.sheet),
+    original.ticket.quantity + " of each accepted · " + original.pull.name);
+  report.push(runs.stockLine(sheet) + " (" + sheets.turns[sheet.pass.turn] + ")", ...sheet.fronts.map(({job}, i) =>
     job.title + "   " + cards[i].accepted + " / " + ticket.quantity + " accepted" +
-    (split ? " · " + cards[i].due + " still due" : "") + (cards[i].spare ? " · " + cards[i].spare + " spare" : ""))];
+    (split ? " · " + cards[i].due + " still due" : "") + (cards[i].spare ? " · " + cards[i].spare + " spare" : "")));
   for (const [i, row] of rows.entries()) {
     report.push(labels[i] + "   " + row.good + " good · " + (i === 2 && split ? split + " split · " : "") +
       row.spoiled + " spoiled · " + row.ready + " ready · " + row.due + " still due");

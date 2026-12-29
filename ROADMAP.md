@@ -60,6 +60,12 @@ Each twice-daily run ships the first unfinished step through the same print tabl
 
 ## 10. Reissue an approved edition at a second shop
 
-Package the approved front and back masters, measured recipe, accepted scan and finished run together. A receiving printer can use that pull as a reference, substitute a local stock recipe, and issue a new run alongside the original.
+**Done · 29 December 2026.** Pack the approved drum and back PDFs with the measured recipe, finished run and a scan with both cards kept. The receiving shop can print those files, proof the same marks on its own stock and keep a separate batch log. The sample puts Blue flax beside the signed Oat cover pull. [Try the second shop](README.md#reissue-an-edition-at-a-second-shop)
 
 **Acceptance** — At a second offline laptop, reproduce the approved master files byte for byte, then start a reissue on different stock with its own sheet count and its proof beside the first shop’s accepted pull.
+
+## 11. Check the back registration before cutting
+
+Scan both faces of one finished sheet. Use the paper edges and the saved turn to line up the two faces, then check where the back crosses land against the front cuts.
+
+**Acceptance** — On a short-edge sample with the back printed 2 mm low as seen from the back, measure the error within 0.2 mm and show the operator which way to move the back pass.

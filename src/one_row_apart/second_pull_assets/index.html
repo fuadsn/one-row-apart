@@ -17,10 +17,12 @@
   <script defer src="card-back.js"></script>
   <script defer src="press-sheet.js"></script>
   <script defer src="inspection.js"></script>
+  <script defer src="shop-package.js"></script>
   <script defer src="press-run.js"></script>
   <script defer src="market-oranges.js"></script>
   <script defer src="orange-slice.js"></script>
   <script defer src="missing-indigo.js"></script>
+  <script defer src="accepted-pull.js"></script>
   <script defer src="bay-leaves.js"></script>
   <script defer src="plum-branch.js"></script>
   <script defer src="signed-plum.js"></script>
@@ -36,6 +38,7 @@
   <script defer src="trap-bench.js"></script>
   <script defer src="sheet-bench.js"></script>
   <script defer src="inspection-bench.js"></script>
+  <script defer src="reissue-bench.js"></script>
   <script defer src="run-bench.js"></script>
   <script defer src="table.js"></script>
 </head>
@@ -311,9 +314,44 @@
             <button id="sample-inspection" type="button">Try missing ink</button>
             <button id="open-run" type="button">Open run…</button>
             <input id="run-file" type="file" accept=".pullrun,.json,application/json" hidden>
+            <button id="open-package" type="button">Open shop package…</button>
+            <button id="sample-package" type="button">Try second shop</button>
+            <input id="package-file" type="file" accept=".pullpack,.json,application/json" hidden>
           </div>
         </header>
         <p id="run-stock" class="hint"></p>
+        <section id="shop-comparison" aria-labelledby="shop-title" hidden>
+          <div class="sheet-proof-tools">
+            <h3 id="shop-title">Compare the impressions</h3>
+            <label>Card to compare <select id="compare-front"></select></label>
+          </div>
+          <div class="shop-proofs">
+            <figure>
+              <figcaption><strong>Accepted pull</strong><span id="original-stock"></span></figcaption>
+              <canvas id="accepted-proof" role="img" aria-label="First shop’s aligned scan"></canvas>
+              <div class="shop-patches" id="original-patches"></div>
+              <p id="original-count"></p>
+            </figure>
+            <figure>
+              <figcaption><strong>Local proof</strong><span id="local-stock"></span></figcaption>
+              <canvas id="local-proof" role="img" aria-label="Approved marks on the receiving shop’s stock"></canvas>
+              <div class="shop-patches" id="local-patches"></div>
+              <p id="local-count" aria-live="polite"></p>
+            </figure>
+          </div>
+          <details class="original-files">
+            <summary>Original masters and finished run</summary>
+            <p id="original-summary" class="hint"></p>
+            <div class="scan-actions">
+              <button type="button" id="original-drums">Approved drum PDF</button>
+              <button type="button" id="original-back">Approved back PDF</button>
+              <button type="button" id="original-recipe">Save original recipe</button>
+              <button type="button" id="original-scan">Save reference scan</button>
+              <button type="button" id="original-run">Save finished run</button>
+              <button type="button" id="original-package">Save original package</button>
+            </div>
+          </details>
+        </section>
         <div id="run-cards" hidden>
           <figure><canvas aria-label="Top front proof" role="img"></canvas><figcaption><strong></strong><span></span></figcaption></figure>
           <figure><canvas aria-label="Bottom front proof" role="img"></canvas><figcaption><strong></strong><span></span></figcaption></figure>
@@ -520,6 +558,20 @@
         <p id="sheet-message" role="status"></p>
       </section>
       <section id="run-controls" hidden aria-label="Press run settings">
+        <form id="reissue-order" hidden>
+          <fieldset id="reissue-fields">
+            <legend>Reissue this edition</legend>
+            <p class="hint">Use the original inks and paper, or open the four patch readings from a strip printed at your shop.</p>
+            <div class="scan-actions">
+              <button type="button" id="open-local-recipe">Open local recipe…</button>
+              <button type="button" id="try-blue-flax">Try Blue flax</button>
+              <button type="button" id="use-original-stock">Use original stock</button>
+              <input id="local-recipe-file" type="file" accept=".json,application/json" hidden>
+            </div>
+            <label>Local quantity of each card <input id="reissue-quantity" type="number" min="1" step="1" value="12" required></label>
+            <button class="primary" type="submit">Start reissue</button>
+          </fieldset>
+        </form>
         <form id="run-order">
           <fieldset>
             <legend>Start an order</legend>
@@ -549,6 +601,12 @@
               <button id="run-drums" type="button">Download drum masters</button>
               <button id="run-back" type="button">Download back master</button>
             </div>
+          </details>
+          <details id="pack-run-tools">
+            <summary>Pack for a second shop</summary>
+            <p id="pack-help" class="hint"></p>
+            <label id="pack-reference-label" hidden>Accepted reference sheet <select id="pack-reference"></select></label>
+            <button type="button" id="pack-run" disabled>Save shop package</button>
           </details>
           <button id="new-run" type="button">New order on this sheet</button>
         </div>

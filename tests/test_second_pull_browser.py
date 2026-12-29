@@ -811,3 +811,78 @@ def test_inspect_missing_indigo_and_keep_the_orange_card(tmp_path, capsys):
             expect(receiver.locator("#count-cards")).to_be_visible()
             expect(receiver.locator("#run-cards figcaption span")).to_have_text(["19 / 20 accepted"] * 2)
             assert not errors
+
+
+def test_pack_the_signed_sheet_and_compare_a_separate_reissue_at_an_offline_table(tmp_path, capsys):
+    pw = pytest.importorskip("playwright.sync_api", reason="the browser-test extra operates both print tables")
+    assert main(["--no-browser"]) == 0
+    url = capsys.readouterr().out.splitlines()[1].split("  ", 1)[1]
+    root = Path(__file__).resolve().parents[1]
+    errors = []
+
+    def open_table(browser):
+        context = browser.new_context(offline=True, accept_downloads=True, viewport={"width": 1100, "height": 900})
+        page = context.new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(url)
+        page.get_by_role("button", name="Press run", exact=True).click()
+        return page
+
+    def save(page, button, filename):
+        with page.expect_download() as saved:
+            page.get_by_role("button", name=button, exact=True).click()
+        path = tmp_path / filename
+        saved.value.save_as(path)
+        return path
+
+    with pw.sync_playwright() as driver:
+        with driver.chromium.launch(executable_path=shutil.which("chromium") or shutil.which("google-chrome")) as browser:
+            expect = pw.expect
+            sender = open_table(browser)
+            sender.get_by_role("button", name="Try second shop").click()
+            sender.get_by_text("Original masters and finished run", exact=True).click()
+            finished = save(sender, "Save finished run", "approved.pullrun")
+            sender.locator("#run-file").set_input_files(finished)
+            sender.get_by_text("Pack for a second shop", exact=True).click()
+            expect(sender.get_by_label("Accepted reference sheet")).to_have_value("4")
+            package = save(sender, "Save shop package", "handoff.pullpack")
+            sender.context.close()
+
+            receiver = open_table(browser)
+            receiver.locator("#package-file").set_input_files(package)
+            receiver.get_by_text("Original masters and finished run", exact=True).click()
+            for button, name in [("Approved drum PDF", "drums"), ("Approved back PDF", "back")]:
+                assert save(receiver, button, name + ".pdf").read_bytes() == (root / f"docs/oranges-and-leaves-{name}.pdf").read_bytes()
+            stock = save(receiver, "Save original recipe", "original.ink.json")
+            assert json.loads(stock.read_bytes()) == json.loads((root / "examples/madder-indigo-oat.ink.json").read_bytes())
+            reference = save(receiver, "Save reference scan", "accepted.png").read_bytes()
+            assert reference[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II", reference[16:24]) == (840, 1188)
+            receiver.get_by_label("Card to compare").select_option(label="Bay Leaves")
+            scan = receiver.locator("#accepted-proof").evaluate("c => c.toDataURL()")
+            receiver.locator("#local-recipe-file").set_input_files(root / "examples/madder-indigo-blue-flax.ink.json")
+            expect(receiver.locator("#local-stock")).to_have_text("Madder then Indigo on Blue flax")
+            proof = receiver.locator("#local-proof").evaluate("c => c.toDataURL()")
+            colour = receiver.locator("#local-proof").evaluate("c => Array.from(c.getContext('2d').getImageData(0, 0, 1, 1).data)")
+            assert colour == [204, 223, 226, 255] and proof != scan
+            receiver.get_by_label("Local quantity of each card").fill("7")
+            receiver.get_by_role("button", name="Start reissue", exact=True).click()
+            expect(receiver.locator("#local-count")).to_have_text("0 / 7 accepted")
+            expect(receiver.locator("#original-count")).to_have_text("20 / 20 accepted")
+            for stage in ["front-1", "front-2", "back"]:
+                receiver.locator("#run-pass").select_option(stage)
+                receiver.get_by_label("Good sheets").fill("2")
+                receiver.get_by_role("button", name="Record batch", exact=True).click()
+            expect(receiver.locator("#local-count")).to_have_text("2 / 7 accepted")
+            local = save(receiver, "Save run", "local.pullrun")
+            receiver.context.close()
+
+            resumed = open_table(browser)
+            resumed.locator("#run-file").set_input_files(local)
+            resumed.get_by_label("Card to compare").select_option(label="Bay Leaves")
+            expect(resumed.locator("#local-count")).to_have_text("2 / 7 accepted")
+            expect(resumed.locator("#original-count")).to_have_text("20 / 20 accepted")
+            assert resumed.locator("#accepted-proof").evaluate("c => c.toDataURL()") == scan
+            assert resumed.locator("#local-proof").evaluate("c => c.toDataURL()") == proof
+            resumed.set_viewport_size({"width": 390, "height": 844})
+            assert resumed.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert not errors

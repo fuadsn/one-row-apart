@@ -10,6 +10,8 @@ from .local_print import render_pdf, write_atomic
 
 
 RUN_LIMIT = 32 * 1024 * 1024
+PACKAGE_LIMIT = 33 * 1024 * 1024
+REISSUE_LIMIT = RUN_LIMIT + PACKAGE_LIMIT
 
 
 def registration_report(readings: Path | None) -> int:
@@ -53,6 +55,14 @@ def _read_input(path: Path, output: Path | None, key: str, limit: int, descripti
         raise ValueError(f"Open a readable Second Pull {key}.") from exc
 
 
+def _press_source(path: Path, output: Path | None, *, sheet: bool = False):
+    if path.suffix.lower() == ".pullpack":
+        return _read_input(path, output, "package", PACKAGE_LIMIT, "shop package of at most 33 MiB")
+    if sheet and path.suffix.lower() != ".pullrun":
+        return _read_input(path, output, "sheet", 5 * 1024 * 1024, "press sheet of at most 5 MiB")
+    return _read_input(path, output, "run", REISSUE_LIMIT, "press run and reference of at most 65 MiB")
+
+
 def print_press_sheet(sources: list[Path], output: Path, *, sheet: str | None = None,
                       gutter: float | None = None, margins: list[float] | None = None,
                       back: bool = False, turn: str | None = None, back_ink: int | None = None,
@@ -69,10 +79,7 @@ def print_press_sheet(sources: list[Path], output: Path, *, sheet: str | None = 
                 raise ValueError("Use --back to print with a sheet turn, back ink or custom credits.")
             request[key] = value
     if len(sources) == 1:
-        if sources[0].suffix.lower() == ".pullrun":
-            request["saved"] = _read_input(sources[0], output, "run", RUN_LIMIT, "press run of at most 32 MiB")
-        else:
-            request["saved"] = _read_input(sources[0], output, "sheet", 5 * 1024 * 1024, "press sheet of at most 5 MiB")
+        request["saved"] = _press_source(sources[0], output, sheet=True)
     elif sources:
         request["editions"] = [_read_input(path, output, "edition", 2 * 1024 * 1024, "edition of at most 2 MiB")
                                for path in sources]
@@ -95,38 +102,10 @@ def print_press_sheet(sources: list[Path], output: Path, *, sheet: str | None = 
     return 0
 
 
-def press_run(source: Path | None, output: Path | None, order: int | None,
-              record: list[str] | None, note: str | None, *, sample_inspection: bool = False,
-              decisions: list[str] | None = None) -> int:
+def _run_command(request: dict, output: Path | None, label: str) -> int:
     node = shutil.which("node")
     if node is None:
-        raise ValueError("The press-run command needs Node.js 18+. Open one-row-apart press to work at the table.")
-    if (order is not None or record or decisions) and output is None:
-        raise ValueError("Give --out FILE.pullrun to save the new counts.")
-    if note is not None and not record:
-        raise ValueError("Use --record to leave a shift note with a batch.")
-    if sample_inspection and order is not None:
-        raise ValueError("The inspection sample already has an order for 20 of each card.")
-    request = {"save": output is not None, "sampleInspection": sample_inspection}
-    if decisions is not None:
-        if len(decisions) != 2 or any(choice not in ("keep", "reject") for choice in decisions):
-            raise ValueError("Choose keep or reject for the top card and the bottom card.")
-        request["keep"] = [choice == "keep" for choice in decisions]
-    if order is not None:
-        request["order"] = order
-    if source is not None:
-        if order is not None:
-            request["source"] = _read_input(source, output, "sheet", 5 * 1024 * 1024, "press sheet of at most 5 MiB")
-        else:
-            request["source"] = _read_input(source, output, "run", RUN_LIMIT, "press run of at most 32 MiB")
-    if record:
-        try:
-            good, spoiled = int(record[1]), int(record[2])
-        except ValueError as exc:
-            raise ValueError("Give whole numbers for the good and spoiled sheet counts.") from exc
-        request["batch"] = {"pass": record[0], "good": good, "spoiled": spoiled}
-        if note:
-            request["batch"]["note"] = note
+        raise ValueError("This command needs Node.js 18+. Open one-row-apart press to work at the table.")
     script = Path(__file__).with_name("second_pull_assets") / "press-run.cjs"
     result = subprocess.run([node, str(script)], input=json.dumps(request).encode(), capture_output=True)
     if result.returncode:
@@ -136,8 +115,50 @@ def press_run(source: Path | None, output: Path | None, order: int | None,
         write_atomic(output, response["file"].encode())
     print(response["report"])
     if output is not None:
-        print(f"Saved run  {output}")
+        print(f"{label}  {output}")
     return 0
+
+
+def press_pack(source: Path | None, output: Path, reference_batch: int | None) -> int:
+    request = {"pack": True}
+    if source is not None:
+        request["source"] = _press_source(source, output)
+    if reference_batch is not None:
+        request["referenceBatch"] = reference_batch
+    return _run_command(request, output, "Saved package")
+
+
+def press_run(source: Path | None, output: Path | None, order: int | None,
+              record: list[str] | None, note: str | None, *, sample_inspection: bool = False,
+              decisions: list[str] | None = None, recipe: Path | None = None) -> int:
+    if (order is not None or record or decisions) and output is None:
+        raise ValueError("Give --out FILE.pullrun to save the new counts.")
+    if note is not None and not record:
+        raise ValueError("Use --record to leave a shift note with a batch.")
+    if sample_inspection and order is not None:
+        raise ValueError("The inspection sample already has an order for 20 of each card.")
+    request = {"save": output is not None, "sampleInspection": sample_inspection}
+    if recipe is not None:
+        if order is None or source is None:
+            raise ValueError("Use --recipe with a shop package and --order to start a reissue.")
+        request["recipe"] = _read_input(recipe, output, "recipe", 8192, "ink recipe of at most 8 KiB")
+    if decisions is not None:
+        if len(decisions) != 2 or any(choice not in ("keep", "reject") for choice in decisions):
+            raise ValueError("Choose keep or reject for the top card and the bottom card.")
+        request["keep"] = [choice == "keep" for choice in decisions]
+    if order is not None:
+        request["order"] = order
+    if source is not None:
+        request["source"] = _press_source(source, output, sheet=order is not None)
+    if record:
+        try:
+            good, spoiled = int(record[1]), int(record[2])
+        except ValueError as exc:
+            raise ValueError("Give whole numbers for the good and spoiled sheet counts.") from exc
+        request["batch"] = {"pass": record[0], "good": good, "spoiled": spoiled}
+        if note:
+            request["batch"]["note"] = note
+    return _run_command(request, output, "Saved run")
 
 
 def print_plates(edition: Path | None, output: Path, recipe: Path | None = None, *,

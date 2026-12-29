@@ -19,7 +19,7 @@ from .owner_response import ACTION_LABELS, attach_responses, display_response, l
 from .reader import InputError, replay
 from .review import review_branch
 from .search import DEFAULT_TOKENS, MAX_ATTEMPTS, MAX_TOKENS, MISS, search, search_request
-from .second_pull import press_run, print_ink_strip, print_plates, print_press_sheet, registration_report
+from .second_pull import press_pack, press_run, print_ink_strip, print_plates, print_press_sheet, registration_report
 from .studio import serve
 from .suite import check_suite
 from .table_relay import open_board
@@ -69,7 +69,7 @@ def parser() -> argparse.ArgumentParser:
     layout = commands.add_parser("press-sheet", help="print two postcard fronts or their one-ink backs",
                                  description="Print the two front masters or turn the sheet for a one-ink back pass.")
     layout.add_argument("sources", metavar="FILE", nargs="*", type=Path,
-                        help="two .pull editions (top, bottom), a .pullsheet or a .pullrun (default: Oranges & Leaves sample)")
+                        help="two .pull fronts, a .pullsheet, a .pullrun or the archived PDFs in a .pullpack")
     layout.add_argument("--sheet", choices=["a4", "letter"], help="paper size (new sheets default to A4)")
     layout.add_argument("--gutter", type=float, metavar="MM", help="gap between the trimmed cards (default: 8 mm)")
     layout.add_argument("--margins", nargs=4, type=float, metavar=("TOP", "RIGHT", "BOTTOM", "LEFT"),
@@ -84,7 +84,7 @@ def parser() -> argparse.ArgumentParser:
                               description="Read a shift handoff, or save a new run ticket with the approved sheet and its batch log.")
     run_source = run.add_mutually_exclusive_group()
     run_source.add_argument("source", metavar="FILE", type=Path, nargs="?",
-                            help="a saved .pullrun, or a .pullsheet with --order (default: Oranges & Leaves)")
+                            help="a saved .pullrun, .pullsheet with --order, or a .pullpack for reissue (default: Oranges & Leaves)")
     run_source.add_argument("--sample-inspection", action="store_true", help="inspect the pull missing Indigo from Bay Leaves")
     action = run.add_mutually_exclusive_group()
     action.add_argument("--order", type=int, metavar="COUNT", help="start an order for this many of each card")
@@ -93,7 +93,12 @@ def parser() -> argparse.ArgumentParser:
     action.add_argument("--decide", nargs=2, choices=["keep", "reject"], metavar=("TOP", "BOTTOM"),
                         help="keep or reject each card on the attached pull in front-face order")
     run.add_argument("--note", help="leave a short shift note with the recorded batch")
+    run.add_argument("--recipe", type=Path, help="use this local .ink.json with a shop package and --order")
     run.add_argument("--out", type=Path, help="write a new .pullrun file (required when recording counts)")
+    pack = commands.add_parser("press-pack", help="pack a finished run and its accepted pull for another shop")
+    pack.add_argument("source", metavar="RUN", type=Path, nargs="?", help="finished .pullrun (default: accepted Oranges & Leaves)")
+    pack.add_argument("--reference-batch", type=int, metavar="N", help="batch number of the reference pull (default: last with both cards kept)")
+    pack.add_argument("--out", type=Path, required=True, help="destination .pullpack with the original master PDFs")
     register = commands.add_parser("register", help="read the press move from a marked test pull",
                                    description="Measure the shift of plate 2 using six points marked on a scanned pull.")
     register.add_argument("readings", type=Path, nargs="?", help="JSON from Save readings (default: the sample scan)")
@@ -206,7 +211,9 @@ def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
                                      back=opts.back, turn=opts.turn, back_ink=opts.back_ink, credits=opts.credits)
         if opts.command == "press-run":
             return press_run(opts.source, opts.out, opts.order, opts.record, opts.note,
-                             sample_inspection=opts.sample_inspection, decisions=opts.decide)
+                             sample_inspection=opts.sample_inspection, decisions=opts.decide, recipe=opts.recipe)
+        if opts.command == "press-pack":
+            return press_pack(opts.source, opts.out, opts.reference_batch)
         if opts.command == "register":
             return registration_report(opts.readings)
         if opts.command == "booth":

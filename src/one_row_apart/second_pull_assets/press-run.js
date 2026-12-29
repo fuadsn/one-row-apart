@@ -1,8 +1,9 @@
 "use strict";
 
-const PullRun = ((sheets, recipes, inspection) => {
+const PullRun = ((sheets, recipes, inspection, packages) => {
   const passes = Object.freeze(["front-1", "front-2", "back"]);
   const FILE_LIMIT = 32 * 1024 * 1024;
+  const REISSUE_LIMIT = FILE_LIMIT + packages.FILE_LIMIT;
 
   function approvedSheet({fronts, layout, pass}) {
     sheets.checkPair(fronts);
@@ -27,7 +28,7 @@ const PullRun = ((sheets, recipes, inspection) => {
   }
 
   function inspectedCounts(batch, version) {
-    if (version !== 2 || batch.pass !== "back" || batch.good !== undefined || batch.spoiled !== undefined ||
+    if (![2, 3].includes(version) || batch.pass !== "back" || batch.good !== undefined || batch.spoiled !== undefined ||
         !Array.isArray(batch.keep) || batch.keep.length !== 2 || !batch.keep.every(value => typeof value === "boolean")) {
       throw new Error("Choose keep or reject for each card on one finished sheet.");
     }
@@ -76,7 +77,7 @@ const PullRun = ((sheets, recipes, inspection) => {
       rows[0].ready = quantity - Math.min(quantity, ...kept) - rows[1].ready - rows[2].ready;
     }
     if (pendingPull !== undefined) {
-      if (version !== 2) throw new Error("An attached pull needs a version 2 press run.");
+      if (![2, 3].includes(version)) throw new Error("An attached pull needs a version 2 or 3 press run.");
       if (Math.min(...kept) >= quantity) throw new Error("The order is filled. Start a new order to attach another pull.");
       inspection.check(pendingPull);
     }
@@ -107,7 +108,7 @@ const PullRun = ((sheets, recipes, inspection) => {
   function attach(ticket, pull) {
     if (ticket.pendingPull) throw new Error("Finish the attached pull or remove it before attaching another sheet.");
     inspection.check(pull);
-    return checked({...ticket, version: 2, pendingPull: pull});
+    return checked({...ticket, version: ticket.version === 3 ? 3 : 2, pendingPull: pull});
   }
 
   function placeCrosses(ticket, crosses) {
@@ -148,11 +149,20 @@ const PullRun = ((sheets, recipes, inspection) => {
   }
 
   async function open(ticket) {
-    if (ticket?.format !== "second-pull-run" || ![1, 2].includes(ticket.version)) {
+    if (ticket?.format !== "second-pull-run" || ![1, 2, 3].includes(ticket.version)) {
       throw new Error("Open a Second Pull .pullrun saved at the press.");
     }
     tally(ticket);
-    const sheet = approvedSheet(await sheets.decode(ticket.sheet));
+    serialize(ticket);
+    let sheet, reference;
+    if (ticket.version === 3 && ticket.reference !== undefined) {
+      if (ticket.sheet !== undefined) throw new Error("A reissue takes its approved sheet from the shop package.");
+      reference = await openPackage(ticket.reference);
+      sheet = reference.sheet;
+    } else {
+      sheet = approvedSheet(await sheets.decode(ticket.sheet));
+    }
+    if (ticket.version === 3) sheet = packages.onStock(sheet, ticket.recipe);
     for (const {pull} of ticket.batches) {
       if (pull) {
         inspection.alignment(sheet, pull);
@@ -160,18 +170,57 @@ const PullRun = ((sheets, recipes, inspection) => {
       }
     }
     if (ticket.pendingPull) await inspection.pixels(ticket.pendingPull);
-    return {sheet, ticket};
+    return reference ? {sheet, ticket, reference} : {sheet, ticket};
+  }
+
+  // Keep the separation source once per package. A second shop that finishes
+  // and packs its own run passes on its stock, counts and scan in a flat file.
+  function standalone(ticket) {
+    if (ticket.version !== 3 || !ticket.reference) return ticket;
+    const {reference, ...log} = ticket;
+    return {...log, sheet: reference.run?.sheet};
+  }
+
+  async function pack(run, number) {
+    const referenceBatch = packages.referenceBatch(run, tally(run.ticket), number);
+    const ticket = standalone(run.ticket);
+    serialize(ticket);
+    return {format: "second-pull-package", version: 1, run: structuredClone(ticket),
+      referenceBatch, masters: await packages.masters(run.sheet)};
+  }
+
+  async function openPackage(file) {
+    if (file?.format !== "second-pull-package" || file.version !== 1 || !file.run?.sheet ||
+        file.run.reference !== undefined || !Number.isSafeInteger(file.referenceBatch)) {
+      throw new Error("Open a Second Pull shop package with a finished run and a reference batch.");
+    }
+    if (new Blob([JSON.stringify(file)]).size > packages.FILE_LIMIT) throw new Error("Choose a shop package of at most 33 MiB.");
+    const run = await open(file.run);
+    const number = packages.referenceBatch(run, tally(run.ticket), file.referenceBatch);
+    return {...run, file, pull: run.ticket.batches[number - 1].pull, masters: await packages.readMasters(file.masters)};
+  }
+
+  function reissue(reference, recipe, quantity) {
+    const sheet = packages.onStock(reference.sheet, recipe);
+    const ticket = {format: "second-pull-run", version: 3, reference: reference.file,
+      recipe: sheet.fronts[0].job.settings.recipe, quantity, batches: []};
+    return {sheet, ticket: checked(ticket), reference};
   }
 
   function serialize(ticket) {
     const json = JSON.stringify(ticket);
-    if (new Blob([json]).size > FILE_LIMIT) throw new Error("The run file exceeds 32 MiB. Use a smaller production scan.");
+    const linked = ticket.version === 3 && ticket.reference;
+    if (new Blob([json]).size > (linked ? REISSUE_LIMIT : FILE_LIMIT) ||
+        linked && new Blob([JSON.stringify(standalone(ticket))]).size > FILE_LIMIT) {
+      throw new Error("The run exceeds 32 MiB plus its original shop package. Use a smaller production scan.");
+    }
     return json;
   }
 
-  return {passes, FILE_LIMIT, approvedSheet, passLabels, stockLine, tally, record, attach, placeCrosses, detach,
-    decide, undo, create, open, serialize};
+  return {passes, FILE_LIMIT, REISSUE_LIMIT, approvedSheet, passLabels, stockLine, tally, record, attach, placeCrosses, detach,
+    decide, undo, create, open, serialize, pack, openPackage, reissue};
 })(typeof module !== "undefined" && module.exports ? require("./press-sheet.js") : PullSheet,
    typeof module !== "undefined" && module.exports ? require("./ink-recipe.js") : PullRecipe,
-   typeof module !== "undefined" && module.exports ? require("./inspection.js") : PullInspection);
+   typeof module !== "undefined" && module.exports ? require("./inspection.js") : PullInspection,
+   typeof module !== "undefined" && module.exports ? require("./shop-package.js") : PullPackage);
 if (typeof module !== "undefined" && module.exports) module.exports = PullRun;

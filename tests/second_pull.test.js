@@ -24,6 +24,7 @@ const bay = require("../src/one_row_apart/second_pull_assets/bay-leaves.js");
 const runs = require("../src/one_row_apart/second_pull_assets/press-run.js");
 const inspection = require("../src/one_row_apart/second_pull_assets/inspection.js");
 const missingIndigo = require("../src/one_row_apart/second_pull_assets/missing-indigo.js");
+const packages = require("../src/one_row_apart/second_pull_assets/shop-package.js");
 
 function imageJob(paint, settings = edition.defaults) {
   const width = 600;
@@ -965,4 +966,88 @@ test("resume partial cross readings, reject bad alignment and refuse damaged or 
   }
   await assert.rejects(runs.open({...sorted, version: 1}));
   assert.equal(runs.tally(runs.detach(ticket)).rows[2].ready, 1);
+});
+
+test("reopen a finished shop package, print the approved bytes and proof the same marks on local stock", async () => {
+  const original = await bay.finishedRun(), before = runs.serialize(original.ticket);
+  const {fronts, layout, pass} = original.sheet;
+  const drums = sheet.pdf(fronts, layout), back = sheet.backPdf(fronts, layout, pass);
+  const posted = JSON.stringify(await runs.pack(original));
+  const received = await runs.openPackage(JSON.parse(posted));
+  assert.deepEqual(received.masters, {drums, back});
+  assert.deepEqual(received.ticket, JSON.parse(before));
+  const scan = inspection.compare(received.sheet, received.pull, await inspection.pixels(received.pull));
+  assert.deepEqual(bay.blueFlax, require("../examples/madder-indigo-blue-flax.ink.json"));
+  const local = runs.reissue(received, bay.blueFlax, 12);
+  assert.equal(runs.tally(received.ticket).accepted, 20);
+  assert.deepEqual(runs.tally(local.ticket).rows.map(r => r.ready), [12, 0, 0]);
+  for (const [i, front] of local.sheet.fronts.entries()) {
+    assert.deepEqual(front.run.cells, fronts[i].run.cells);
+    assert.deepEqual(front.back, fronts[i].back);
+    assert.equal(scan[i].different + scan[i].unknown, 0);
+    const proof = press.proof(front.run);
+    // Read each of the four actual ink states at the same place in both impressions.
+    for (const [bits, key] of ["stock", "first", "second", "both"].entries()) {
+      const p = front.run.cells.indexOf(bits) * 4;
+      assert.ok(p >= 0);
+      assert.equal(recipes.hex(proof.subarray(p, p + 3)), bay.blueFlax.colours[key]);
+      assert.notDeepEqual(Array.from(scan[i].scan.subarray(p, p + 3)), fronts[i].run.tones[bits]);
+      assert.notEqual(recipes.hex(scan[i].scan.subarray(p, p + 3)), bay.blueFlax.colours[key]);
+    }
+  }
+  local.ticket = runs.record(local.ticket, {pass: "front-1", good: 9, spoiled: 1});
+  const reopened = await runs.open(JSON.parse(runs.serialize(local.ticket)));
+  assert.deepEqual(runs.tally(reopened.ticket).rows.map(r => r.ready), [3, 9, 0]);
+  assert.deepEqual(press.proof(reopened.sheet.fronts[1].run), press.proof(local.sheet.fronts[1].run));
+  assert.deepEqual(reopened.reference.masters, {drums, back});
+  assert.deepEqual(reopened.reference.pull, received.pull);
+  assert.equal(JSON.stringify(reopened.reference.file), posted);
+  assert.equal(runs.serialize(original.ticket), before);
+});
+
+test("only a finished measured run and a wholly accepted inspection can travel as the reference", async () => {
+  const run = await bay.finishedRun();
+  const last = run.ticket.batches.at(-1), pending = runs.undo(run.ticket);
+  await assert.rejects(runs.pack({...run, ticket: pending}), /Finish the order/);
+  const rejected = runs.decide({...run, ticket: pending}, [true, false]);
+  let replaced = rejected;
+  for (const pass of runs.passes) replaced = runs.record(replaced, {pass, good: 1, spoiled: 0});
+  await assert.rejects(runs.pack({...run, ticket: replaced}), /both cards kept/);
+  await assert.rejects(runs.pack(run, 3), /reference batch/);
+  const unmeasured = structuredClone(run.ticket);
+  for (const front of unmeasured.sheet.fronts) delete front.settings.recipe;
+  await assert.rejects(runs.pack(await runs.open(unmeasured)), /measured ink/);
+
+  const earlier = {...last, pull: {...last.pull, name: "Artist’s reference"}};
+  const batches = [...run.ticket.batches.slice(0, 2), {...run.ticket.batches[2], good: 18}, earlier, last];
+  const file = await runs.pack({...run, ticket: {...run.ticket, batches}}, 4);
+  assert.deepEqual(packages.acceptedBatches(file.run), [4, 5]);
+  assert.equal((await runs.openPackage(file)).pull.name, "Artist’s reference");
+  for (const broken of [{...file, version: 2}, {...file, referenceBatch: 3}, {...file, referenceBatch: null},
+    {...file, run: {...file.run, reference: file}}, {...file, masters: {drums: file.masters.back, back: file.masters.drums}},
+    {...file, masters: {...file.masters, back: {...file.masters.back, deflate: "broken"}}}]) {
+    await assert.rejects(runs.openPackage(broken));
+  }
+  const original = await runs.openPackage(file);
+  assert.throws(() => runs.reissue(original, {...bay.blueFlax, colours: {}}, 2), /patch/);
+  assert.throws(() => runs.reissue(original, bay.blueFlax, 0), /positive/);
+});
+
+test("count and inspect a reissue, then pass on its own accepted sheet without nesting old runs", async () => {
+  const first = await runs.openPackage(await runs.pack(await bay.finishedRun()));
+  const local = runs.reissue(first, bay.blueFlax, 1);
+  for (const pass of ["front-1", "front-2"]) local.ticket = runs.record(local.ticket, {pass, good: 1, spoiled: 0});
+  const pull = {...first.pull, name: "Receiving printer’s signed sheet"};
+  local.ticket = runs.attach(local.ticket, pull);
+  assert.equal(local.ticket.version, 3);
+  const resumed = await runs.open(JSON.parse(runs.serialize(local.ticket)));
+  resumed.ticket = runs.decide(resumed, [true, true]);
+  assert.deepEqual(runs.undo(resumed.ticket), local.ticket);
+  const onward = await runs.openPackage(await runs.pack(resumed));
+  assert.equal(onward.ticket.quantity, 1);
+  assert.equal(onward.ticket.reference, undefined);
+  assert.equal(onward.pull.name, pull.name);
+  assert.deepEqual(onward.masters.drums, sheet.pdf(local.sheet.fronts, local.sheet.layout));
+  assert.equal(onward.sheet.fronts[1].job.settings.recipe.stockName, "Blue flax");
+  assert.equal(first.sheet.fronts[1].job.settings.recipe.stockName, "Oat cover");
 });

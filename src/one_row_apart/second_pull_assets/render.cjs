@@ -12,6 +12,13 @@ async function pressSheet(options) {
   const sheets = require("./press-sheet.js");
   let pair;
   if (options.saved !== undefined) {
+    if (options.saved?.format === "second-pull-package") {
+      if (["sheet", "gutter", "margins", "turn", "ink", "credits"].some(key => options[key] !== undefined)) {
+        throw new Error("The package holds the approved PDFs. Open the press sheet to change its layout.");
+      }
+      const original = await require("./press-run.js").openPackage(options.saved);
+      return options.back ? original.masters.back : original.masters.drums;
+    }
     pair = options.saved?.format === "second-pull-run" ? (await require("./press-run.js").open(options.saved)).sheet
       : await sheets.decode(options.saved);
   } else if (options.editions) {

@@ -1,11 +1,21 @@
 "use strict";
 
-function openRunBench({sheetBench, setView, download, readImage}) {
+function openRunBench({sheetBench, setView, download, readImage, saveRecipe}) {
   const el = id => document.getElementById(id);
   const pass = el("run-pass");
-  let active = null, repeatSheet = null, dirty = false, busy = false;
+  let active = null, repeatRun = null, dirty = false, busy = false;
   let visibleBatches = 10;
   const inspection = openInspectionBench({readImage, change, attach});
+  const shop = openReissueBench({load, download, readFile, saveRecipe, message});
+
+  async function readFile(file, limit, kind) {
+    if (file.size > limit) {
+      const maximum = limit < 1024 * 1024 ? limit / 1024 + " KiB" : limit / (1024 * 1024) + " MiB";
+      throw new Error("The " + kind + " file must be " + maximum + " or smaller.");
+    }
+    try { return JSON.parse(await file.text()); }
+    catch { throw new Error("Open a readable Second Pull " + kind + " file."); }
+  }
 
   function message(text, error = false) {
     el("run-message").textContent = text;
@@ -90,22 +100,42 @@ function openRunBench({sheetBench, setView, download, readImage}) {
   }
 
   function show() {
-    let sheet = active?.sheet || repeatSheet;
-    if (!sheet) {
+    let sheet = active?.sheet || repeatRun?.sheet;
+    if (!sheet && !shop.reference) {
       try { sheet = sheetBench.current(); }
       catch (error) { el("run-stock").textContent = error.message + " Or open the sample shift handoff."; }
     }
     const counts = active && PullRun.tally(active.ticket);
-    if (sheet) showCards(sheet, counts);
-    el("run-cards").hidden = !sheet;
+    if (sheet && !shop.reference) showCards(sheet, counts);
+    el("run-cards").hidden = !sheet || Boolean(shop.reference);
+    el("run-stock").hidden = Boolean(shop.reference);
+    el("run-title").textContent = shop.reference ? (active ? "Reissue run" : "Second shop") : "Run ticket";
     el("run-counts").hidden = el("run-handoff").hidden = !active;
-    el("run-order").hidden = el("setup-run-sheet").hidden = Boolean(active);
+    el("run-order").hidden = el("setup-run-sheet").hidden = Boolean(active || shop.reference);
     el("run-entry").hidden = !active;
-    if (active) showCounts(counts);
+    if (active) {
+      showCounts(counts);
+      showPacking(counts);
+    }
     el("start-run").disabled = busy || !sheet;
     el("run-entry-fields").disabled = busy;
     for (const id of ["sample-run", "sample-inspection", "open-run", "new-run", "setup-run-sheet", "save-run"]) el(id).disabled = busy;
     inspection.show(active, counts, busy);
+    shop.show(active, counts, busy);
+  }
+
+  function showPacking(counts) {
+    const select = el("pack-reference"), previous = Number(select.value);
+    const choices = PullPackage.acceptedBatches(active.ticket);
+    select.replaceChildren(...choices.map(n => new Option("Batch " + n + " · " + active.ticket.batches[n - 1].pull.name, String(n))));
+    if (choices.length) select.value = String(choices.includes(previous) ? previous : choices.at(-1));
+    const hasRecipe = Boolean(active.sheet.fronts[0].job.settings.recipe);
+    el("pack-reference-label").hidden = !choices.length;
+    el("pack-run").disabled = busy || Boolean(counts.remaining) || !choices.length || !hasRecipe;
+    el("pack-help").textContent = !hasRecipe ? "Use a measured recipe on both fronts when preparing a sheet for another shop."
+      : !choices.length ? "Inspect one sheet and keep both cards to save it as the reference. A counted batch can be reopened with Undo last batch."
+      : counts.remaining ? "Finish the order to pack the masters, reference pull and batch log."
+      : "Send the .pullpack file to the receiving printer.";
   }
 
   function change(ticket, feedback = "") {
@@ -146,12 +176,15 @@ function openRunBench({sheetBench, setView, download, readImage}) {
     message("Preparing the run…");
     try {
       const next = await read();
+      const scans = await shop.prepare(next.reference);
       if (!canReplace()) { message("Kept the current run."); return; }
-      active = next;
-      repeatSheet = null;
+      active = next.ticket ? next : null;
+      shop.use(next.reference, scans, next.ticket?.recipe ?? next.recipe);
+      repeatRun = null;
       visibleBatches = 10;
       dirty = changed;
       pass.replaceChildren();
+      el("pack-reference").replaceChildren();
       clearEntry();
       message(success);
     } catch (error) {
@@ -162,9 +195,11 @@ function openRunBench({sheetBench, setView, download, readImage}) {
     }
   }
 
-  function newOrder(sheet) {
+  function newOrder(run) {
     if (busy || !canReplace()) return;
-    repeatSheet = sheet;
+    repeatRun = run;
+    if (!run?.reference) shop.use(null);
+    el("pack-reference").replaceChildren();
     active = null;
     dirty = false;
     clearEntry();
@@ -172,11 +207,13 @@ function openRunBench({sheetBench, setView, download, readImage}) {
     setView("run");
   }
   el("go-run").onclick = () => newOrder(null);
-  el("new-run").onclick = () => newOrder(active.sheet);
-  el("setup-run-sheet").onclick = () => { repeatSheet = null; setView("sheet"); };
+  el("new-run").onclick = () => newOrder(active);
+  el("setup-run-sheet").onclick = () => { repeatRun = null; setView("sheet"); };
   el("run-order").onsubmit = event => {
     event.preventDefault();
-    load(() => PullRun.create(repeatSheet || sheetBench.current(), el("run-quantity").valueAsNumber), "Order started.", true);
+    const quantity = el("run-quantity").valueAsNumber;
+    load(() => repeatRun ? PullRun.open({...PullRun.detach(repeatRun.ticket), quantity, batches: []})
+      : PullRun.create(sheetBench.current(), quantity), "Order started.", true);
   };
   el("sample-run").onclick = () => load(BayLeaves.sampleRun, "Opened the Oranges & Leaves shift handoff.", false);
   el("sample-inspection").onclick = () => load(BayLeaves.inspectionRun, "The last sheet of twenty is ready for inspection.", false);
@@ -185,13 +222,7 @@ function openRunBench({sheetBench, setView, download, readImage}) {
     const file = event.target.files[0];
     event.target.value = "";
     if (!file) return;
-    load(async () => {
-      if (file.size > PullRun.FILE_LIMIT) throw new Error("Choose a press run of at most 32 MiB.");
-      let ticket;
-      try { ticket = JSON.parse(await file.text()); }
-      catch { throw new Error("Open a readable Second Pull .pullrun file."); }
-      return PullRun.open(ticket);
-    }, "Resumed the saved run.", false);
+    load(async () => PullRun.open(await readFile(file, PullRun.REISSUE_LIMIT, "press run")), "Resumed the saved run.", false);
   };
   pass.onchange = () => {
     clearEntry();
@@ -216,20 +247,38 @@ function openRunBench({sheetBench, setView, download, readImage}) {
   };
   el("earlier-batches").onclick = () => { visibleBatches += 10; showLog(PullRun.passLabels(active.sheet)); };
   const title = () => active.sheet.fronts.map(front => front.job.title).join(" and ");
+  const runTitle = () => active.reference ? title() + " " + active.ticket.recipe.stockName + " reissue" : title();
   el("save-run").onclick = () => {
     try {
-      download(new Blob([PullRun.serialize(active.ticket)], {type: "application/json"}), title(), ".pullrun");
+      download(new Blob([PullRun.serialize(active.ticket)], {type: "application/json"}), runTitle(), ".pullrun");
       dirty = false;
-      message("Saved the sheet and batch log for the next shift.");
+      message(active.reference ? "Saved the local count and the original shop package." : "Saved the sheet and batch log for the next shift.");
     } catch (error) {
       message(error.message, true);
+    }
+  };
+  el("pack-run").onclick = async () => {
+    if (busy || !active) return;
+    const number = Number(el("pack-reference").value);
+    busy = true;
+    show();
+    try {
+      const file = await PullRun.pack(active, number);
+      download(new Blob([JSON.stringify(file)], {type: "application/json"}), runTitle(), ".pullpack");
+      if (!active.reference) dirty = false;
+      message("Packed the approved PDFs, measured stock, finished run and reference pull.");
+    } catch (error) {
+      message(error.message, true);
+    } finally {
+      busy = false;
+      show();
     }
   };
   for (const [id, back] of [["run-drums", false], ["run-back", true]]) {
     el(id).onclick = () => {
       const {fronts, layout, pass} = active.sheet;
       const bytes = back ? PullSheet.backPdf(fronts, layout, pass) : PullSheet.pdf(fronts, layout);
-      download(new Blob([bytes], {type: "application/pdf"}), title(), back ? "-back.pdf" : "-drums.pdf");
+      download(new Blob([bytes], {type: "application/pdf"}), runTitle(), back ? "-back.pdf" : "-drums.pdf");
     };
   }
   return {show};

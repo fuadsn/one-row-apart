@@ -153,6 +153,23 @@ one-row-apart press-run --sample-inspection --out last-sheet.pullrun
 one-row-apart press-run last-sheet.pullrun --decide keep reject --out sorted.pullrun
 ```
 
+## Reissue an edition at a second shop
+
+Choose **Press run → Try second shop** and select *Bay Leaves*. The sample shows the accepted pull from an order for 20 of each card on Oat cover. Choose **Try Blue flax** to see the same ink marks on the receiving shop’s paper. Under **Original masters and finished run**, either PDF downloads exactly as the first shop packed it. You can also take out the recipe and the full reference scan. [Sample shop package](examples/oranges-and-leaves.pullpack)
+
+![Bay Leaves on the first shop’s accepted Oat cover pull beside the Blue flax proof. The original order has 20 of each card accepted and the reissue starts at 0 of 12.](docs/second-shop-reissue.png)
+
+Choose **Open local recipe…** for readings from your own strip. Enter the local quantity and choose **Start reissue**. Count each pass as usual. **Save run** keeps the local count, the stock proof and the original package together for the next shift. [Blue flax sample recipe](examples/madder-indigo-blue-flax.ink.json)
+
+To send your own edition, start with a measured recipe. Inspect one sheet, keep both cards and finish the order. Choose **Pack for a second shop**, select the accepted reference sheet and **Save shop package**. The other printer can take that file to an offline table and choose **Open shop package…**.
+
+```sh
+one-row-apart press-pack finished.pullrun --out signed.pullpack
+one-row-apart press-sheet signed.pullpack --out approved-drums.pdf
+one-row-apart press-sheet signed.pullpack --back --out approved-back.pdf
+one-row-apart press-run signed.pullpack --order 12 --recipe examples/madder-indigo-blue-flax.ink.json --out flax.pullrun
+```
+
 ## Bring a picture to the shop
 
 **Open picture** accepts a local PNG, JPEG or WebP up to 16 MiB and 32 megapixels. The picture fits a 150 × 100 mm card, turning the card upright for portrait artwork. The whole image stays on the card. Transparent margins leave bare stock.

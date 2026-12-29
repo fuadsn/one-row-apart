@@ -132,7 +132,7 @@ const PullEdition = ((recipes, screens, edits) => {
     return {...meta, pixels: await unpackPixels(value.rgbaDeflate, BYTE_COUNT)};
   }
 
-  return {defaults, FILE_LIMIT, fit, settings, fromPixels, encode, decode, compress, unpackPixels};
+  return {defaults, FILE_LIMIT, fit, settings, fromPixels, encode, decode, compress, unpack, unpackPixels};
 })(typeof module !== "undefined" && module.exports ? require("./ink-recipe.js") : PullRecipe,
    typeof module !== "undefined" && module.exports ? require("./screens.js") : PullScreens,
    typeof module !== "undefined" && module.exports ? require("./plate-edits.js") : PullEdits);
