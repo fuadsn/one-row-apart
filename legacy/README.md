@@ -185,34 +185,6 @@ one-row-apart register --back
 one-row-apart register --back my-back-readings.json
 ```
 
-## Trim the finished stack
-
-Choose **Press sheet → Try trim sample**. *Market Oranges* and *Bay Leaves* sit off-centre on A4, with 8 mm between the trim edges. Choose **Backs up**. The short-edge turn puts the Leaves credit at the top and Oranges at the bottom. [Open the sample sheet](examples/trim-stack.pullsheet) · [Print its cut ticket](docs/trim-stack-ticket.pdf)
-
-Keep that face up for the stack. At each cut, rotate the named edge against the back gauge. The solid green line shows that edge, the dashed red line shows the blade, and hatching marks the waste. Choose **Mark cut done** to see the piece that goes to the next cut.
-
-| Cut | Edge at the gauge | Sample setting | After cutting |
-| --- | --- | ---: | --- |
-| Left margin | Original right | 176 mm | Discard 34 mm |
-| Right margin | Trimmed left | 150 mm | Discard 26 mm |
-| Head | Original bottom | 256.5 mm | Discard 40.5 mm |
-| Foot | Trimmed top | 208 mm | Discard 48.5 mm |
-| Lower pile | Trimmed bottom | 100 mm | Set aside Market Oranges. Keep the 108 mm piece. |
-| Gutter | Trimmed top | 100 mm | Discard 8 mm. Keep Bay Leaves. |
-
-![With the backs up, cut five releases the Oranges pile. The sixth cut removes the hatched strip from Leaves. The two finished fronts each measure 150 × 100 mm.](docs/trim-stack.png)
-
-Each pile finishes at 150 × 100 mm. **Download cut ticket** gives the cutter the six settings, diagrams and checkboxes. On your own edition choose **Make cut ticket** from the press sheet or its run. The ticket follows that sheet’s paper, margins, gutter, fronts and saved turn.
-
-If a square impression landed off-centre, open **Measure the first sheet** before the first cut. Give the distances from the original left and top paper edges to the upper-left corner of the **top front**, even when cutting backs up. Check the opposite corner, then choose **Use measured corner**. A front printed 1 mm right and 1 mm down on the sample measures 35 and 49.5 mm. The backs-up ticket now calls for 175 mm at the first cut and 257.5 mm at the third.
-
-The CLI uses the same guide for two saved fronts, a sheet, a run or a shop package. These commands use the sample in this guide’s `examples/` directory.
-
-```sh
-one-row-apart press-sheet examples/trim-stack.pullsheet --cut-ticket --back --out cuts.pdf
-one-row-apart press-sheet examples/trim-stack.pullsheet --cut-ticket --back --front-trim 35 49.5 --out measured-cuts.pdf
-```
-
 ## Bring a picture to the shop
 
 **Open picture** accepts a local PNG, JPEG or WebP up to 16 MiB and 32 megapixels. The picture fits a 150 × 100 mm card, turning the card upright for portrait artwork. The whole image stays on the card. Transparent margins leave bare stock.

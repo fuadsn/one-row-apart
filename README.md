@@ -1,32 +1,4 @@
-# Second Pull
-
-Second Pull is an offline two-ink postcard press for community print shops. Bring a picture, proof it on the shop’s stock, print the registered masters and take the finished sheets to the cutter. [Open the print table](legacy/src/one_row_apart/second_pull_assets/index.html)
-
-Install the Python 3.11+ launcher from the repository root. Running it opens *Market Oranges* in your browser.
-
-```sh
-python3 -m pip install -e .
-one-row-apart
-```
-
-## Trim the finished stack
-
-Choose **Press sheet → Try trim sample**. The off-centre A4 sheet holds *Market Oranges* and *Bay Leaves*. Choose **Backs up** to cut from the printed back. Follow the six gauge settings to remove the margins, separate the piles and take out the gutter. **Download cut ticket** puts the same instructions on a single printable page. [Sample cut ticket](legacy/docs/trim-stack-ticket.pdf) · [Operator’s guide](legacy/README.md#trim-the-finished-stack)
-
-![The last two cuts both use a 100 mm gauge. Set aside Market Oranges from the lower pile, then remove the gutter from Bay Leaves.](legacy/docs/trim-stack.png)
-
-With Node.js 18+ installed, the same ticket is available from the command line.
-
-```sh
-one-row-apart press-sheet legacy/examples/trim-stack.pullsheet --cut-ticket --back --out cut-ticket.pdf
-```
-
-The operator’s guide covers the first proof through edition handoff, with scans and sample runs for each job. [Full guide](legacy/README.md) · [Vision](legacy/VISION.md) · [Roadmap](legacy/ROADMAP.md) · [Changelog](legacy/CHANGELOG.md)
-
-<details>
-<summary>Spool MCP debugger guide</summary>
-
-## Spool
+# Spool
 
 **Which tool response changed your agent’s decision?** Spool turns an MCP session into one HTML file. Open it as a debugger, use it as an offline MCP server, or replay your decision code to find the smallest set of responses that changes the outcome.
 
@@ -213,5 +185,3 @@ npm start
 `npm ci` builds `dist/index.html`. `npm start` serves only that file at `http://127.0.0.1:4173/`. The CLI works from the checkout as `node bin/spool.js`. To regenerate the screenshots, run `npm run screenshots`.
 
 [MIT](LICENSE) · [Original One Row Apart archive](legacy/ARCHIVE.md)
-
-</details>

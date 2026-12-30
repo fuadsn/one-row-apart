@@ -66,23 +66,20 @@ def parser() -> argparse.ArgumentParser:
     strip = commands.add_parser("ink-strip", help="print two masters for a four-patch ink strip")
     strip.add_argument("--sheet", choices=["a4", "letter"], default="a4", help="master sheet size (default: a4)")
     strip.add_argument("--out", type=Path, required=True, help="destination PDF for the ink strip")
-    layout = commands.add_parser("press-sheet", help="print the drum masters, postcard backs or cut ticket",
-                                 description="Print registered postcard masters or a cut ticket for the same layout.")
+    layout = commands.add_parser("press-sheet", help="print two postcard fronts or their one-ink backs",
+                                 description="Print the two front masters or turn the sheet for a one-ink back pass.")
     layout.add_argument("sources", metavar="FILE", nargs="*", type=Path,
                         help="two .pull fronts, a .pullsheet, a .pullrun or the archived PDFs in a .pullpack")
     layout.add_argument("--sheet", choices=["a4", "letter"], help="paper size (new sheets default to A4)")
     layout.add_argument("--gutter", type=float, metavar="MM", help="gap between the trimmed cards (default: 8 mm)")
     layout.add_argument("--margins", nargs=4, type=float, metavar=("TOP", "RIGHT", "BOTTOM", "LEFT"),
                         help="unprintable edges in mm, clockwise from the top (default: 10 mm each)")
-    layout.add_argument("--back", action="store_true", help="print the back master, or cut with the backs up")
-    layout.add_argument("--cut-ticket", action="store_true", help="print six gauge settings and pile diagrams for the cutter")
-    layout.add_argument("--front-trim", type=float, nargs=2, metavar=("LEFT", "TOP"),
-                        help="use the measured upper-left front trim for --cut-ticket, in mm from the paper edges")
+    layout.add_argument("--back", action="store_true", help="print the single back master for this sheet")
     layout.add_argument("--turn", choices=["short", "long"], help="edge to turn for --back (new sheets use short)")
     layout.add_argument("--back-ink", type=int, choices=[1, 2], help="drum for --back (new sheets use drum 2)")
     layout.add_argument("--credits", nargs=2, metavar=("TOP", "BOTTOM"),
                         help="credits for --back, given in front order before the turn")
-    layout.add_argument("--out", type=Path, required=True, help="destination PDF for the selected masters or cut ticket")
+    layout.add_argument("--out", type=Path, required=True, help="destination PDF for the selected masters")
     run = commands.add_parser("press-run", help="start, tally or resume a two-card press run",
                               description="Read a shift handoff, or save a new run ticket with the approved sheet and its batch log.")
     run_source = run.add_mutually_exclusive_group()
@@ -212,8 +209,7 @@ def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
             return print_ink_strip(opts.sheet, opts.out)
         if opts.command == "press-sheet":
             return print_press_sheet(opts.sources, opts.out, sheet=opts.sheet, gutter=opts.gutter, margins=opts.margins,
-                                     back=opts.back, turn=opts.turn, back_ink=opts.back_ink, credits=opts.credits,
-                                     cut_ticket=opts.cut_ticket, front_trim=opts.front_trim)
+                                     back=opts.back, turn=opts.turn, back_ink=opts.back_ink, credits=opts.credits)
         if opts.command == "press-run":
             return press_run(opts.source, opts.out, opts.order, opts.record, opts.note,
                              sample_inspection=opts.sample_inspection, decisions=opts.decide, recipe=opts.recipe)

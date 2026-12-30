@@ -1,3 +1,3 @@
-# Second Pull and earlier tools
+# Previous releases
 
-This directory contains the Second Pull print table, its operator guide, sample editions and earlier tools. The repository root uses this Python package for the `one-row-apart` command. [Second Pull guide](README.md) · [Product roadmap](ROADMAP.md)
+This directory preserves the original Python project, documentation and sample files from [9a2efa3](https://github.com/fuadsn/spool-mcp/tree/9a2efa3d0fbb6e129aa0b2dedabd321110aba1f7). Run its commands from this directory. Its roadmap and design notes apply only to the archived project.

@@ -50,10 +50,9 @@
     },
   });
   const backCheck = openBackRegisterBench({readImage, download, setView, notice});
-  const cutBench = openCutBench({picture: run => sheetBench.picture(run, "proof"), download, setView});
-  const sheetBench = openSheetBench({getJob: () => job, getRun: () => run, readEdition: edition, backCheck, cutBench,
+  const sheetBench = openSheetBench({getJob: () => job, getRun: () => run, readEdition: edition, backCheck,
     inspectFront: card => open(() => card), onLoaded: () => { if (view === "run") runBench.show(); }, download});
-  const runBench = openRunBench({sheetBench, setView, download, readImage, saveRecipe, backCheck, cutBench});
+  const runBench = openRunBench({sheetBench, setView, download, readImage, saveRecipe, backCheck});
 
   function notice(message, error = false) {
     el("notice").textContent = message;
@@ -71,7 +70,6 @@
     el("sheet-panel").inert = el("sheet-controls").inert = locked;
     el("run-panel").inert = el("run-controls").inert = locked;
     el("duplex-panel").inert = el("duplex-controls").inert = locked;
-    el("cut-panel").inert = el("cut-controls").inert = locked;
     el("registration").disabled = locked || !(view === "trap" ? trapBench.usesSliders() : view === "proof" && proofMode === "manual");
     views.forEach(button => { button.disabled = locked; });
   }
@@ -144,9 +142,7 @@
     const layingOut = view === "sheet";
     const printing = view === "run";
     const checking = view === "duplex";
-    const cutting = view === "cut";
-    const sheetView = layingOut || printing || checking || cutting;
-    const benchOpen = scanning || measuringInks || screening || editing || trapping || sheetView;
+    const benchOpen = scanning || measuringInks || screening || editing || trapping || layingOut || printing || checking;
     const offsets = view === "proof" && reading && proofMode !== "manual"
       ? PullRegistration.preview(reading, proofMode === "adjusted") : null;
     el("proof-panel").hidden = benchOpen;
@@ -158,13 +154,12 @@
     el("sheet-panel").hidden = el("sheet-controls").hidden = !layingOut;
     el("run-panel").hidden = el("run-controls").hidden = !printing;
     el("duplex-panel").hidden = el("duplex-controls").hidden = !checking;
-    el("cut-panel").hidden = el("cut-controls").hidden = !cutting;
-    el("recipe").hidden = el("output").hidden = sheetView;
-    el("title").textContent = cutting ? "At the cutter" : checking ? "Before the cut" : printing ? "Edition press run" : layingOut ? "Two-card press sheet" : job.title;
-    el("dimensions").textContent = sheetView ? "Two postcards · 150 × 100 mm each" :
+    el("recipe").hidden = el("output").hidden = layingOut || printing || checking;
+    el("title").textContent = checking ? "Before the cut" : printing ? "Edition press run" : layingOut ? "Two-card press sheet" : job.title;
+    el("dimensions").textContent = layingOut || printing || checking ? "Two postcards · 150 × 100 mm each" :
       (job.width / 4) + " × " + (job.height / 4) + " mm  ·  " + (job.width < job.height ? "Portrait" : "Landscape") + " postcard";
     el("registration").hidden = (trapping ? !trapBench.usesSliders() : benchOpen) || Boolean(offsets);
-    const tab = cutting ? cutBench.origin : checking ? backCheck.origin : view;
+    const tab = checking ? backCheck.origin : view;
     views.forEach(button => button.setAttribute("aria-pressed", String(tab === button.dataset.view)));
     controls();
     showReading(offsets);

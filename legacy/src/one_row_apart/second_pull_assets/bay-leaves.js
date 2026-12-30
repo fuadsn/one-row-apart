@@ -65,10 +65,6 @@ const BayLeaves = ((edition, plates, orangeSlice, sheet, runs, missingIndigo, ac
     for (const pass of ["front-1", "front-2"]) run.ticket = runs.record(run.ticket, {pass, good: 20, spoiled: 0});
     return run;
   }
-  async function trimSample() {
-    const pair = await sampleSheet();
-    return {...pair, layout: {...pair.layout, margins: {top: 14, right: 8, bottom: 6, left: 16}}};
-  }
   async function sampleRun() {
     const run = await sampleAtBack();
     run.ticket = runs.record(run.ticket, {pass: "back", good: 18, spoiled: 2, note: "Two backs smeared. Pull two fresh sheets of Oat cover."});
@@ -89,7 +85,7 @@ const BayLeaves = ((edition, plates, orangeSlice, sheet, runs, missingIndigo, ac
   }
   const blueFlax = {format: "second-pull-recipe", version: 1, firstInk: "Madder", secondInk: "Indigo",
     stockName: "Blue flax", colours: {stock: "#ccdfe2", first: "#ae6463", second: "#48697c", both: "#523e56"}};
-  return {open, sampleSheet, trimSample, sampleRun, inspectionRun, finishedRun, blueFlax};
+  return {open, sampleSheet, sampleRun, inspectionRun, finishedRun, blueFlax};
 })(typeof module !== "undefined" && module.exports ? require("./edition.js") : PullEdition,
    typeof module !== "undefined" && module.exports ? require("./separation.js") : SpotPlates,
    typeof module !== "undefined" && module.exports ? require("./orange-slice.js") : OrangeSlice,

@@ -16,8 +16,6 @@ The finished edition should travel with the sheet layout, the ink and stock reci
 
 Before either shop cuts a two-sided sheet, the operator can now line up scans of both faces by the paper edges and check the printed backs against the front trim. The press move reads in the direction the operator sees from the back.
 
-At the cutter, the same sheet layout identifies the edge to put against the gauge. A printer can measure where the top front actually landed, follow the cuts on either face and hand over a ticket that names the two finished piles.
-
 ## Product lock
 
 **Every future evolution run deepens Second Pull. Never pivot to another product or replace it as the default.** In each of the two daily runs, ship one substantial feature that an artist or operator can demonstrate at this print table. Take the first unfinished roadmap step and show its acceptance check working on an edition. After the last step, extend the roadmap with the next job those same printmakers need. [Roadmap](ROADMAP.md)
