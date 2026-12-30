@@ -120,9 +120,9 @@ select { padding: .46rem .55rem; background: #fffdf6; border: 1px solid var(--ru
 #scan-name, #strip-name, #strip-progress { overflow-wrap: anywhere; }
 #scan-name, #scan-progress, #rule-scale, #strip-name, #strip-progress { font: .75rem/1.5 var(--mono); color: var(--muted); }
 .scan-bed { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: .45rem; background: #deded3; }
-#scan-overview, #strip-overview, #production-overview { width: auto; max-width: 100%; max-height: 20rem; image-rendering: auto; cursor: crosshair; }
-#scan-loupe, #strip-loupe, #production-loupe { cursor: crosshair; outline: 1px solid var(--rule); }
-#scan-loupe:focus-visible, #strip-loupe:focus-visible, #production-loupe:focus-visible { outline: 3px solid #146879; }
+#scan-overview, #strip-overview, #production-overview, #duplex-overview { width: auto; max-width: 100%; max-height: 20rem; image-rendering: auto; cursor: crosshair; }
+#scan-loupe, #strip-loupe, #production-loupe, #duplex-loupe { cursor: crosshair; outline: 1px solid var(--rule); }
+#scan-loupe:focus-visible, #strip-loupe:focus-visible, #production-loupe:focus-visible, #duplex-loupe:focus-visible { outline: 3px solid #146879; }
 #scan-progress, #scan-message:not(:empty), #strip-message:not(:empty), #strip-progress, #take-sample { margin-top: .6rem; }
 #scan-message[data-error=true], #strip-message[data-error=true] { color: #822e1c; }
 #strip-message { font-size: .85rem; }
@@ -258,6 +258,27 @@ select { padding: .46rem .55rem; background: #fffdf6; border: 1px solid var(--ru
 #sheet-fit, #sheet-message { font-size: .85rem; line-height: 1.45; }
 #sheet-message:not(:empty) { margin-top: .65rem; }
 #sheet-fit[data-error=true], #sheet-message[data-error=true] { color: #822e1c; }
+.duplex-bed { display: grid; place-items: center; background: #deded3; padding: .8rem; }
+#duplex-stage { position: relative; isolation: isolate; overflow: hidden; width: min(100%, 20rem); background: #faf5e8; box-shadow: 0 2px 8px #34392a38; }
+#duplex-stage[data-detail=true] { width: min(100%, 32rem); }
+#duplex-stage img { position: absolute; top: 0; left: 0; transform-origin: 0 0; max-width: none; }
+.duplex-front { opacity: .36; mix-blend-mode: multiply; }
+#duplex-guides { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: auto; }
+.duplex-key { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem 1rem; margin-top: .7rem; font-size: .8rem; }
+.duplex-key span::before { content: ""; display: inline-block; margin-right: .4rem; vertical-align: middle; }
+.duplex-key span:first-child::before { width: 1.5rem; border-top: 2px dashed #006962; }
+.duplex-key span:last-child::before { width: .55rem; height: .55rem; border: 2px solid #af3c24; border-radius: 50%; }
+#duplex-marking { border-top: 1px solid var(--rule); margin-top: 1rem; padding-top: .75rem; }
+#duplex-marking summary { cursor: pointer; font-weight: 650; }
+#duplex-scan-name, #duplex-job, #duplex-pairing { overflow-wrap: anywhere; }
+#duplex-controls h3 { margin: 0 0 .45rem; font: 600 1.65rem/1.2 var(--serif); }
+#duplex-job { font-size: .85rem; color: var(--muted); }
+#duplex-result .moves { grid-template-columns: 1fr; border-block: 1px solid var(--rule); padding: .75rem 0; }
+#duplex-result .moves div:last-child dd { color: var(--accent); }
+#duplex-result h4 { margin: 1.1rem 0 .5rem; }
+#duplex-offsets { margin: .35rem 0; font-size: .85rem; }
+#duplex-message:not(:empty) { margin-top: .7rem; font-size: .85rem; }
+#duplex-message[data-error=true] { color: #822e1c; }
 .run-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
 #run-stock { margin: .6rem 0 1rem; }
 #run-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
@@ -344,6 +365,6 @@ select { padding: .46rem .55rem; background: #fffdf6; border: 1px solid var(--ru
   .trial-label { align-self: end; }
   .trial small { align-self: start; }
   #patches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #scan-overview, #strip-overview, #production-overview { max-height: 14rem; }
+  #scan-overview, #strip-overview, #production-overview, #duplex-overview { max-height: 14rem; }
   .inspection-cards { grid-template-columns: 1fr; }
 }

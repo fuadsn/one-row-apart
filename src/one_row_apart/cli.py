@@ -100,8 +100,9 @@ def parser() -> argparse.ArgumentParser:
     pack.add_argument("--reference-batch", type=int, metavar="N", help="batch number of the reference pull (default: last with both cards kept)")
     pack.add_argument("--out", type=Path, required=True, help="destination .pullpack with the original master PDFs")
     register = commands.add_parser("register", help="read the press move from a marked test pull",
-                                   description="Measure the shift of plate 2 using six points marked on a scanned pull.")
-    register.add_argument("readings", type=Path, nargs="?", help="JSON from Save readings (default: the sample scan)")
+                                   description="Measure plate 2 on a front pull or the back pass against the front cuts.")
+    register.add_argument("readings", type=Path, nargs="?", help="saved scan readings (default: the sample)")
+    register.add_argument("--back", action="store_true", help="check both faces or try the short-edge back registration sample")
     booth = commands.add_parser("booth", description="Cueglass is a live surtitle booth for small theatres.")
     booth.add_argument("--no-browser", action="store_true", help="print the local booth URL and exit")
     blink = commands.add_parser("blink", description="Third Plate is a blink comparator for astronomy clubs.")
@@ -215,7 +216,7 @@ def main(argv=None, *, transport: api.Transport = api.post_json) -> int:
         if opts.command == "press-pack":
             return press_pack(opts.source, opts.out, opts.reference_batch)
         if opts.command == "register":
-            return registration_report(opts.readings)
+            return registration_report(opts.readings, back=opts.back)
         if opts.command == "booth":
             return open_page("cueglass_assets", "Cueglass · Live surtitle booth", "Operator booth",
                              open_browser=not opts.no_browser)

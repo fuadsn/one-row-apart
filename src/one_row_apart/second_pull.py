@@ -14,7 +14,7 @@ PACKAGE_LIMIT = 33 * 1024 * 1024
 REISSUE_LIMIT = RUN_LIMIT + PACKAGE_LIMIT
 
 
-def registration_report(readings: Path | None) -> int:
+def registration_report(readings: Path | None, *, back: bool = False) -> int:
     node = shutil.which("node")
     if node is None:
         raise ValueError("The register command needs Node.js 18+. Open one-row-apart press to measure a pull in the browser.")
@@ -25,7 +25,10 @@ def registration_report(readings: Path | None) -> int:
         if not payload or len(payload) > 64 * 1024:
             raise ValueError("Choose a nonempty scan readings file of at most 64 KiB.")
     script = Path(__file__).with_name("second_pull_assets") / "register.cjs"
-    result = subprocess.run([node, str(script)], input=payload, capture_output=True)
+    args = [node, str(script)]
+    if back:
+        args.append("--back")
+    result = subprocess.run(args, input=payload, capture_output=True)
     if result.returncode:
         raise ValueError(result.stderr.decode(errors="replace").strip() or "Could not measure the test pull.")
     print(result.stdout.decode(), end="")

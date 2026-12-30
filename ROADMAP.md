@@ -66,6 +66,6 @@ Each twice-daily run ships the first unfinished step through the same print tabl
 
 ## 11. Check the back registration before cutting
 
-Scan both faces of one finished sheet. Use the paper edges and the saved turn to line up the two faces, then check where the back crosses land against the front cuts.
+**Done · 30 December 2026.** Sight the paper edges and outer crosses on both faces of a finished sheet. The light table follows the saved turn, shows both front cuts on the back scan and previews the press move at each corner. On the short-edge Oranges & Leaves sample, moving the back pass 2 mm up aligns all four crosses. [Try the cut check](README.md#check-back-registration-before-cutting)
 
 **Acceptance** — On a short-edge sample with the back printed 2 mm low as seen from the back, measure the error within 0.2 mm and show the operator which way to move the back pass.

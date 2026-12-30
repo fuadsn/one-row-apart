@@ -886,3 +886,90 @@ def test_pack_the_signed_sheet_and_compare_a_separate_reissue_at_an_offline_tabl
             resumed.set_viewport_size({"width": 390, "height": 844})
             assert resumed.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert not errors
+
+
+def test_check_both_faces_on_the_light_table_and_sight_a_fresh_pull(tmp_path, capsys):
+    pw = pytest.importorskip("playwright.sync_api", reason="the browser-test extra operates the back register")
+    assets = Path(__file__).resolve().parents[1] / "src/one_row_apart/second_pull_assets"
+    assert main(["--no-browser"]) == 0
+    url = capsys.readouterr().out.splitlines()[1].split("  ", 1)[1]
+    with pw.sync_playwright() as driver:
+        with driver.chromium.launch(executable_path=shutil.which("chromium") or shutil.which("google-chrome")) as browser:
+            page = browser.new_page(offline=True, accept_downloads=True, viewport={"width": 1120, "height": 900})
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(url)
+            expect = pw.expect
+            page.get_by_role("button", name="Press sheet", exact=True).click()
+            page.get_by_role("button", name="Try back register sample").click()
+            expect(page.locator("#duplex-shift")).to_have_text("2 mm down")
+            expect(page.locator("#duplex-move")).to_have_text("2 mm up")
+            expect(page.locator("#duplex-pairing")).to_contain_text("Bay Leaves / Market Oranges")
+            page.locator("#duplex-detail").select_option("0")
+            # Measure where the two actual image elements put their ink, independent of the guide canvas.
+            def projected_gap():
+                return page.locator("#duplex-stage").evaluate("""stage => {
+                  function onGlass(side, x, y) {
+                    const img = stage.querySelector('.duplex-' + side);
+                    const p = new DOMPoint(x,y).matrixTransform(new DOMMatrix(img.style.transform));
+                    return [p.x/p.w, p.y/p.w];
+                  }
+                  const f = onGlass('front', 124, 1070), b = onGlass('back', 190, 261);
+                  const mm = 24 / stage.getBoundingClientRect().width;
+                  return [(b[0]-f[0])*mm, (b[1]-f[1])*mm];
+                }""")
+            assert projected_gap() == pytest.approx([0, 2], abs=0.02)
+            page.get_by_role("button", name="Preview press move").click()
+            assert projected_gap() == pytest.approx([0, 0], abs=0.02)
+            assert page.locator("#duplex-offsets dd").all_text_contents() == ["In register"] * 4
+            with page.expect_download() as download:
+                page.get_by_role("button", name="Save back readings").click()
+            saved = tmp_path / "sample.json"
+            download.value.save_as(saved)
+            sample = json.loads(saved.read_text())
+            if shutil.which("node"):
+                assert main(["register", "--back", str(saved)]) == 0
+                assert "Move back pass  2 mm up" in capsys.readouterr().out
+
+            page.get_by_role("button", name="Return to press sheet").click()
+            page.get_by_role("button", name="Try Oranges & Leaves").click()
+            page.get_by_role("button", name="Check back registration").click()
+            expect(page.locator("#duplex-result")).to_be_hidden()
+            for side in ("front", "back"):
+                page.locator(f"#duplex-{side}-file").set_input_files(assets / sample[side]["name"])
+                expect(page.locator("#duplex-scan-name")).to_have_text(sample[side]["name"])
+            page.locator("#duplex-face").select_option("front")
+            page.locator("#duplex-zoom").select_option("6")
+            overview, loupe = page.locator("#duplex-overview"), page.locator("#duplex-loupe")
+            for side in ("front", "back"):
+                scan = sample[side]
+                expect(page.locator("#duplex-face")).to_have_value(side)
+                for x, y in scan["paper"] + scan["crosses"]:
+                    overview.scroll_into_view_if_needed()
+                    box = overview.bounding_box()
+                    u = round(box["x"] + x * box["width"] / scan["width"])
+                    v = round(box["y"] + y * box["height"] / scan["height"])
+                    page.mouse.click(u, v)
+                    aim_x = (u - box["x"]) * scan["width"] / box["width"]
+                    aim_y = (v - box["y"]) * scan["height"] / box["height"]
+                    loupe.scroll_into_view_if_needed()
+                    box = loupe.bounding_box()
+                    page.mouse.click(round(box["x"] + box["width"] * (0.5 + (x - aim_x) * 6 / 330)),
+                                     round(box["y"] + box["height"] * (0.5 + (y - aim_y) * 6 / 220)))
+            expect(page.locator("#duplex-move")).to_have_text("2 mm up")
+            page.get_by_text("Mark the two scans", exact=True).click()
+            page.get_by_role("button", name="Clear this face").click()
+            expect(page.locator("#duplex-progress")).to_have_text("Front 8 of 8 · Back 0 of 8")
+            expect(page.locator("#duplex-result")).to_be_hidden()
+            page.get_by_role("button", name="Return to press sheet").click()
+            page.locator("#sheet-turn").select_option("long")
+            page.get_by_role("button", name="Run this sheet").click()
+            page.get_by_role("button", name="Start run", exact=True).click()
+            page.get_by_role("button", name="Check back registration").click()
+            expect(page.locator("#duplex-job")).to_contain_text("long-edge turn (left to right)")
+            expect(page.locator("#duplex-progress")).to_have_text("Front 0 of 8 · Back 0 of 8")
+            page.set_viewport_size({"width": 390, "height": 844})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.get_by_role("button", name="Return to press run").click()
+            expect(page.locator("#run-cards")).to_contain_text("0 / 20 accepted")
+            assert not errors

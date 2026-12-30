@@ -1051,3 +1051,74 @@ test("count and inspect a reissue, then pass on its own accepted sheet without n
   assert.equal(onward.sheet.fronts[1].job.settings.recipe.stockName, "Blue flax");
   assert.equal(first.sheet.fronts[1].job.settings.recipe.stockName, "Oat cover");
 });
+
+const backRegister = require("../src/one_row_apart/second_pull_assets/back-registration.js");
+const backRegisterSample = require("../src/one_row_apart/second_pull_assets/back-register-sample.js");
+
+test("the four low back crosses meet the actual front cuts after moving the short-edge sample up 2 mm", () => {
+  const result = backRegister.measure(backRegisterSample);
+  assert.deepEqual(result.offsets.map(p => registration.describe(p)), Array(4).fill("2 mm down"));
+  assert.equal(registration.describe(result.adjustment), "2 mm up");
+  assert.deepEqual(result.residuals.map(p => registration.describe(p)), Array(4).fill("In register"));
+  // The printed fronts are 1 mm right and low. Their turned cuts differ from the planned back.
+  const rounded = result.cuts.map(slot => slot.map(p => p.map(n => Number(n.toFixed(3)))));
+  assert.deepEqual(rounded, [
+    [[31, 43.5], [181, 43.5], [181, 143.5], [31, 143.5]],
+    [[31, 151.5], [181, 151.5], [181, 251.5], [31, 251.5]],
+  ]);
+});
+
+test("paper edges remove independent scan rotation, crop and perspective while preserving press skew on either turn", () => {
+  const layout = {sheet: "letter", gutter: 6, margins: {top: 14, right: 8, bottom: 10, left: 16}};
+  const plan = sheet.plan(layout), {width, height} = plan.paper;
+  const edges = [[0, 0], [width, 0], [width, height], [0, height]];
+  function frontScan([x, y]) {
+    const w = 1 + x * 0.0007 - y * 0.0002;
+    return [(1250 - 4*y + 0.15*x) / w, (60 + 4*x + 0.1*y) / w];
+  }
+  function backScan([x, y]) {
+    const w = 1 - x * 0.0006 + y * 0.0005;
+    return [(80 + 5*x - 0.12*y) / w, (75 + 5*y + 0.09*x) / w];
+  }
+  const frontPrint = ([x, y]) => [x + 1.5 + y*0.003, y - 0.9 + x*0.005];
+  const printed = backRegister.rectangle(sheet.crossFrame(plan)).map(frontPrint);
+  const front = {width: 1400, height: 1200, paper: edges.map(frontScan), crosses: printed.map(frontScan)};
+  function near(value, expected) { assert.ok(Math.abs(value - expected) < 1e-7, value + " vs " + expected); }
+
+  for (const turn of ["short", "long"]) {
+    const flip = ([x, y]) => turn === "short" ? [x, height - y] : [width - x, y];
+    const order = turn === "short" ? [3, 2, 1, 0] : [1, 0, 3, 2];
+    const crossed = order.map((j, i) => {
+      const [x, y] = flip(printed[j]);
+      return [x - 1.25, y + (i < 2 ? 0.25 : 1.25)];
+    });
+    const back = {width: 1500, height: 1700, paper: edges.map(backScan), crosses: crossed.map(backScan)};
+    const result = backRegister.measure({...backRegisterSample, layout, turn, front, back});
+    near(result.adjustment.x, 1.25); near(result.adjustment.y, -0.75);
+    result.residuals.forEach((p, i) => {
+      near(p.x, 0); near(p.y, i < 2 ? -0.5 : 0.5);
+    });
+    result.cuts.forEach((cuts, i) => {
+      const frontSlot = plan.slots[turn === "short" ? 1 - i : i];
+      const turned = backRegister.rectangle(frontSlot).map(frontPrint).map(flip);
+      cuts.forEach(([x, y], k) => { near(x, turned[order[k]][0]); near(y, turned[order[k]][1]); });
+    });
+  }
+});
+
+test("incomplete, crossed or misplaced sightings cannot produce a back-pass instruction", () => {
+  const rejected = (change, message) => {
+    const record = structuredClone(backRegisterSample);
+    change(record);
+    assert.throws(() => backRegister.measure(record), message);
+  };
+  rejected(r => { r.version = 2; }, /back registration readings/);
+  rejected(r => { r.turn = "side"; }, /short or long/);
+  rejected(r => { r.front = null; }, /Front scan/);
+  rejected(r => { r.back.crosses[2] = null; }, /Back scan.*all four/);
+  rejected(r => { r.back.paper[3] = r.back.paper[0]; }, /Back scan.*distinct/);
+  rejected(r => { r.front.paper.reverse(); }, /Front scan.*clockwise/);
+  rejected(r => { r.back.crosses[0] = [-1, 0]; }, /inside the scan/);
+  rejected(r => { r.back.crosses[0] = [8, 8]; }, /inside the paper/);
+  rejected(r => { r.front.crosses.push(r.front.crosses.shift()); }, /same printed upper left/);
+});

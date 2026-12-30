@@ -1,6 +1,6 @@
 "use strict";
 
-function openSheetBench({getJob, getRun, readEdition, inspectFront, onLoaded, download}) {
+function openSheetBench({getJob, getRun, readEdition, inspectFront, onLoaded, download, backCheck}) {
   const el = id => document.getElementById(id);
   const art = el("sheet-art"), ctx = art.getContext("2d");
   const sides = Object.keys(PullSheet.defaults.margins);
@@ -171,6 +171,7 @@ function openSheetBench({getJob, getRun, readEdition, inspectFront, onLoaded, do
     el("print-back").disabled = busy || !backUp || Boolean(problem);
     el("save-sheet").disabled = busy || !backsValid;
     el("go-run").disabled = busy || !backsValid || (backUp && Boolean(problem));
+    el("check-sheet-back").disabled = el("go-run").disabled;
   }
 
   const slot = () => Number(document.querySelector('[name="sheet-slot"]:checked').value);
@@ -209,6 +210,10 @@ function openSheetBench({getJob, getRun, readEdition, inspectFront, onLoaded, do
     };
   }
   el("sample-sheet").onclick = () => load(BayLeaves.sampleSheet, replacePair);
+  el("check-sheet-back").onclick = () => {
+    try { backCheck.open(current(), "sheet"); }
+    catch (error) { message(error.message, true); }
+  };
   chooseFile("open-sheet", "sheet-file", file => load(async () => {
     if (file.size > PullSheet.FILE_LIMIT) throw new Error("Choose a press sheet of at most 5 MiB.");
     let data;

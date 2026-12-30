@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **2026-12-30** · Align scans of both faces of a postcard sheet, check the back crosses against the front cuts and preview the back-pass correction before trimming. (steered by: codex)
 ### Second Pull · 2026-12-29
 
 - Pack the approved masters and accepted pull so a second shop can proof its own paper and count a separate run. (steered by: codex)

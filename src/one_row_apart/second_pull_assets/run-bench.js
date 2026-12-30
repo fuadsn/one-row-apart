@@ -1,6 +1,6 @@
 "use strict";
 
-function openRunBench({sheetBench, setView, download, readImage, saveRecipe}) {
+function openRunBench({sheetBench, setView, download, readImage, saveRecipe, backCheck}) {
   const el = id => document.getElementById(id);
   const pass = el("run-pass");
   let active = null, repeatRun = null, dirty = false, busy = false;
@@ -119,6 +119,7 @@ function openRunBench({sheetBench, setView, download, readImage, saveRecipe}) {
     }
     el("start-run").disabled = busy || !sheet;
     el("run-entry-fields").disabled = busy;
+    el("check-run-back").disabled = busy || !active;
     for (const id of ["sample-run", "sample-inspection", "open-run", "new-run", "setup-run-sheet", "save-run"]) el(id).disabled = busy;
     inspection.show(active, counts, busy);
     shop.show(active, counts, busy);
@@ -207,6 +208,7 @@ function openRunBench({sheetBench, setView, download, readImage, saveRecipe}) {
     setView("run");
   }
   el("go-run").onclick = () => newOrder(null);
+  el("check-run-back").onclick = () => backCheck.open(active.sheet, "run");
   el("new-run").onclick = () => newOrder(active);
   el("setup-run-sheet").onclick = () => { repeatRun = null; setView("sheet"); };
   el("run-order").onsubmit = event => {

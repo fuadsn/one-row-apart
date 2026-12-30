@@ -49,9 +49,10 @@
       el("proof-panel").scrollIntoView({block: "nearest"});
     },
   });
-  const sheetBench = openSheetBench({getJob: () => job, getRun: () => run, readEdition: edition,
+  const backCheck = openBackRegisterBench({readImage, download, setView, notice});
+  const sheetBench = openSheetBench({getJob: () => job, getRun: () => run, readEdition: edition, backCheck,
     inspectFront: card => open(() => card), onLoaded: () => { if (view === "run") runBench.show(); }, download});
-  const runBench = openRunBench({sheetBench, setView, download, readImage, saveRecipe});
+  const runBench = openRunBench({sheetBench, setView, download, readImage, saveRecipe, backCheck});
 
   function notice(message, error = false) {
     el("notice").textContent = message;
@@ -68,6 +69,7 @@
     el("trap-panel").inert = locked;
     el("sheet-panel").inert = el("sheet-controls").inert = locked;
     el("run-panel").inert = el("run-controls").inert = locked;
+    el("duplex-panel").inert = el("duplex-controls").inert = locked;
     el("registration").disabled = locked || !(view === "trap" ? trapBench.usesSliders() : view === "proof" && proofMode === "manual");
     views.forEach(button => { button.disabled = locked; });
   }
@@ -139,7 +141,8 @@
     const trapping = view === "trap";
     const layingOut = view === "sheet";
     const printing = view === "run";
-    const benchOpen = scanning || measuringInks || screening || editing || trapping || layingOut || printing;
+    const checking = view === "duplex";
+    const benchOpen = scanning || measuringInks || screening || editing || trapping || layingOut || printing || checking;
     const offsets = view === "proof" && reading && proofMode !== "manual"
       ? PullRegistration.preview(reading, proofMode === "adjusted") : null;
     el("proof-panel").hidden = benchOpen;
@@ -150,12 +153,14 @@
     el("trap-panel").hidden = !trapping;
     el("sheet-panel").hidden = el("sheet-controls").hidden = !layingOut;
     el("run-panel").hidden = el("run-controls").hidden = !printing;
-    el("recipe").hidden = el("output").hidden = layingOut || printing;
-    el("title").textContent = printing ? "Edition press run" : layingOut ? "Two-card press sheet" : job.title;
-    el("dimensions").textContent = layingOut || printing ? "Two postcards · 150 × 100 mm each" :
+    el("duplex-panel").hidden = el("duplex-controls").hidden = !checking;
+    el("recipe").hidden = el("output").hidden = layingOut || printing || checking;
+    el("title").textContent = checking ? "Before the cut" : printing ? "Edition press run" : layingOut ? "Two-card press sheet" : job.title;
+    el("dimensions").textContent = layingOut || printing || checking ? "Two postcards · 150 × 100 mm each" :
       (job.width / 4) + " × " + (job.height / 4) + " mm  ·  " + (job.width < job.height ? "Portrait" : "Landscape") + " postcard";
     el("registration").hidden = (trapping ? !trapBench.usesSliders() : benchOpen) || Boolean(offsets);
-    views.forEach(button => button.setAttribute("aria-pressed", String(view === button.dataset.view)));
+    const tab = checking ? backCheck.origin : view;
+    views.forEach(button => button.setAttribute("aria-pressed", String(tab === button.dataset.view)));
     controls();
     showReading(offsets);
     if (screening) screenBench.show(runFor);
@@ -268,6 +273,7 @@
 
   async function open(read, initialView = "proof", samplePull) {
     const request = ++generation;
+    backCheck.cancelPending();
     loading = true;
     editBench.finish();
     controls();
@@ -427,6 +433,7 @@
 
   function setView(next) {
     editBench.finish();
+    if (next !== "duplex") backCheck.cancelPending();
     view = next;
     show();
   }

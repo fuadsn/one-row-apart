@@ -170,6 +170,21 @@ one-row-apart press-sheet signed.pullpack --back --out approved-back.pdf
 one-row-apart press-run signed.pullpack --order 12 --recipe examples/madder-indigo-blue-flax.ink.json --out flax.pullrun
 ```
 
+## Check back registration before cutting
+
+Choose **Press sheet → Try back register sample**. On the short-edge Oranges & Leaves sheet, the back crosses sit **2 mm down** from the front targets. Under **Inspect**, choose **Upper left cross**. Select **Preview press move** to shift the back **2 mm up**, as seen from the printed back. All four crosses meet. Switch to **Whole sheet** to see both postcard cuts.
+
+![The turned front cuts over the printed backs of Leaves and Oranges. Enlarged readings show the back cross 2 mm low on the pull and aligned after moving it up.](docs/back-registration.png)
+
+For your own pull, open the saved press sheet or run and choose **Check back registration**. Scan each face of the same untrimmed sheet with a little scanner bed visible on all four sides. Open both scans (PNG, JPEG or WebP, up to 32 MiB and 32 megapixels per face). In the loupe, mark the four **paper corners**, clockwise from the upper left as you read that printed face. Then mark the four **outer cross centres** in the same order. On the front, use the ink whose trim ticks you will cut to. Each scan gets its scale and orientation from its own paper edges. [Practise with the front scan](src/one_row_apart/second_pull_assets/cut-check-front.png) · [Back scan](src/one_row_apart/second_pull_assets/cut-check-back.png)
+
+The light table turns the front using the sheet’s saved edge and lays its cuts over the back scan. The press move is the average correction across the four corners. Check the remaining error at each corner before cutting, especially if the sheet fed at an angle. **Save back readings** keeps the pixel sightings, layout and turn for the CLI.
+
+```sh
+one-row-apart register --back
+one-row-apart register --back my-back-readings.json
+```
+
 ## Bring a picture to the shop
 
 **Open picture** accepts a local PNG, JPEG or WebP up to 16 MiB and 32 megapixels. The picture fits a 150 × 100 mm card, turning the card upright for portrait artwork. The whole image stays on the card. Transparent margins leave bare stock.
@@ -217,6 +232,6 @@ python3 -m pip install -e '.[test]'
 python3 -m pytest -q
 ```
 
-Node.js 18+ runs the print engine tests under pytest. With Poppler installed, the tests read the ink marks, back credits and trim positions from the PDFs. The optional `browser-test` extra exercises picture import, registration, ink sampling, proof strip selection, plate brushing, seam trapping, sheet turns, edition handoffs, press runs and card inspection in Chromium. [Product vision](VISION.md) · [Roadmap](ROADMAP.md)
+Node.js 18+ runs the print engine tests under pytest. With Poppler installed, the tests read the ink marks, back credits and trim positions from the PDFs. FFmpeg reads the paper edges and cross centres from the two sample scans. The optional `browser-test` extra exercises picture import, registration, ink sampling, proof strip selection, plate brushing, seam trapping, sheet turns, edition handoffs, press runs, card inspection and back registration in Chromium. [Product vision](VISION.md) · [Roadmap](ROADMAP.md)
 
 MIT © 2026 Fuad Sanin. [License](LICENSE)

@@ -1,6 +1,6 @@
 "use strict";
 
-const PullInspection = ((sheets, masters, edition, plates) => {
+const PullInspection = ((sheets, edition, plates) => {
   const MAX_PIXELS = 4_000_000, DATA_LIMIT = 22 * 1024 * 1024;
   const corners = ["Upper left", "Upper right", "Lower right", "Lower left"];
   const colours = {missing: [202, 58, 32], extra: [0, 103, 132], mixed: [110, 59, 139], unread: [224, 162, 43]};
@@ -30,9 +30,8 @@ const PullInspection = ((sheets, masters, edition, plates) => {
     check(pull);
     const points = pull.crosses;
     if (points.includes(null)) throw new Error("Mark all four outer crosses on the front face.");
-    const {slots} = sheets.plan(sheet.layout), [top, bottom] = slots, inset = masters.cross.fromTrim;
-    const frame = {x: top.x - inset, y: top.y - inset, width: top.width + 2 * inset,
-      height: bottom.y + bottom.height - top.y + 2 * inset};
+    const {slots} = sheets.plan(sheet.layout);
+    const frame = sheets.crossFrame({slots});
     const grain = Math.min(...sheet.fronts.map(front => front.run.grain));
     for (let i = 0; i < 4; i++) {
       const [x, y] = points[i], [nx, ny] = points[(i + 1) % 4], [px, py] = points[(i + 3) % 4];
@@ -112,7 +111,6 @@ const PullInspection = ((sheets, masters, edition, plates) => {
 
   return {MAX_PIXELS, corners, colours, check, pixels, alignment, compare, overlay};
 })(typeof module !== "undefined" && module.exports ? require("./press-sheet.js") : PullSheet,
-   typeof module !== "undefined" && module.exports ? require("./masters.js") : PullMasters,
    typeof module !== "undefined" && module.exports ? require("./edition.js") : PullEdition,
    typeof module !== "undefined" && module.exports ? require("./separation.js") : SpotPlates);
 if (typeof module !== "undefined" && module.exports) module.exports = PullInspection;

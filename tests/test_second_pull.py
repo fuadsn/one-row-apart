@@ -860,3 +860,81 @@ def test_an_invalid_shop_handoff_or_recipe_preserves_the_output(tmp_path, capsys
         assert capsys.readouterr().err and output.read_bytes() == b"previous work"
     assert main(["press-pack", str(broken), "--out", str(broken)]) == 2
     assert json.loads(broken.read_text()) == file
+
+
+@needs_node
+def test_measure_back_pass_from_both_sample_rasters_at_their_own_scales(tmp_path, capsys):
+    """Take all sixteen readings from the two PNGs, independently of the sample's saved points."""
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        pytest.skip("FFmpeg reads the two face scans")
+    assets = ROOT / "src/one_row_apart/second_pull_assets"
+
+    def sight(face):
+        path = assets / f"cut-check-{face}.png"
+        header = path.read_bytes()[:24]
+        width, height = (int.from_bytes(header[i:i + 4], "big") for i in (16, 20))
+        rgb = subprocess.run([ffmpeg, "-v", "error", "-i", path, "-f", "rawvideo", "-pix_fmt", "rgb24",
+                              "-threads", "1", "-"], capture_output=True, check=True, timeout=10).stdout
+        # The scanner bed is dark. Find the first and last paper pixels along both axes.
+        def red(x, y):
+            return rgb[(y * width + x) * 3]
+
+        xs = [x for x in range(width) if red(x, height // 2) > 160]
+        ys = [y for y in range(height) if red(width // 2, y) > 160]
+        left, right, top, foot = min(xs), max(xs) + 1, min(ys), max(ys) + 1
+        sx, sy = (right - left) / 210, (foot - top) / 297
+        corners = [[left, top], [right, top], [right, foot], [left, foot]]
+
+        # Search around each nominal cross. The longest dark row and column meet at its printed centre.
+        def cross(mm_x, mm_y):
+            columns, rows = Counter(), Counter()
+            for y in range(round(top + (mm_y - 3.5) * sy), round(top + (mm_y + 3.5) * sy)):
+                for x in range(round(left + (mm_x - 3.5) * sx), round(left + (mm_x + 3.5) * sx)):
+                    if red(x, y) < 218:
+                        columns[x] += 1
+                        rows[y] += 1
+            centre = []
+            for counts in (columns, rows):
+                peak = max(counts.values())
+                assert peak > 3 * min(sx, sy)
+                band = [pos for pos, hits in counts.items() if hits >= peak / 2]
+                centre.append((min(band) + max(band) + 1) / 2)
+            return centre
+
+        frame = [(23, 37.5), (187, 37.5), (187, 259.5), (23, 259.5)]
+        return {"name": path.name, "width": width, "height": height, "paper": corners,
+                "crosses": [cross(x, y) for x, y in frame]}
+
+    readings = {"format": "second-pull-back-registration", "version": 1, "turn": "short",
+                "layout": {"sheet": "a4", "gutter": 8, "margins": dict.fromkeys(("left", "right", "top", "bottom"), 10)},
+                "front": sight("front"), "back": sight("back")}
+    saved = tmp_path / "back-readings.json"
+    saved.write_text(json.dumps(readings))
+    assert main(["register", "--back", str(saved)]) == 0
+    report = capsys.readouterr().out
+    assert "short-edge turn · as seen from the back" in report
+    for line in report.splitlines()[2:]:
+        before = line.split(" / ")[0]
+        y = re.search(r"([\d.]+) mm (up|down)", before)
+        assert y and float(y[1]) == pytest.approx(2, abs=0.2)
+        assert y[2] == ("up" if line.startswith("Move back pass") else "down")
+        x = re.search(r"([\d.]+) mm (left|right)", before)
+        assert x is None or float(x[1]) < 0.2
+    assert main(["register", str(saved)]) == 0
+    assert capsys.readouterr().out == report
+    assert main(["register", "--back"]) == 0
+    sample = capsys.readouterr().out
+    assert "Move back pass  2 mm up" in sample and sample.count("In register") == 4
+
+
+@needs_node
+def test_back_report_rejects_partial_readings_without_suggesting_a_move(tmp_path, capsys):
+    path = tmp_path / "partial.json"
+    path.write_text(json.dumps({"format": "second-pull-back-registration", "version": 1, "turn": "long",
+                                "layout": {"sheet": "letter", "gutter": 6,
+                                           "margins": dict.fromkeys(("top", "right", "bottom", "left"), 10)},
+                                "front": {"width": 900, "height": 1100, "paper": [None] * 4}}))
+    assert main(["register", "--back", str(path)]) == 2
+    result = capsys.readouterr()
+    assert not result.out and "Front scan" in result.err and "paper corners" in result.err

@@ -69,6 +69,12 @@ const PullSheet = ((edition, plates, masters, sheets, backs) => {
     });
   }
 
+  function crossFrame({slots: [top, bottom]}) {
+    const inset = masters.cross.fromTrim;
+    return {x: top.x - inset, y: top.y - inset, width: top.width + 2 * inset,
+      height: bottom.y + bottom.height - top.y + 2 * inset};
+  }
+
   function short(value, limit, fallback) {
     const label = masters.printable(value || "") || fallback;
     return label.length <= limit ? label : label.slice(0, limit - 3) + "...";
@@ -203,7 +209,7 @@ const PullSheet = ((edition, plates, masters, sheets, backs) => {
     return {layout: file.layout, fronts, pass};
   }
 
-  return {defaults, defaultPass, FILE_LIMIT, plan, front, checkPair, marks, ticket, pdf,
+  return {defaults, defaultPass, FILE_LIMIT, plan, front, checkPair, marks, crossFrame, ticket, pdf,
     turns, backPass, backFor, backPlan, checkBackFit, drawBack, backPdf, encode, decode};
 })(typeof module !== "undefined" && module.exports ? require("./edition.js") : PullEdition,
    typeof module !== "undefined" && module.exports ? require("./separation.js") : SpotPlates,
