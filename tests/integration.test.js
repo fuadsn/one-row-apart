@@ -33,6 +33,9 @@ test('capture → pack → SDK stdio replay using the same HTML offline', async 
   assert.ok(!readFileSync(file, 'utf8').includes('synthetic_demo_token_not_a_credential'))
   if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o600)
   assert.match(await run('verify', file), /Verified 10 calls/)
+  const fresh = JSON.parse(await run('explain', '--demo', file, '--json'))
+  assert.deepEqual(fresh.sufficientIds, ['10'])
+  assert.equal(fresh.runs, 10)
   const one = output(t, 'one.html')
   await run('pack', file, '--call', '4', '-o', one)
   assert.match(await run('verify', one), /Verified 1 call/)
@@ -46,7 +49,7 @@ test('the demo bot can inspect the retry and simulate a decision without changin
   t.after(() => client.close())
   await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, 'bot', '--demo'] }))
   const { tools } = await client.listTools()
-  assert.deepEqual(tools.map(t => t.name), ['spool_timeline', 'spool_inspect', 'spool_replay', 'spool_simulate'])
+  assert.deepEqual(tools.map(t => t.name), ['spool_timeline', 'spool_inspect', 'spool_replay', 'spool_simulate', 'spool_explain'])
   assert.ok(tools.every(t => t.annotations.readOnlyHint && !t.annotations.openWorldHint))
   const call = async (name, args) => {
     const r = await client.callTool({ name: `spool_${name}`, arguments: args })
@@ -65,6 +68,14 @@ test('the demo bot can inspect the retry and simulate a decision without changin
   assert.equal(simulation.after.decision, 'ready')
   assert.equal((await call('simulate', { scenario: 'ci' })).after.count, 2)
   assert.equal((await call('simulate', { scenario: 'timeout' })).after.count, 5)
+  const explanation = await call('explain', {})
+  assert.deepEqual(explanation.changedIds, ['2', '3', '4', '6', '10'])
+  assert.deepEqual(explanation.sufficientIds, ['10'])
+  assert.equal(explanation.trials[2].decision, 'hold')
+  assert.equal(explanation.trials[2].calls, 9)
+  assert.equal(explanation.trials.at(-1).decision, 'ready')
+  assert.equal(explanation.runs, 10)
+  assert.ok(!Object.hasOwn(explanation, 'proof'))
   assert.equal((await call('replay', { id: '10' })).result.structuredContent.code, 'TARGET_VERSION_MISMATCH')
   const bad = await client.callTool({ name: 'spool_inspect', arguments: { id: 'invalid' } })
   assert.equal(bad.isError, true)
@@ -100,6 +111,47 @@ test('scenario replays both sides of the pin change and compares the fork as a C
   await assert.rejects(run('diff', sample, file, '--check'), error => error.code === 1 && /fixed\s+10\s+validate_target/.test(error.stdout))
   assert.match(await run('diff', sample, sample, '--check'), /10 unchanged/)
   await assert.rejects(run('scenario', sample, '--case', 'unexpected', '-o', file), /Choose --case/)
+})
+
+test('explain finds and exports a replayable minimal fork, or reports a limit without exporting', async t => {
+  const proof = output(t, 'proof.spool.html')
+  await assert.rejects(run('explain', '--demo', '--max-trials', '4', '-o', proof, '--json'),
+    error => error.code === 2 && JSON.parse(error.stdout).status === 'limit')
+  const message = await run('explain', '--demo', '-o', proof)
+  assert.match(message, /#4\s+check_dependency\s+HOLD · 9 calls/)
+  assert.match(message, /Smallest sufficient change: #10 · confirmed on replay/)
+  assert.deepEqual(readTrace(proof).calls.filter(c => c.edited).map(c => c.id), ['10'])
+  assert.match(await run('inspect', proof), /Saved search · 5 trials · target reached with #10/)
+  await assert.rejects(run('explain', '--demo', proof), /unmodified release demo/)
+  assert.match(await run('verify', proof), /Verified 10 calls/)
+  await assert.rejects(run('explain', '--demo', '-o', proof), /already exists/)
+  await assert.rejects(run('explain', '--demo', '--policy', 'missing.mjs'), /without --policy/)
+  await assert.rejects(run('explain', '--demo', '--max-trials', '129'), /between 1 and 128/)
+})
+
+test('only an explicit local policy supplies code when comparing user recordings', async t => {
+  const before = readTrace(sample)
+  before.client.name = 'local application'
+  before.policy = 'must-not-be-imported.mjs'
+  const after = structuredClone(before)
+  after.calls[0].result.structuredContent.dirty = true
+  after.calls[1].result.structuredContent.tests = 900
+  const a = output(t, 'before.json')
+  const b = output(t, 'after.json')
+  const file = output(t, 'decision module.mjs')
+  const proof = output(t, 'minimal.json')
+  writeFileSync(a, JSON.stringify(before))
+  writeFileSync(b, JSON.stringify(after))
+  writeFileSync(file, `export default async call => (await call('get_repo', { repo: 'acme/parcel' })).structuredContent.dirty`)
+  await assert.rejects(run('explain', a, b), /trusted local --policy/)
+  const evidence = await run('explain', a, b, '--policy', file, '-o', proof, '--json')
+  assert.doesNotMatch(evidence, /acme|parcel|dirty|policy|structuredContent/)
+  const report = JSON.parse(evidence)
+  assert.equal(report.before, false)
+  assert.equal(report.after, true)
+  assert.deepEqual(report.sufficientIds, ['1'])
+  assert.equal(readTrace(proof).calls[1].result.structuredContent.tests, 428)
+  assert.match(await run('explain', a, a, '--policy', file), /Decision unchanged/)
 })
 
 test('CLI fork accepts a response file, masks new secrets and never changes the source', async t => {

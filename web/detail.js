@@ -46,7 +46,7 @@ function probe(trace, index) {
   )
 }
 
-export function detail(trace, index, view, repeats, select, onFork) {
+export function detail(trace, index, view, repeats, select, onFork, profile) {
   const call = trace.calls[index]
   const broken = failed(call)
   const label = call.error ? 'RPC error' : broken ? 'Tool error' : 'Success'
@@ -59,7 +59,7 @@ export function detail(trace, index, view, repeats, select, onFork) {
   if (call.edited) heading.lastChild.append(el('span', 'edited', icon('fork'), 'Edited'))
   if (view === 'raw') return [heading, codeBlock('Tool call', call)]
   if (view === 'test') return [heading, probe(trace, index)]
-  if (view === 'fork') return [heading, forkEditor(trace, call, onFork)]
+  if (view === 'fork') return [heading, forkEditor(trace, call, onFork, profile)]
 
   const sections = [heading]
   const message = call.error?.message ?? call.result?.content.filter(c => c.type === 'text').map(c => c.text).join('\n')

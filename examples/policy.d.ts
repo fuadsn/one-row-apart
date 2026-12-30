@@ -14,3 +14,4 @@ export interface ReleaseScenario {
 
 export function releaseDecision(callTool: CallTool): Promise<ReleaseDecision>
 export function releaseScenarios(trace: Recording): ReleaseScenario[]
+export function isReleaseBaseline(trace: Recording): boolean

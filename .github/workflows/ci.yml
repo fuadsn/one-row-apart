@@ -38,6 +38,13 @@ jobs:
           node bin/spool.js verify dist/index.html
           npm pack --ignore-scripts --silent
           node scripts/check-package.js spool-mcp-*.tgz
+      - name: Run the packaged CLI in a clean directory
+        run: |
+          mkdir "$RUNNER_TEMP/smoke"
+          npm install --prefix "$RUNNER_TEMP/smoke" --ignore-scripts --no-audit --no-fund "$PWD"/spool-mcp-*.tgz
+          cd "$RUNNER_TEMP/smoke"
+          node_modules/.bin/spool explain --demo -o proof.spool.html
+          node_modules/.bin/spool verify proof.spool.html
       - name: Install Chromium
         if: matrix.node == 24
         run: npx playwright install --with-deps --only-shell chromium

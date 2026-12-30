@@ -1,0 +1,67 @@
+dialog.evidence {
+  width: min(94vw, 620px);
+  max-height: min(88svh, 760px);
+  padding: 24px;
+}
+.evidence #modal-body { min-width: 0 }
+.evidence-note, .evidence-minimal > p, .evidence-total {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.evidence-minimal { margin: 18px 0 16px }
+.evidence-minimal h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600 }
+.evidence-minimal > p { margin: 0 0 10px }
+.evidence-winners { display: flex; flex-wrap: wrap; gap: 7px }
+button.evidence-call {
+  max-width: 100%;
+  height: auto;
+  min-height: 30px;
+  padding: 6px 9px;
+  font: 500 12px/1.35 var(--mono);
+  white-space: normal;
+  color: var(--violet);
+  overflow-wrap: anywhere;
+}
+.evidence-trials {
+  width: 100%;
+  table-layout: fixed;
+  border: 1px solid #36363e;
+  border-spacing: 0;
+  border-radius: 9px;
+  background: #161619;
+  overflow: hidden;
+  font-size: 12px;
+}
+.evidence-trials th, .evidence-trials td {
+  padding: 9px 10px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.evidence-trials thead { background: #222228; color: #b6b5c2 }
+.evidence-trials tbody th, .evidence-trials tbody td { border-top: 1px solid #2c2c34 }
+.evidence-trials thead th:first-child, .evidence-trials tbody th { width: 53px }
+.evidence-trials :is(th, td):nth-child(3) { width: 58px; text-align: right }
+.evidence-trials :is(th, td):last-child { width: 86px; text-align: right }
+.evidence-trials tbody th, .evidence-count, .evidence-id {
+  font: 500 11px/1.5 var(--mono);
+}
+.evidence-count { color: var(--muted) }
+.evidence-call-name + .evidence-call-name { margin-top: 4px }
+.evidence-id { color: var(--muted); margin-right: 6px }
+.evidence-tool { overflow-wrap: anywhere; word-break: break-word }
+.evidence-trials .winner { background: #182724; color: var(--green) }
+.evidence-trials .winner .evidence-id { color: #adead5 }
+.evidence-total { margin: 12px 0 0; text-align: right }
+@media (max-width: 440px) {
+  dialog.evidence { padding: 16px }
+  .evidence-trials th, .evidence-trials td { padding: 8px 5px; font-size: 11px }
+  .evidence-trials thead th:first-child, .evidence-trials tbody th { width: 37px }
+  .evidence-trials :is(th, td):nth-child(3) { width: 38px }
+  .evidence-trials :is(th, td):last-child { width: 60px }
+}
+@media (max-width: 365px) {
+  .evidence-trials tr > th:first-child { display: none }
+}

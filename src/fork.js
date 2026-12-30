@@ -22,6 +22,8 @@ export function forkTrace(trace, id, replacement) {
   delete edited.error;
   edited[field] = replacement[field];
   const staged = { ...trace, calls: trace.calls.map((entry, i) => (i === index ? edited : entry)) };
+  // Previous search results only describe the outcomes they were saved with.
+  delete staged.decisionEvidence;
 
   // Validate the supplied structure before redaction can collapse deep or
   // sensitive subtrees, then validate the returned trace after masking.

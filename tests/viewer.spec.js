@@ -122,6 +122,7 @@ test('the bot draft contains instructions only, and narrow layouts fit', async (
   expect(url.searchParams.get('text')).toContain('ask my permission')
   expect(url.searchParams.get('text')).toContain('--package=https://github.com/fuadsn/spool-mcp/releases/download/')
   expect(url.searchParams.get('text')).toContain('spool_simulate')
+  expect(url.searchParams.get('text')).toContain('spool_explain')
   expect(url.searchParams.get('text')).not.toContain('release-bot')
   expect(url.searchParams.get('text').length).toBeLessThanOrEqual(1000)
   await page.keyboard.press('Escape')
@@ -174,6 +175,53 @@ test('negative scenarios stop the release policy early', async ({ page }) => {
   }
 })
 
+test('explain reruns the five alternatives, opens the minimal fork and exports its sole edited call', async ({ page }, info) => {
+  await page.getByText('Find blocker').click()
+  await expect(page.locator('.trials tbody tr')).toHaveCount(5)
+  await expect(page.locator('tr.winner')).toContainText('validate_target')
+  await expect(page.locator('.trials tbody .hold')).toHaveCount(4)
+  await expect(page.locator('.trials tbody tr').nth(2).locator('.trial-count')).toHaveText('9')
+  await page.getByText('Compare all changes').click()
+  await expect(page.locator('.diff-row')).toHaveCount(5)
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.getByText('Find blocker').click()
+  expect(await page.locator('dialog').evaluate(d => d.scrollWidth <= d.clientWidth)).toBe(true)
+  await page.getByText('Open minimal fork').click()
+  await expect(page.locator('#experiment .verdict')).toHaveText(['HOLD', 'READY'])
+  await expect(page.locator('.edited')).toHaveCount(1)
+  await page.locator('#export').click()
+  const pending = page.waitForEvent('download')
+  await page.getByText('Selected call only').click()
+  const path = info.outputPath('minimum.spool.html')
+  await (await pending).saveAs(path)
+  const { calls } = readTrace(path)
+  expect(calls).toHaveLength(1)
+  expect(calls[0].edited).toBe(true)
+  expect(calls[0].result.structuredContent.pinned).toBe('2.8.0')
+  await page.goto(pathToFileURL(path).href)
+  await expect(page.locator('#experiment')).toBeHidden()
+  await expect(page.locator('#kind')).toHaveText('Edited trace')
+})
+
+test('the deep link opens the public explanation; imported plans and drafts stay separate', async ({ page }) => {
+  await page.goto('about:blank')
+  await page.goto(report.href + '#explain')
+  await expect(page.locator('#modal-title')).toHaveText('What blocked the release?')
+  await page.keyboard.press('Escape')
+  const other = structuredClone(sample)
+  other.calls[1].args.build_id = 'PRIVATE_BUILD'
+  await page.locator('#file').setInputFiles({
+    name: 'custom.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(other)),
+  })
+  await expect(page.locator('#kind')).toHaveText('Recorded session')
+  await expect(page.locator('#experiment')).toBeHidden()
+  await page.locator('#connect').click()
+  const draft = new URL(await page.locator('a[href^="grokbot:"]').getAttribute('href'))
+  expect(draft.searchParams.get('text')).not.toMatch(/PRIVATE_BUILD|--demo|spool_explain|spool_simulate/)
+  await expect(page.locator('#modal')).toContainText('/path/to/trace.spool.html')
+})
+
 test('fork editor rejects invalid data and masks changed fields before replay', async ({ page }) => {
   await page.locator('.event').first().click()
   await page.locator('[data-view=fork]').click()
@@ -201,6 +249,9 @@ test('automated accessibility checks on the dashboard, editor, connector and com
     expect(violations).toEqual([])
   }
   await audit()
+  await page.getByText('Find blocker').click()
+  await audit()
+  await page.keyboard.press('Escape')
   await page.locator('[data-view=fork]').click()
   await audit()
   await page.locator('#connect').click()

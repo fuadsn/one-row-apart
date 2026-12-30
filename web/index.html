@@ -6,6 +6,14 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-APP_DIGEST'; style-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'">
   <meta name="theme-color" content="#111113">
   <meta name="description" content="Inspect an MCP trace, change one tool response and replay the result offline. Includes a working release incident you can debug in your browser.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Spool · Which tool response changed the decision?">
+  <meta property="og:description" content="Two errors, five changed responses, one blocker. Replay a release incident in your browser and find the smallest change that gets it through.">
+  <meta property="og:image" content="https://raw.githubusercontent.com/fuadsn/spool-mcp/main/docs/card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Spool replaying five changes to a synthetic MCP release. Only the target pin changes the decision.">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="referrer" content="no-referrer">
   <title>Spool · MCP trace inspector</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath stroke='%23b69aff' stroke-width='6' fill='none' d='M35 7H12a7 7 0 1 0 0 14h16a6 6 0 1 1 0 12H5'/%3E%3C/svg%3E">
@@ -70,7 +78,7 @@
         <button class="subtle" id="privacy" title="What is redacted?"><svg><use href="#i-shield"/></svg><span id="redactions"></span></button>
       </div>
     </section>
-    <section id="experiment" aria-label="Local simulation" aria-live="polite" hidden></section>
+    <section id="experiment" aria-label="Decision analysis" aria-live="polite" hidden></section>
     <div class="desk">
       <section class="pane waterfall" aria-label="Tool call timeline">
         <div class="toolbar">

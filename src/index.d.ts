@@ -52,6 +52,13 @@ export type RecordedCall = {
   [key: string]: unknown
 } & Outcome
 
+/** Saved results supplied by the author. All positions are zero-based indices in calls. */
+export interface DecisionEvidence {
+  version: 1
+  changed: number[]
+  trials: Array<{ indices: number[]; calls: number; outcome: 'baseline' | 'target' | 'other' }>
+}
+
 export interface Recording {
   format: 'spool/1'
   createdAt: string
@@ -60,6 +67,7 @@ export interface Recording {
   tools: ToolDefinition[]
   calls: RecordedCall[]
   redactions: number
+  decisionEvidence?: DecisionEvidence
   [key: string]: unknown
 }
 
@@ -77,6 +85,25 @@ export interface TrialResult<T> {
 
 /** Run a trusted callback using the recording's replay server. */
 export function trial<T>(path: string | URL, agent: (callTool: CallTool) => T | PromiseLike<T>): Promise<TrialResult<Awaited<T>>>
+export type DecisionLabel = string | number | boolean
+export type Explanation<T extends DecisionLabel> = {
+  before: T
+  after: T
+  changedIds: string[]
+  sufficientIds: string[]
+  trials: Array<{ ids: string[]; decision: T; calls: number }>
+  runs: number
+} & (
+  | { status: 'found'; proof: Recording & { decisionEvidence: DecisionEvidence } }
+  | { status: 'unchanged' | 'limit'; proof: null }
+)
+/** Supply a deterministic, side-effect-free callback. Each run gets fresh in-memory responses. */
+export function explainDecision<T extends DecisionLabel>(
+  original: Recording,
+  reference: Recording,
+  decide: (callTool: CallTool) => T | PromiseLike<T>,
+  options?: { maxTrials?: number },
+): Promise<Explanation<T>>
 export function readTrace(path: string | URL): Recording
 export function parseTrace(text: string): Recording
 /** Throws on invalid input and returns the validated value unchanged. */
@@ -88,7 +115,8 @@ export interface Replay {
   call(name: string, args?: JsonObject): Outcome
   remaining(): number
 }
-export function createReplay(trace: Recording): Replay
+/** onMatch observes consumed recording IDs, including recorded RPC errors. */
+export function createReplay(trace: Recording, onMatch?: (id: string) => void): Replay
 
 export type DiffKind = 'same' | 'changed' | 'fixed' | 'regressed' | 'added' | 'removed'
 export type DiffRow =

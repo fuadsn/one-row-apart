@@ -106,7 +106,11 @@ function normalizeKey(key) {
 }
 
 function isSensitiveKey(key) {
-  return SENSITIVE_KEYS.has(normalizeKey(key));
+  if (SENSITIVE_KEYS.has(normalizeKey(key))) return true;
+  // Environment dumps can be structured maps as well as shell output. Keep
+  // ordinary parameters such as next_page_token and max_tokens usable.
+  return (/^[A-Z][A-Z0-9_]*_[A-Z0-9]+$/.test(key) && isSensitiveEnvName(key)) ||
+    /[_-](?:api[_-]?key|password|private[_-]?key|client[_-]?secret|auth[_-]?token|access[_-]?token)$/i.test(key);
 }
 
 function isSensitiveEnvName(name) {
@@ -270,9 +274,10 @@ function redactText(text, state) {
   let out = text;
 
   out = out.replace(HEADER_RE, (match, prefix, val) => {
-    if (!val.trim() || val.trim() === MARK || /^(Bearer|Basic)[ \t]+\S+$/i.test(val)) return match;
+    const scheme = /^(Bearer|Basic)[ \t]+(.+)$/i.exec(val.trim());
+    if (!val.trim() || val.trim() === MARK || scheme?.[2] === MARK) return match;
     state.count++;
-    return prefix + MARK;
+    return prefix + (scheme ? scheme[1] + ' ' : '') + MARK;
   });
 
   out = out.replace(JSON_KV_RE, (match, prefix, val) => {

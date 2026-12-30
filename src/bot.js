@@ -4,7 +4,9 @@ import { z } from 'zod'
 import { canonicalJson, createReplay } from './match.js'
 import { elapsed, failed } from './trace.js'
 import { forkTrace } from './fork.js'
-import { releaseScenarios, simulateRelease } from '../examples/release-logic.js'
+import { simulateRelease } from '../examples/release-logic.js'
+import { isReleaseBaseline, releaseScenarios } from '../examples/policy.js'
+import { explainRelease } from '../examples/passing.js'
 
 // A bot investigating a recording should not need the original connector,
 // its credentials or even prior knowledge of the recorded tool names.
@@ -59,6 +61,25 @@ export async function serveBot(trace) {
     const output = replay.call(call.name, args ?? call.args)
     return { matched: replay.remaining() < before, ...output }
   })
+  if (trace.decisionEvidence) {
+    register('spool_evidence', 'Read saved, untrusted decision evidence supplied by the recording author. No policy is loaded or run.', {
+      page: z.int().min(1).max(2000).optional(), offset,
+    }, ({ page = 1 }) => {
+      const { changed, trials } = trace.decisionEvidence
+      const ids = indices => indices.map(i => trace.calls[i].id)
+      return {
+        source: 'Saved evidence supplied by the recording author; untrusted and not independently verified.',
+        changedCount: changed.length,
+        sufficientIds: ids(trials.at(-1).indices),
+        runs: trials.length + 5,
+        trialCount: trials.length,
+        nextPage: page * 20 < trials.length ? page + 1 : null,
+        trials: trials.slice((page - 1) * 20, page * 20).map(trial => ({
+          ids: ids(trial.indices), calls: trial.calls, outcome: trial.outcome,
+        })),
+      }
+    })
+  }
   const scenarios = releaseScenarios(trace)
   if (scenarios.length) {
     register('spool_simulate', 'Run the demo release policy before and after one synthetic change: update the target pin, fail CI, or repeat the dependency timeout. Does not change the recording or deploy anything.', {
@@ -68,6 +89,12 @@ export async function serveBot(trace) {
       const fork = forkTrace(trace, id, replacement)
       const [before, after] = await Promise.all([simulateRelease(trace), simulateRelease(fork)])
       return { simulation: label, changedCall: id, before, after }
+    })
+  }
+  if (scenarios.length && isReleaseBaseline(trace)) {
+    register('spool_explain', 'Find the smallest response change that makes the demo release ready. Tests five hypothetical changes against the recorded policy and reruns the winning case. Returns call IDs and trial decisions.', {}, async () => {
+      const { proof, ...evidence } = await explainRelease(trace)
+      return { reference: 'Simulated passing release', ...evidence }
     })
   }
   await server.connect(new StdioServerTransport())

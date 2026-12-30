@@ -53,8 +53,13 @@ export function createWriter(path) {
     save(trace) {
       const content = html ? renderReport(html, trace) : JSON.stringify(validateTrace(trace)) + '\n'
       const next = `${path}.${randomUUID()}.tmp`
-      writeFileSync(next, content, { flag: 'wx', mode: 0o600 })
+      const fd = openSync(next, 'wx', 0o600)
       try {
+        try {
+          writeFileSync(fd, content)
+        } finally {
+          closeSync(fd)
+        }
         renameSync(next, path)
         written = true
       } catch (error) {

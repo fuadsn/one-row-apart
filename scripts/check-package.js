@@ -1,16 +1,17 @@
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
-import { releaseScenarios } from '../examples/release-logic.js'
+import { releaseKey, releaseScenarios } from '../examples/release-logic.js'
 import { MAX_REPORT_BYTES, parseTrace } from '../src/trace.js'
 
 const fixture = 'examples/release.spool.json'
 const report = 'dist/index.html'
 const required = [
   'package.json', 'LICENSE', 'bin/spool.js', fixture, report,
-  ...['bot', 'diff', 'files', 'fork', 'grok', 'index', 'match', 'otel', 'record',
-    'redact', 'replay', 'trace', 'trial', 'verify'].map(name => `src/${name}.js`),
-  ...['policy', 'release-logic', 'release-server', 'session'].map(name => `examples/${name}.js`),
+  ...['bot', 'decision', 'diff', 'evidence', 'explain', 'files', 'fork', 'grok', 'index', 'match', 'otel', 'record',
+    'redact', 'replay', 'search', 'trace', 'trial', 'variant', 'verify'].map(name => `src/${name}.js`),
+  ...['passing', 'policy', 'release-logic', 'release-server', 'session'].map(name => `examples/${name}.js`),
 ]
 const optional = [
   'README.md', 'CHANGELOG.md', 'NOTICE', 'NOTICE.md', 'THIRD_PARTY_NOTICES.md',
@@ -45,6 +46,12 @@ function checkPackage(archive) {
   }
   const trace = parseTrace(json)
   if (!isDeepStrictEqual(trace, parseTrace(html))) return 'Embedded demo differs from the fixture.'
+  // Pin every public field except generated timestamps and durations. A new
+  // example needs an explicit review before it can reach Pages or a release.
+  const digest = createHash('sha256').update(releaseKey(trace, true)).digest('hex')
+  if (digest !== '96210ce493176a74d93cf06defa9b0edf04d8723eb2ff3c887715cbb432298ce') {
+    return 'Demo payload changed. Review the public fixture before packaging.'
+  }
 
   const names = ['get_repo', 'build_check', 'region_health', 'check_dependency', 'check_dependency',
     'get_logs', 'deploy_status', 'get_release_notes', 'verify_access', 'validate_target']

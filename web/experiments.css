@@ -17,13 +17,14 @@
 .state { gap: 10px; min-width: 0 }
 .state strong { font-size: 14px; font-weight: 600; letter-spacing: -.25px; white-space: nowrap }
 .state .reason { color: #c0bece; margin-left: 3px }
+.state .explain { height: 30px; color: var(--violet); gap: 6px; padding-inline: 6px }
 .coverage { color: #aea4cc; font: 500 11px var(--mono); white-space: nowrap }
 .verdict {
   padding: 3px 7px; font: 500 11px/16px var(--mono); letter-spacing: .5px; border-radius: 5px
 }
 .hold { background: #463225; color: #ffc291 }
 .ready { background: #1a3830; color: var(--green) }
-.sim-controls { gap: 10px }
+.sim-controls { gap: 10px; flex-shrink: 0 }
 .sim-controls .subtle { height: 32px; padding-inline: 6px }
 .sim-controls .scenario, button.small {
   font-size: 13px; height: 32px; padding-inline: 12px; border-radius: 7px; gap: 7px
@@ -68,6 +69,32 @@ button.diff-row:focus-visible { outline-offset: -3px }
 .change .added { background: #172e28; color: #89ddbe }
 .diff-raw { margin-top: 20px }
 .diff-raw summary { font-size: 13px; cursor: pointer; color: var(--muted) }
+dialog.explanation { width: min(94vw, 666px); padding: 26px }
+.explain-summary, .finding { display: flex; align-items: center; gap: 10px }
+.explain-summary { color: var(--muted); flex-wrap: wrap; font-size: 13px }
+.explain-summary > span:last-child { margin-left: auto }
+.trials {
+  margin: 20px 0 16px; width: 100%; border: 1px solid #36363e; border-spacing: 0;
+  border-radius: 10px; background: #161619; overflow: hidden; font-size: 13px
+}
+.trials :is(th, td) { text-align: left; font-weight: 500; padding: 11px 13px }
+.trials :is(th, td):last-child { text-align: right }
+.trials thead { background: #222228; color: #b6b5c2; font-size: 12px }
+.trials tbody :is(th, td) { border-top: 1px solid #2c2c34 }
+.trials tbody th, .trial-count { font: 500 12px var(--mono) }
+.trials th span { display: inline-block; width: 36px; color: var(--muted) }
+.trial-description, .trial-count { color: #c3c2cf }
+.trials .winner { background: #182724; color: var(--green) }
+.winner .trial-description { color: #adead5 }
+.finding { align-items: start; font-size: 13px; margin: 20px 0 22px }
+.finding svg { color: var(--green); margin-top: 2px }
+.finding strong { font-size: 14px; font-weight: 600 }
+.finding p { color: #b6b5c2; margin-top: 3px }
+.explanation .buttons { gap: 10px; justify-content: end }
+@media (max-width: 1050px) {
+  .state:has(.explain) { flex-wrap: wrap; row-gap: 3px }
+  .state:has(.explain) .reason { width: 100%; order: 2; margin-left: 0 }
+}
 @media (min-width: 841px) {
   #experiment:not([hidden]) + .desk { --row: clamp(38px, calc((100svh - 498px) / 10), 62px) }
 }
@@ -92,7 +119,7 @@ button.diff-row:focus-visible { outline-offset: -3px }
 @media (max-width: 680px) {
   #experiment:not([hidden]) { flex-direction: column; align-items: stretch; gap: 10px }
   .state .coverage { display: initial }
-  .sim-controls { justify-content: space-between }
+  .sim-controls { justify-content: space-between; flex-wrap: wrap }
   .sim-controls .scenario { flex: 1; min-width: 0 }
   .diff-cols { grid-template-columns: minmax(0, 1fr); gap: 9px }
   .diff-list { max-height: 145px; height: auto }
@@ -100,4 +127,39 @@ button.diff-row:focus-visible { outline-offset: -3px }
   dialog.comparison { padding: 15px }
   .diff-summary { gap: 8px; font-size: 12px }
   .diff-summary button { margin-left: 0 }
+  .state .explain { font-size: 12px; padding-inline: 0; margin-left: auto }
+  .explanation .modal-head h2 { font-size: 19px }
+  dialog.explanation { padding: 16px }
+  .explanation .buttons { flex-wrap: wrap; gap: 8px }
+  .explanation .buttons button { flex: 1 }
+  .explain-summary { gap: 7px }
+  .trials thead { display: none }
+  .trials, .trials tbody { display: block }
+  .trials tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name verdict" "change count";
+    align-items: center; padding: 10px 12px; gap: 4px
+  }
+  .trials tbody tr + tr { border-top: 1px solid var(--line) }
+  .trials tbody :is(th, td) { border: none; padding: 0; font-size: 12px }
+  .trials th span { width: 30px }
+  .trials th { grid-area: name }
+  .trial-description { grid-area: change }
+  .trial-count { grid-area: count; justify-self: end }
+  .trial-count::after { content: ' calls' }
+  .trials td:last-child { grid-area: verdict }
+}
+@media (max-width: 440px) {
+  .explain-summary > span:last-child { width: 100%; margin: 4px 0 0 }
+  .explanation #modal-body > p { font-size: 13px }
+  .trials { margin-block: 14px }
+  .finding { margin-block: 14px }
+}
+@media (max-width: 365px) {
+  .state .explain svg { display: none }
+  .state .explain { font-size: 11px }
+  .trials tbody th { font-size: 11px }
+  .trials th span { width: 26px }
+  .trials tr { padding-inline: 8px }
+  .sim-controls { gap: 4px }
+  .sim-controls:has(button:nth-child(3)) button { padding-inline: 6px; font-size: 12px; gap: 4px }
 }

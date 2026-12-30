@@ -1,3 +1,5 @@
+import { validateEvidence } from './evidence.js'
+
 // Shared by the CLI and offline viewer. Reports are data: never load code from
 // a supplied file to read it, even when the file is a complete HTML document.
 export const MAX_BYTES = 8 * 1024 * 1024
@@ -61,6 +63,7 @@ export function validateTrace(trace) {
         (call.result.isError === undefined || typeof call.result.isError === 'boolean'), message)
     }
   }
+  validateEvidence(trace)
   check(new TextEncoder().encode(JSON.stringify(trace)).length <= MAX_BYTES, 'Trace exceeds 8 MiB.')
   return trace
 }

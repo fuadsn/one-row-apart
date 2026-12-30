@@ -93,11 +93,14 @@ test("consumes tool-level and JSON-RPC errors as recorded outcomes", () => {
     { name: "lookup", args: {}, error },
     { name: "lookup", args: {}, result: text("recovered") },
   );
-  const replay = createReplay(fixture);
+  const ids = [];
+  const replay = createReplay(fixture, id => ids.push(id));
 
   assert.deepEqual(replay.call("lookup"), { result });
+  assert.equal(replay.call("lookup", { other: true }).error.code, -32004);
   assert.deepEqual(replay.call("lookup"), { error });
   assert.deepEqual(replay.call("lookup"), { result: text("recovered") });
+  assert.deepEqual(ids, ["1", "2", "3"]);
   assert.equal(replay.remaining(), 0);
   assert.deepEqual(createReplay(fixture).call("lookup"), { result });
 });

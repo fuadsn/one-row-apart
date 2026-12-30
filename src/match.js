@@ -26,16 +26,16 @@ function mismatch(reason) {
 }
 
 /** Index an already-sanitized Spool trace; each independent caller gets fresh queues. */
-export function createReplay(trace) {
+export function createReplay(trace, onMatch) {
   const tools = new Map();
   let remaining = trace.calls.length;
 
-  for (const { name, args, result, error } of trace.calls) {
+  for (const { id, name, args, result, error } of trace.calls) {
     if (!tools.has(name)) tools.set(name, new Map());
     const queues = tools.get(name);
     const key = canonicalJson(args);
     if (!queues.has(key)) queues.set(key, { entries: [], next: 0 });
-    queues.get(key).entries.push(structuredClone(error ? { error } : { result }));
+    queues.get(key).entries.push({ id, response: structuredClone(error ? { error } : { result }) });
   }
 
   return {
@@ -64,7 +64,9 @@ export function createReplay(trace) {
         return mismatch("All recordings matching these arguments have already been used. Restart replay to reuse them.");
       }
       remaining -= 1;
-      return queue.entries[queue.next++];
+      const { id, response } = queue.entries[queue.next++];
+      onMatch?.(id);
+      return response;
     },
     remaining: () => remaining,
   };

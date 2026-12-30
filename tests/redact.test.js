@@ -308,6 +308,21 @@ test('leaves non-secret env-style assignments and Grok parameters alone', () => 
   assert.equal(count, 0);
 });
 
+test('masks credentials in structured environment maps and nonstandard authorization tokens', () => {
+  const input = {
+    env: { XAI_API_KEY: 'fixture', GH_TOKEN: 'fixture', DB_PASSWORD: 'fixture', xai_api_key: 'fixture' },
+    headers: 'Authorization: Bearer odd+prefix%fixture=tail\nSet-Cookie: id=fixture; Path=/',
+    ordinary: { max_tokens: 90, next_page_token: 'next', PASSWORD_HINT: 'hint', API_KEY_ID: 'id' },
+    schema: { properties: { XAI_API_KEY: { type: 'string', default: 'fixture' } } },
+  };
+  const { value, count } = redact(input);
+  assert.doesNotMatch(JSON.stringify(value), /fixture/);
+  assert.equal(count, 7);
+  assert.deepEqual(value.ordinary, input.ordinary);
+  assert.deepEqual(value.schema.properties.XAI_API_KEY, { type: 'string' });
+  assert.deepEqual(redact(value), { value, count: 0 });
+});
+
 test('handles empty values, null, primitives and roots defensively', () => {
   assert.deepEqual(redact(null), { value: null, count: 0 });
   assert.deepEqual(redact(42), { value: 42, count: 0 });

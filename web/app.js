@@ -3,10 +3,13 @@ import { elapsed, failed, MAX_REPORT_BYTES, parseTrace } from '../src/trace.js'
 import { $, button, duration, el, icon, notify, quantity, seconds } from './ui.js'
 import { detail } from './detail.js'
 import { connectDialog, exportDialog, privacyDialog, recordDialog } from './export.js'
-import { experiment } from './experiment.js'
+import { experiment, releaseProfile } from './experiment.js'
+import { explainDialog } from './explanation.js'
+import { evidenceDialog } from './evidence.js'
 import { compareDialog } from './compare.js'
 
 let trace, original, total, selected, visible, rows, groups
+let profile, openSequence = 0
 let errorsOnly = false
 let view = 'details'
 let frame = 0
@@ -62,7 +65,7 @@ function renderDetails() {
   $('prev').disabled = i <= 0
   $('next').disabled = i < 0 || i >= visible.length - 1
   const nodes = i === -1 ? [el('div', 'empty', 'Select a tool call to see its details.')]
-    : detail(trace, selected, view, groups[selected], select, applyFork)
+    : detail(trace, selected, view, groups[selected], select, applyFork, profile)
   $('detail').replaceChildren(...nodes)
   $('detail').scrollTop = 0
 }
@@ -115,7 +118,7 @@ function play() {
   $('play').title = 'Pause timeline (Space)'
   $('rows').classList.add('playing')
   const tick = now => {
-    const ms = Math.min(total, offset + Math.round((now - start) * rate))
+    const ms = Math.min(total, offset + Math.max(0, Math.round((now - start) * rate)))
     seek(ms)
     if (ms < total) frame = requestAnimationFrame(tick)
     else pause()
@@ -165,6 +168,15 @@ function applyFork(data, id) {
   if (matchMedia('(max-width: 840px)').matches) $('experiment').scrollIntoView({ block: 'nearest' })
 }
 
+function showEvidence() {
+  pause()
+  evidenceDialog(trace, index => {
+    if (view !== 'details') switchView('details')
+    select(index)
+    rows[index].focus({ preventScroll: true })
+  })
+}
+
 function load(data, baseline = data, focusId) {
   pause()
   trace = data
@@ -175,7 +187,7 @@ function load(data, baseline = data, focusId) {
   $('client').textContent = client.name
   $('server').textContent = server.name
   const edited = calls.some(c => c.edited)
-  $('kind').textContent = edited ? 'Edited trace' : client.version.endsWith('-demo') ? 'Demo session' : 'Recorded session'
+  $('kind').textContent = edited ? 'Edited trace' : profile ? 'Demo session' : 'Recorded session'
   $('date').textContent = clock.format(new Date(createdAt))
   $('duration').textContent = duration(elapsed(trace))
   $('count').textContent = quantity(calls.length, 'call')
@@ -208,11 +220,14 @@ function load(data, baseline = data, focusId) {
   $('total').textContent = seconds(elapsed(trace))
   selected = undefined
   view = 'details'
-  let latest = focusId ? calls.findIndex(c => c.id === focusId) : calls.findLastIndex(c => c.edited)
+  const winner = data.decisionEvidence?.trials.at(-1).indices[0]
+  let latest = focusId ? calls.findIndex(c => c.id === focusId) : winner ?? calls.findLastIndex(c => c.edited)
   if (latest < 0) latest = calls.findLastIndex(failed)
   if (latest < 0) latest = calls.length - 1
-  experiment(trace, original, {
+  experiment(trace, original, profile, {
     apply: applyFork,
+    evidence: showEvidence,
+    explain: () => { pause(); explainDialog(trace, applyFork).catch(error => notify(error.message)) },
     reset: () => {
       load(original)
       const target = $('experiment').querySelector('.simulate') || rows[selected]
@@ -225,16 +240,26 @@ function load(data, baseline = data, focusId) {
   seek(calls.length ? total : 0, false)
 }
 
+async function openTrace(data, sequence) {
+  const kind = await releaseProfile(data)
+  if (sequence !== openSequence) return
+  if ($('modal').open) $('modal').close()
+  profile = kind
+  load(data)
+}
+
 async function openFile(file, compare = false) {
   if (!file) return
+  const sequence = ++openSequence
   try {
     if (file.size > MAX_REPORT_BYTES) throw new Error('Report is too large.')
     const data = parseTrace(await file.text())
+    if (sequence !== openSequence) return
     if (compare) return compareDialog(trace, data, file.name)
-    load(data)
-    notify(`Opened ${quantity(trace.calls.length, 'call')}`)
+    await openTrace(data, sequence)
+    if (sequence === openSequence) notify(`Opened ${quantity(trace.calls.length, 'call')}`)
   } catch (error) {
-    notify(error.message)
+    if (sequence === openSequence) notify(error.message)
   }
 }
 
@@ -255,7 +280,10 @@ window.addEventListener('drop', e => {
   if (!$('modal').open) openFile(e.dataTransfer.files[0])
 })
 $('export').onclick = () => { pause(); exportDialog(trace, trace.calls[selected]) }
-$('connect').onclick = () => { pause(); connectDialog(trace) }
+$('connect').onclick = () => {
+  pause()
+  connectDialog(profile === 'baseline' && original === trace, Boolean(trace.decisionEvidence))
+}
 $('record').onclick = () => { pause(); recordDialog() }
 $('privacy').onclick = () => { pause(); privacyDialog() }
 $('close').onclick = () => $('modal').close()
@@ -287,4 +315,8 @@ window.addEventListener('keydown', e => {
   if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); play() }
 })
 
-load(parseTrace($('spool-trace').textContent))
+openTrace(parseTrace($('spool-trace').textContent), openSequence).then(() => {
+  if (openSequence || location.hash !== '#explain') return
+  if (trace.decisionEvidence) showEvidence()
+  else if (profile === 'baseline') return explainDialog(trace, applyFork)
+}).catch(error => notify(error.message))

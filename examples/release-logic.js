@@ -1,5 +1,15 @@
 import { canonicalJson, createReplay } from '../src/match.js'
 
+// A new recording of the demo has different clocks. Its requests must match
+// the trusted plan exactly, and its answers may differ only in a local fork.
+export function releaseKey(trace, includeOutcomes = false) {
+  const { calls, createdAt, ...header } = trace
+  if (includeOutcomes) {
+    return canonicalJson({ ...header, calls: calls.map(({ startMs, durationMs, ...call }) => call) })
+  }
+  return canonicalJson([trace.client, trace.server, calls.map(({ id, name, args }) => [id, name, args])])
+}
+
 const hold = reason => ({ decision: 'hold', reason })
 const dataOf = result =>
   result && typeof result === 'object' && !Array.isArray(result) &&
@@ -88,7 +98,7 @@ export async function simulateRelease(trace) {
   return { ...outcome, count: trace.calls.length - replay.remaining() }
 }
 
-/** Return safe, realistic outcome variants only for the complete bundled demo. */
+/** Build the presets after the caller has established the release plan. */
 export function releaseScenarios(trace) {
   const { calls, client, server } = trace
   if (client.name !== 'release-bot' || client.version !== '1.0-demo' || server.name !== 'release-tools' ||

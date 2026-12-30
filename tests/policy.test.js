@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createReplay } from '../src/match.js'
-import { releaseDecision, releaseScenarios } from '../examples/policy.js'
+import { isReleaseBaseline, releaseDecision, releaseScenarios } from '../examples/policy.js'
 
 const trace = JSON.parse(await readFile(new URL('../examples/release.spool.json', import.meta.url)))
 
@@ -29,6 +29,21 @@ test('full demo exposes pin, CI failure, and persistent timeout scenarios', () =
     ['Dependency timeout persists', '5'],
   ])
   assert.deepEqual(releaseScenarios({ ...trace, calls: trace.calls.slice(1) }), [])
+})
+
+test('only the public answers qualify for the built-in explanation; exact requests qualify for scenarios', () => {
+  const fork = structuredClone(trace)
+  fork.calls[0].durationMs += 100
+  fork.createdAt = '2026-12-31T12:00:00.000Z'
+  assert.equal(isReleaseBaseline(fork), true)
+  fork.calls[2].result.structuredContent.region = 'other'
+  assert.equal(isReleaseBaseline(fork), false)
+  assert.equal(releaseScenarios(fork).length, 3)
+  fork.calls[2].args.region = 'other'
+  assert.deepEqual(releaseScenarios(fork), [])
+  fork.calls[2].args = trace.calls[2].args
+  fork.calls[2].name = 'unrelated'
+  assert.deepEqual(releaseScenarios(fork), [])
 })
 
 test('scenario replacements drive policy branches through local replay', async () => {

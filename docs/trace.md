@@ -52,11 +52,30 @@ Each call has an `args` object and exactly one outcome:
 
 `fixed` means a failed response became successful. `regressed` is the reverse. `changed` means the input or response changed without flipping success. `same` ignores IDs, timestamps, metadata outside the outcome, and ordering across independent queues. Comparisons cover calls, not changes to unused schemas. `--json` returns zero-based indices, change flags, duration deltas and counts without argument or response values. The browser shows the actual changed fields using JSON Pointer paths.
 
+## Saved decision trials
+
+A successful [decision search](decisions.md) adds an optional `decisionEvidence` object to the proof. `changed` lists zero-based positions in `calls` where the reference had a different outcome. Each trial identifies the positions substituted together, how many calls the policy consumed, and whether its decision matched the first recording (`baseline`), the second (`target`) or neither (`other`). For example, with two changed responses:
+
+```json
+{
+  "version": 1,
+  "changed": [1, 9],
+  "trials": [
+    { "indices": [1], "calls": 10, "outcome": "baseline" },
+    { "indices": [9], "calls": 10, "outcome": "target" }
+  ]
+}
+```
+
+The history contains 1–128 trials in the same order as the search, with the first target match last. That trial's positions must refer to edited calls. The four control runs and final confirmation are outside the list. `spool_evidence` returns pages of 20 trials using the report's call IDs. New edits and single-call exports drop the history.
+
+The validator checks structure, ordering and bounds. A file author can invent outcomes. Reproduce the search before relying on a third party's finding.
+
 ## Privacy and limits
 
 - The viewer reads JSON directly or extracts the text between `<script type="application/json" id="spool-trace">` and `</script>`. Writers escape `<` in JSON. Importing a report never executes its scripts. A report opened directly is an executable HTML document; use a trusted viewer for external files.
 - The recorder masks common credential fields, token formats, headers, query parameters, environment assignments and JSON embedded in text. Sensitive schema defaults and examples may be removed. It can miss secrets in free text, private identifiers, binary content, uncommon formats or field names. Results can include embedded resources. Treat every file as sensitive.
-- Full reports retain the saved data. Opening or packing an existing file does not scrub it again. Forking masks the replacement. `redactions` is a best-effort count; isolated files and forks count remaining `[REDACTED]` markers. Single-call export keeps the selected call and its matching tool definition, drops request correlation IDs and rebases the call to `startMs: 0`.
+- Full reports retain the saved data. Opening or packing an existing file does not scrub it again. Forking masks the replacement. `redactions` is a best-effort count; isolated files and forks count remaining `[REDACTED]` markers. Single-call export keeps the selected call, its matching tool definition, the capture date and both peers’ names and versions. It drops request correlation IDs and rebases the call to `startMs: 0`.
 - With `--trace-ids`, only `gen_ai.conversation.id` and `gen_ai.tool.call.id` are copied from request `_meta` to `call.correlation.conversationId` and `call.correlation.toolCallId`. These can link users and conversations. Spool accepts up to 128 characters from `A–Z`, `a–z`, `0–9`, `_`, `.`, `:`, `-`. Other content, including result metadata, still requires review.
 - `spool otel` creates a fresh trace with a `spool.session` root and one client span per call, using the recording’s wall clock and offsets. It includes tool names, failure classes, optional correlation IDs and an edited flag for forks. It omits arguments, payloads, schema descriptions and error messages. It writes to stdout without contacting a collector.
 - Files must be new. The recorder reserves its path exclusively with mode `0600` on Unix, then replaces snapshots atomically. Use a private directory. A `{session}` placeholder expands to the timestamp and process ID. The child inherits the parent environment. Never capture an untrusted command.

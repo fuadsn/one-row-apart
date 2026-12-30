@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
+import manifest from '../package.json' with { type: 'json' }
 import { createWriter, readReplacement, readTrace } from '../src/files.js'
 import { elapsed, failed, isolate } from '../src/trace.js'
 
@@ -13,6 +14,9 @@ const help = `Spool  /  Record and replay MCP tool calls
   spool fork    TRACE --call ID --with response.json -o fork.spool.html
   spool diff    BEFORE AFTER [--json] [--check]
   spool scenario TRACE [--case pin|ci|timeout] -o fork.spool.html
+  spool explain --demo [TRACE] [-o proof.spool.html] [--max-trials N] [--json]
+  spool explain BEFORE AFTER --policy ./decide.mjs [-o proof.spool.html]
+                [--max-trials N] [--json]
   spool inspect TRACE
   spool replay  TRACE
   spool bot     TRACE | --demo
@@ -24,6 +28,9 @@ TRACE accepts JSON or a self-contained Spool HTML report. Output files must
 be new. Use {session} in a record path for a unique name on each launch.
 Replay provides the recorded tools. Bot offers read-only inspection tools.
 Scenario runs the demo policy twice. Diff --check exits 1 on behavior changes.
+Explain tests response changes in size order. A --policy file is trusted local
+code that runs repeatedly. Use a deterministic, side-effect-free default export.
+The default search budget is 64 trials (1–128). Exit 2 means the limit was hit.
 Otel writes OTLP JSON to stdout. --trace-ids retains Grok Bot correlation IDs.
 Capture only trusted servers. Review recordings before sharing.
 Grok prints a request preview unless --live is supplied with XAI_API_KEY.`
@@ -45,12 +52,14 @@ const clean = s => s.replace(/[\x00-\x1f\x7f-\x9f]/g, '')
 const options = {
   demo: { out }, record: { out, 'trace-ids': flag }, pack: { out, call: text },
   fork: { out, call: text, with: text }, diff: { json: flag, check: flag },
+  explain: { demo: flag, policy: text, out, json: flag, 'max-trials': text },
   scenario: { out, case: text }, otel: {},
   replay: {}, bot: { demo: flag }, inspect: {}, verify: {},
   grok: { prompt: text, model: text, live: flag, 'last-error': flag },
 }
 
 async function main([command, ...args]) {
+  if (command === '-v' || command === '--version') return console.log(manifest.version)
   if (!command || ['-h', '--help', 'help'].includes(command)) return console.log(help)
   if (!Object.hasOwn(options, command)) throw new Error('Unknown command. Run spool --help.')
   const boundary = command === 'record' ? args.indexOf('--') : -1
@@ -58,8 +67,8 @@ async function main([command, ...args]) {
   const flags = boundary < 0 ? args : args.slice(0, boundary)
   if (flags.includes('--help') || flags.includes('-h')) return console.log(help)
   const { values, positionals } = parseArgs({ args: flags, options: options[command], allowPositionals: true })
-  const count = { demo: 0, record: 0, diff: 2, bot: values.demo ? 0 : 1 }[command] ?? 1
-  if (positionals.length !== count) {
+  const count = { demo: 0, record: 0, diff: 2, bot: values.demo ? 0 : 1, explain: 2 }[command] ?? 1
+  if (command === 'explain' && values.demo ? positionals.length > 1 : positionals.length !== count) {
     throw new Error('Invalid arguments. Run spool --help.')
   }
   if (command === 'record') {
@@ -85,6 +94,48 @@ async function main([command, ...args]) {
   const [path = fileURLToPath(new URL('../examples/release.spool.json', import.meta.url))] = positionals
   const trace = readTrace(path)
   switch (command) {
+    case 'explain': {
+      const maxTrials = Number(values['max-trials'] ?? 64)
+      if (!Number.isInteger(maxTrials) || maxTrials < 1 || maxTrials > 128) {
+        throw new Error('Choose --max-trials between 1 and 128.')
+      }
+      let explanation
+      if (values.demo) {
+        if (values.policy !== undefined) throw new Error('Use --demo without --policy.')
+        const { isReleaseBaseline } = await import('../examples/policy.js')
+        if (!isReleaseBaseline(trace)) throw new Error('Use an unmodified release demo with --demo.')
+        const { explainRelease } = await import('../examples/passing.js')
+        explanation = await explainRelease(trace, { maxTrials })
+      } else {
+        if (!/\.[cm]?js$/i.test(values.policy ?? '')) throw new Error('Supply a trusted local --policy ./decide.mjs or use --demo.')
+        const other = readTrace(positionals[1])
+        const { explainDecision } = await import('../src/explain.js')
+        // An explicit command-line path is the only source of user code.
+        console.error('spool: running the selected local policy repeatedly with your permissions.')
+        const { default: decide } = await import(pathToFileURL(values.policy).href)
+        explanation = await explainDecision(trace, other, decide, { maxTrials })
+      }
+      const { proof, ...report } = explanation
+      if (proof && values.out) await withWriter(values.out, save => save(proof))
+      if (report.status === 'limit') process.exitCode = 2
+      if (values.json) return console.log(JSON.stringify(report, null, 2))
+
+      const label = value => clean(values.demo ? value.toUpperCase() : JSON.stringify(value))
+      const names = new Map(trace.calls.map(call => [call.id, clean(call.name)]))
+      const ids = entries => entries.map(id => `#${clean(id)}`).join(' + ')
+      const changed = report.changedIds.length
+      console.log(`${values.demo ? 'Simulated passing release' : 'Decision'} · ${label(report.before)} → ${label(report.after)} · ${changed} changed response${changed === 1 ? '' : 's'}`)
+      for (const trial of report.trials) {
+        const tools = trial.ids.map(id => names.get(id)).join(' + ')
+        console.log(`${ids(trial.ids).padEnd(5)} ${tools.padEnd(22)}  ${label(trial.decision)} · ${trial.calls} call${trial.calls === 1 ? '' : 's'}`)
+      }
+      if (!proof) {
+        console.log(report.status === 'limit' ? 'Search limit reached. No proof generated.' : 'Decision unchanged. No proof needed.')
+      } else {
+        console.log(`Smallest sufficient change: ${ids(report.sufficientIds)} · confirmed on replay${values.out ? ` → ${values.out}` : ''}`)
+      }
+      return
+    }
     case 'otel': {
       const { toOtlp } = await import('../src/otel.js')
       console.log(JSON.stringify(toOtlp(trace)))
@@ -157,6 +208,11 @@ async function main([command, ...args]) {
     }
     case 'inspect': {
       console.log(`${clean(trace.client.name)} → ${clean(trace.server.name)} · ${elapsed(trace)} ms · ${trace.redactions} redacted`)
+      if (trace.decisionEvidence) {
+        const { trials } = trace.decisionEvidence
+        const ids = trials.at(-1).indices.map(i => `#${clean(trace.calls[i].id)}`)
+        console.log(`Saved search · ${trials.length} trial${trials.length === 1 ? '' : 's'} · target reached with ${ids.join(' + ')}`)
+      }
       for (const call of trace.calls) console.log(`${clean(call.id)}\t${failed(call) ? 'ERR' : ' OK'}\t${call.durationMs} ms\t${clean(call.name)}${call.edited ? ' [edited]' : ''}`)
       return
     }
