@@ -24,7 +24,7 @@ package-dir = {"one_row_apart" = "src/one_row_apart", "one_row_apart.cases" = "c
 packages = ["one_row_apart", "one_row_apart.cases"]
 
 [tool.setuptools.package-data]
-"one_row_apart" = ["second_pull_assets/*", "cueglass_assets/*", "third_plate_assets/*", "mendboard_assets/*", "atlas_assets/*", "crosscount_assets/*", "liftwater_assets/*", "pennyfold_assets/*", "stillturn_assets/*", "shuttleloom_assets/*", "roomtone_assets/*", "table_relay_assets/*", "studio_assets/*"]
+"one_row_apart" = ["package.json", "second_pull_assets/*", "cueglass_assets/*", "third_plate_assets/*", "mendboard_assets/*", "atlas_assets/*", "crosscount_assets/*", "liftwater_assets/*", "pennyfold_assets/*", "stillturn_assets/*", "shuttleloom_assets/*", "roomtone_assets/*", "table_relay_assets/*", "studio_assets/*"]
 "one_row_apart.cases" = ["*.json"]
 
 [tool.pytest.ini_options]

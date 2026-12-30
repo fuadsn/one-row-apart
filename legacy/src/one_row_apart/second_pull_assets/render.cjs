@@ -17,10 +17,12 @@ async function pressSheet(options) {
         throw new Error("The package holds the approved PDFs. Open the press sheet to change its layout.");
       }
       const original = await require("./press-run.js").openPackage(options.saved);
-      return options.back ? original.masters.back : original.masters.drums;
+      if (!options.cutTicket) return options.back ? original.masters.back : original.masters.drums;
+      pair = original.sheet;
+    } else {
+      pair = options.saved?.format === "second-pull-run" ? (await require("./press-run.js").open(options.saved)).sheet
+        : await sheets.decode(options.saved);
     }
-    pair = options.saved?.format === "second-pull-run" ? (await require("./press-run.js").open(options.saved)).sheet
-      : await sheets.decode(options.saved);
   } else if (options.editions) {
     const fronts = await Promise.all(options.editions.map(async file => sheets.front(await edition.decode(file))));
     pair = {layout: sheets.defaults, fronts, pass: sheets.defaultPass};
@@ -31,12 +33,15 @@ async function pressSheet(options) {
   for (const key of ["sheet", "gutter", "margins"]) {
     if (options[key] !== undefined) layout[key] = options[key];
   }
-  if (!options.back) return sheets.pdf(pair.fronts, layout);
   const pass = {turn: options.turn ?? pair.pass.turn, ink: options.ink ?? pair.pass.ink};
   if (options.credits) {
     pair.fronts.forEach((front, i) => { front.back = {...sheets.backFor(front), credit: options.credits[i]}; });
   }
-  return sheets.backPdf(pair.fronts, layout, pass);
+  if (options.cutTicket) {
+    const cuts = require("./cut-ticket.js");
+    return cuts.pdf(cuts.plan({fronts: pair.fronts, layout, pass}, options.back ? "back" : "front", options.frontTrim));
+  }
+  return options.back ? sheets.backPdf(pair.fronts, layout, pass) : sheets.pdf(pair.fronts, layout);
 }
 
 async function render() {

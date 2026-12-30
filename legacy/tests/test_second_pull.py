@@ -938,3 +938,120 @@ def test_back_report_rejects_partial_readings_without_suggesting_a_move(tmp_path
     assert main(["register", "--back", str(path)]) == 2
     result = capsys.readouterr()
     assert not result.out and "Front scan" in result.err and "paper corners" in result.err
+
+
+def cut_piles(ticket, width, height):
+    """Execute the printed gauge settings on paper. Read no geometry from the diagram."""
+    stops = [float(n) for n in re.findall(rb"\(([\d.]+) mm\) Tj", ticket)]
+    edges = re.findall(rb"\((?:Original|Trimmed) (right|left|top|bottom) edge against the gauge\.\) Tj", ticket)
+    names = iter(re.findall(rb"\((?:Set|Keep) pile ([AB]) (?:aside from|at) the gauge\.\) Tj", ticket))
+    assert len(stops) == len(edges) == 6
+    active = (0, 0, width, height)
+    piles, waste = {}, []
+    for n, (edge, stop) in enumerate(zip(edges, stops, strict=True)):
+        left, top, right, bottom = active
+        if edge == b"right":
+            at = right - stop
+            held, free = (at, top, right, bottom), (left, top, at, bottom)
+        elif edge == b"left":
+            at = left + stop
+            held, free = (left, top, at, bottom), (at, top, right, bottom)
+        elif edge == b"top":
+            at = top + stop
+            held, free = (left, top, right, at), (left, at, right, bottom)
+        else:
+            at = bottom - stop
+            held, free = (left, at, right, bottom), (left, top, right, at)
+        for l, t, r, b in (held, free):
+            assert left <= l < r <= right and top <= t < b <= bottom
+        if n >= 4:
+            piles[next(names)] = held
+        if n == 4:
+            active = free
+        else:
+            waste.append(free)
+            active = held
+    assert sum((r - l) * (b - t) for l, t, r, b in [*piles.values(), *waste]) == pytest.approx(width * height)
+    return stops, piles, waste
+
+
+@needs_node
+@pytest.mark.parametrize(("flags", "turn", "shift", "expected", "first_pile"), [
+    ([], None, 0, [176, 150, 248.5, 208, 100, 100], b"B"),
+    (["--back"], "short", 0, [176, 150, 256.5, 208, 100, 100], b"A"),
+    (["--back", "--turn", "long"], "long", 0, [184, 150, 248.5, 208, 100, 100], b"B"),
+    (["--back", "--front-trim", "35", "49.5"], "short", 1, [175, 150, 257.5, 208, 100, 100], b"A"),
+])
+def test_cut_ticket_yields_the_two_printed_fronts(tmp_path, flags, turn, shift, expected, first_pile):
+    source = ROOT / "examples/trim-stack.pullsheet"
+    before = source.read_bytes()
+    ticket, drums = tmp_path / "cuts.pdf", tmp_path / "drums.pdf"
+    assert main(["press-sheet", str(source), "--cut-ticket", *flags, "--out", str(ticket)]) == 0
+    pdf = ticket.read_bytes()
+    assert pdf.count(b"/Type /Page ") == 1
+    assert b"Market Oranges" in pdf and b"Bay Leaves" in pdf
+    assert b"Back / Leaves" in pdf and b"Back / Oranges" in pdf
+    if flags == ["--back"]:
+        assert pdf == (ROOT / "docs/trim-stack-ticket.pdf").read_bytes()
+    if shift:
+        assert b"Measured front trim" in pdf
+    stops, piles, waste = cut_piles(pdf, 210, 297)
+    assert stops == expected and list(piles)[0] == first_pile
+    assert waste[-1][3] - waste[-1][1] == 8
+
+    assert main(["press-sheet", str(source), "--out", str(drums)]) == 0
+    images = master_bitmaps(drums.read_bytes())
+    assert len(images) == 4
+    for i, pile in enumerate([b"A", b"B"]):
+        left, top, right, bottom = piles[pile]
+        if turn == "short":
+            top, bottom = 297 - bottom, 297 - top
+        elif turn == "long":
+            left, right = 210 - right, 210 - left
+        assert (right - left, bottom - top) == (150, 100)
+        for placement, *_ in images[i::2]:
+            w, h, x, y = [pt * 25.4 / 72 for pt in placement]
+            assert (left, top, right, bottom) == pytest.approx(
+                (x + shift, 297 - y - h + shift, x + w + shift, 297 - y + shift), abs=.001)
+    assert source.read_bytes() == before
+
+
+@needs_node
+def test_cut_tickets_from_legacy_fronts_and_both_shop_handoffs(tmp_path):
+    card = portrait_edition()
+    first, second = tmp_path / "top.pull", tmp_path / "bottom.pull"
+    first.write_text(json.dumps(card))
+    second.write_text(json.dumps({**card, "title": "Second portrait"}))
+    ticket = tmp_path / "cut.pdf"
+    args = ["press-sheet", str(first), str(second), "--sheet", "letter", "--gutter", "6.5",
+            "--margins", "12", "14", "8", "18", "--cut-ticket", "--back", "--out", str(ticket)]
+    assert main(args) == 0
+    stops, piles, waste = cut_piles(ticket.read_bytes(), 215.9, 279.4)
+    assert stops == pytest.approx([180.95, 150, 244.95, 206.5, 100, 100])
+    assert piles[b"B"] == pytest.approx((34.95, 34.45, 184.95, 134.45))
+    assert waste[-1][3] - waste[-1][1] == pytest.approx(6.5)
+    assert json.loads(first.read_text()) == card
+    assert main(["press-sheet", "--cut-ticket", "--out", str(ticket)]) == 0
+    original = ticket.read_bytes()
+    for ext in ("pullrun", "pullpack"):
+        handoff = ROOT / f"examples/oranges-and-leaves.{ext}"
+        assert main(["press-sheet", str(handoff), "--cut-ticket", "--out", str(ticket)]) == 0
+        assert ticket.read_bytes() == original
+
+
+@needs_node
+def test_invalid_cut_layout_or_measured_trim_preserves_the_previous_ticket(tmp_path, capsys):
+    source = ROOT / "examples/trim-stack.pullsheet"
+    saved = tmp_path / "stack.pullsheet"
+    saved.write_bytes(source.read_bytes())
+    out = tmp_path / "cuts.pdf"
+    out.write_bytes(b"previous cut ticket")
+    for flags in [
+        ["--cut-ticket", "--gutter", "60"], ["--cut-ticket", "--front-trim", "nan", "49"],
+        ["--cut-ticket", "--front-trim", "35", "95"], ["--front-trim", "35", "49.5"],
+        ["--cut-ticket", "--back", "--front-trim", "-1", "40"],
+    ]:
+        assert main(["press-sheet", str(saved), *flags, "--out", str(out)]) == 2
+        assert capsys.readouterr().err and out.read_bytes() == b"previous cut ticket"
+    assert main(["press-sheet", str(saved), "--cut-ticket", "--out", str(saved)]) == 2
+    assert saved.read_bytes() == source.read_bytes()

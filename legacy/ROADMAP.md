@@ -69,3 +69,9 @@ Each twice-daily run ships the first unfinished step through the same print tabl
 **Done · 30 December 2026.** Sight the paper edges and outer crosses on both faces of a finished sheet. The light table follows the saved turn, shows both front cuts on the back scan and previews the press move at each corner. On the short-edge Oranges & Leaves sample, moving the back pass 2 mm up aligns all four crosses. [Try the cut check](README.md#check-back-registration-before-cutting)
 
 **Acceptance** — On a short-edge sample with the back printed 2 mm low as seen from the back, measure the error within 0.2 mm and show the operator which way to move the back pass.
+
+## 12. Trim the finished stack
+
+**Done · 30 December 2026.** Take the sheet or run to the cutter, choose the face that is up and follow the six back-gauge settings. Each step shows the surviving edge, the blade and the piece to keep. A measured front trim corner adjusts the ticket for a displaced impression. [Try the off-centre stack](README.md#trim-the-finished-stack)
+
+**Acceptance** — Cut the off-centre A4 sample backs up after its short-edge turn. Settings of 176, 150, 256.5, 208, 100 and 100 mm release Market Oranges first, then Bay Leaves after an 8 mm gutter cut. Both piles measure 150 × 100 mm at their printed trim boxes. Sighting the front 1 mm right and down changes the first and third settings to 175 and 257.5 mm on the printed ticket.

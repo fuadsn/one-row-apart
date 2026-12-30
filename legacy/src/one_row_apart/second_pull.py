@@ -69,13 +69,18 @@ def _press_source(path: Path, output: Path | None, *, sheet: bool = False):
 def print_press_sheet(sources: list[Path], output: Path, *, sheet: str | None = None,
                       gutter: float | None = None, margins: list[float] | None = None,
                       back: bool = False, turn: str | None = None, back_ink: int | None = None,
-                      credits: list[str] | None = None) -> int:
+                      credits: list[str] | None = None, cut_ticket: bool = False,
+                      front_trim: list[float] | None = None) -> int:
     node = shutil.which("node")
     if node is None:
         raise ValueError("The press-sheet command needs Node.js 18+. Open one-row-apart press to lay out a sheet.")
     if len(sources) > 2:
         raise ValueError("Give two .pull fronts in top-to-bottom order, one .pullsheet or one .pullrun.")
-    request = {"back": back}
+    request = {"back": back, "cutTicket": cut_ticket}
+    if front_trim is not None:
+        if not cut_ticket or not all(math.isfinite(mm) for mm in front_trim):
+            raise ValueError("Use --front-trim LEFT TOP with --cut-ticket and give two finite distances in mm.")
+        request["frontTrim"] = dict(zip(("x", "y"), front_trim, strict=True))
     for key, value in (("turn", turn), ("ink", back_ink), ("credits", credits)):
         if value is not None:
             if not back:
@@ -98,7 +103,9 @@ def print_press_sheet(sources: list[Path], output: Path, *, sheet: str | None = 
         request["margins"] = dict(zip(("top", "right", "bottom", "left"), margins, strict=True))
     script = Path(__file__).with_name("second_pull_assets") / "render.cjs"
     render_pdf(node, script, json.dumps(request).encode(), output, "press-sheet")
-    if back:
+    if cut_ticket:
+        print(f"Second Pull · Cut ticket\n{'Backs' if back else 'Fronts'} up · six cuts\nCut ticket  {output}")
+    elif back:
         print(f"Second Pull · One-ink postcard backs\nBack master  {output}")
     else:
         print(f"Second Pull · Two fronts on one sheet\nDrum masters  {output}")

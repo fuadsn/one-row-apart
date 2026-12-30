@@ -1,6 +1,24 @@
 "use strict";
 
-function openSheetBench({getJob, getRun, readEdition, inspectFront, onLoaded, download, backCheck}) {
+// Use the master paths and font coordinates on either bench's canvas.
+function sheetDrawingPen(ctx) {
+  return {
+    path(points, {width = 0.24} = {}) {
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(...points[0]);
+      for (const point of points.slice(1)) ctx.lineTo(...point);
+      ctx.stroke();
+    },
+    text(x, y, label, size, face) {
+      const family = face === "F4" ? '"Times New Roman", serif' : '"Courier New", monospace';
+      ctx.font = (size * 25.4 / 72) + "px " + family;
+      ctx.fillText(label, x, y);
+    },
+  };
+}
+
+function openSheetBench({getJob, getRun, readEdition, inspectFront, onLoaded, download, backCheck, cutBench}) {
   const el = id => document.getElementById(id);
   const art = el("sheet-art"), ctx = art.getContext("2d");
   const sides = Object.keys(PullSheet.defaults.margins);
@@ -33,21 +51,7 @@ function openSheetBench({getJob, getRun, readEdition, inspectFront, onLoaded, do
     return views.get(view);
   }
 
-  // Use the PDF's path and text coordinates on the scaled canvas as well.
-  const pen = {
-    path(points, {width = 0.24} = {}) {
-      ctx.lineWidth = width;
-      ctx.beginPath();
-      ctx.moveTo(...points[0]);
-      for (const point of points.slice(1)) ctx.lineTo(...point);
-      ctx.stroke();
-    },
-    text(x, y, label, size, face) {
-      const family = face === "F4" ? '"Times New Roman", serif' : '"Courier New", monospace';
-      ctx.font = (size * 25.4 / 72) + "px " + family;
-      ctx.fillText(label, x, y);
-    },
-  };
+  const pen = sheetDrawingPen(ctx);
 
   function drawFront(layout, ready, tones, view) {
     ctx.imageSmoothingEnabled = false;
@@ -165,13 +169,14 @@ function openSheetBench({getJob, getRun, readEdition, inspectFront, onLoaded, do
     el("sheet-fit").dataset.error = String(Boolean(problem) && (!layout || fronts.every(Boolean)));
     el("sheet-bed").parentElement.hidden = !layout;
     if (layout) draw(layout, ready);
-    for (const id of ["sheet-fronts", "sheet-layout", "sheet-back-editor", "sheet-turn", "back-ink", "open-sheet", "sample-sheet"]) el(id).disabled = busy;
+    for (const id of ["sheet-fronts", "sheet-layout", "sheet-back-editor", "sheet-turn", "back-ink", "open-sheet", "sample-sheet", "sample-cut"]) el(id).disabled = busy;
     el("turn-sheet").disabled = busy || (!backUp && !ready);
     el("print-sheet").disabled = busy || !ready;
     el("print-back").disabled = busy || !backUp || Boolean(problem);
     el("save-sheet").disabled = busy || !backsValid;
     el("go-run").disabled = busy || !backsValid || (backUp && Boolean(problem));
     el("check-sheet-back").disabled = el("go-run").disabled;
+    el("cut-sheet").disabled = busy || !backsValid || Boolean(problem);
   }
 
   const slot = () => Number(document.querySelector('[name="sheet-slot"]:checked').value);
@@ -210,6 +215,15 @@ function openSheetBench({getJob, getRun, readEdition, inspectFront, onLoaded, do
     };
   }
   el("sample-sheet").onclick = () => load(BayLeaves.sampleSheet, replacePair);
+  el("sample-cut").onclick = () => load(BayLeaves.trimSample, pair => {
+    replacePair(pair);
+    backUp = false;
+    if (!el("sheet-panel").hidden) cutBench.open(pair, "sheet", "front");
+  });
+  el("cut-sheet").onclick = () => {
+    try { cutBench.open({fronts, layout: settings(), pass: pass()}, "sheet", backUp ? "back" : "front"); }
+    catch (error) { message(error.message, true); }
+  };
   el("check-sheet-back").onclick = () => {
     try { backCheck.open(current(), "sheet"); }
     catch (error) { message(error.message, true); }

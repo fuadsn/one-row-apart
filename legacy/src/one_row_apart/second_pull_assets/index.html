@@ -16,6 +16,7 @@
   <script defer src="masters.js"></script>
   <script defer src="card-back.js"></script>
   <script defer src="press-sheet.js"></script>
+  <script defer src="cut-ticket.js"></script>
   <script defer src="inspection.js"></script>
   <script defer src="shop-package.js"></script>
   <script defer src="press-run.js"></script>
@@ -39,6 +40,7 @@
   <script defer src="edit-bench.js"></script>
   <script defer src="trap-bench.js"></script>
   <script defer src="sheet-bench.js"></script>
+  <script defer src="cut-bench.js"></script>
   <script defer src="back-register-bench.js"></script>
   <script defer src="inspection-bench.js"></script>
   <script defer src="reissue-bench.js"></script>
@@ -291,6 +293,7 @@
           <div class="run-actions">
             <button id="sample-sheet" type="button">Try Oranges &amp; Leaves</button>
             <button id="sample-back-register" type="button">Try back register sample</button>
+            <button id="sample-cut" type="button">Try trim sample</button>
           </div>
         </header>
         <p id="sheet-stock"></p>
@@ -311,6 +314,32 @@
           <figcaption><span id="sheet-pairing" hidden></span><span id="sheet-trims"></span></figcaption>
         </figure>
         <p id="sheet-proof-hint" class="hint">The dashed line shows the printable area. Align the four crosses on the front passes.</p>
+      </section>
+      <section id="cut-panel" class="scan-panel" aria-labelledby="cut-title" hidden>
+        <header class="edit-head">
+          <h3 id="cut-title" tabindex="-1">Cut ticket</h3>
+          <button type="button" id="leave-cut">Return to press sheet</button>
+        </header>
+        <div class="sheet-proof-tools">
+          <label>Cutting face <select id="cut-face"><option value="front">Fronts up</option><option value="back">Backs up</option></select></label>
+          <span id="cut-layout"></span>
+        </div>
+        <div id="cut-working">
+          <div class="cut-stage">
+            <canvas id="cut-art" width="700" height="550" role="img" aria-label="Current stack at the cutter"></canvas>
+          </div>
+          <p class="cut-key"><span>Edge at gauge</span><span>Blade</span><span>Discard</span></p>
+        </div>
+        <div id="cut-piles" hidden></div>
+        <div id="cut-instruction" aria-live="polite" aria-atomic="true">
+          <span id="cut-position"></span><h4 id="cut-operation"></h4>
+          <p id="cut-gauge"></p><p id="cut-outcome"></p>
+        </div>
+        <div class="cut-navigation">
+          <button type="button" id="previous-cut">Previous cut</button>
+          <button type="button" id="next-cut">Mark cut done</button>
+        </div>
+        <p id="cut-message" role="status"></p>
       </section>
       <section id="duplex-panel" class="scan-panel" aria-labelledby="duplex-title" hidden>
         <header class="edit-head">
@@ -610,8 +639,35 @@
           <input id="sheet-file" type="file" accept=".pullsheet,.json,application/json" hidden>
           <button id="go-run" type="button">Run this sheet</button>
           <button id="check-sheet-back" type="button" disabled>Check back registration</button>
+          <button id="cut-sheet" type="button" disabled>Make cut ticket</button>
         </div>
         <p id="sheet-message" role="status"></p>
+      </section>
+      <section id="cut-controls" hidden aria-labelledby="cut-order-title">
+        <h3 id="cut-order-title">Cut order</h3>
+        <p class="hint">Keep the chosen face up. Rotate the stack to place the named edge against the back gauge before each cut.</p>
+        <ol id="cut-order"></ol>
+        <h4>On this face</h4>
+        <ul id="cut-pair"></ul>
+        <details id="cut-calibration">
+          <summary>Measure the first sheet</summary>
+          <p class="hint">With the fronts up, measure from the original paper edges to the upper-left trim corner of the top card. Check the opposite corner for a square impression.</p>
+          <form id="cut-calibrate">
+            <fieldset id="cut-corner-fields">
+              <legend>Front trim corner (mm)</legend>
+              <div class="sheet-fields">
+                <label>From left <input type="number" id="cut-left" min="0" step="any" required></label>
+                <label>From top <input type="number" id="cut-top" min="0" step="any" required></label>
+              </div>
+              <div class="scan-actions">
+                <button type="submit">Use measured corner</button>
+                <button type="button" id="cut-use-layout">Use sheet layout</button>
+              </div>
+            </fieldset>
+          </form>
+          <p id="cut-corner-message" role="status"></p>
+        </details>
+        <button type="button" id="download-cut" class="primary">Download cut ticket</button>
       </section>
       <section id="duplex-controls" hidden aria-labelledby="duplex-ticket-title">
         <h3 id="duplex-ticket-title">Back pass</h3>
@@ -666,6 +722,7 @@
         </form>
         <div id="run-handoff" hidden>
           <button id="check-run-back" type="button">Check back registration</button>
+          <button id="cut-run" type="button">Make cut ticket</button>
           <button id="save-run" class="save" type="button">Save run</button>
           <p class="hint">Give the next shift the .pullrun file. It holds the approved sheet, batch log and inspected pulls.</p>
           <details><summary>Print the run masters</summary>

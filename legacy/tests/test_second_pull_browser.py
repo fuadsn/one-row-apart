@@ -973,3 +973,72 @@ def test_check_both_faces_on_the_light_table_and_sight_a_fresh_pull(tmp_path, ca
             page.get_by_role("button", name="Return to press run").click()
             expect(page.locator("#run-cards")).to_contain_text("0 / 20 accepted")
             assert not errors
+
+
+def test_follow_and_print_the_cut_ticket_from_either_workbench(capsys):
+    pw = pytest.importorskip("playwright.sync_api", reason="the browser-test extra operates the cutter")
+    root = Path(__file__).resolve().parents[1]
+    assert main(["--no-browser"]) == 0
+    url = capsys.readouterr().out.splitlines()[1].split("  ", 1)[1]
+    with pw.sync_playwright() as driver:
+        executable = shutil.which("chromium") or shutil.which("google-chrome")
+        with driver.chromium.launch(executable_path=executable) as browser:
+            context = browser.new_context(offline=True, viewport={"width": 390, "height": 844}, accept_downloads=True)
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(url)
+            def button(name):
+                return page.get_by_role("button", name=name, exact=True)
+
+            expect = pw.expect
+            button("Press sheet").click()
+            expect(button("Make cut ticket")).to_be_disabled()
+            button("Try trim sample").click()
+            page.get_by_label("Cutting face").select_option("back")
+            expect(page.locator("#cut-pair li").first).to_contain_text("Pile B · Bay Leaves")
+            with page.expect_download() as download:
+                button("Download cut ticket").click()
+            assert Path(download.value.path()).read_bytes() == (root / "docs/trim-stack-ticket.pdf").read_bytes()
+            before = page.locator("#cut-art").evaluate("c => c.toDataURL()")
+            page.get_by_text("Measure the first sheet", exact=True).click()
+            page.get_by_label("From left", exact=True).fill("35")
+            page.get_by_label("From top", exact=True).fill("49.5")
+            button("Use measured corner").click()
+            expect(page.locator("#cut-gauge")).to_contain_text("175 mm")
+            page.get_by_label("From left", exact=True).fill("200")
+            button("Use measured corner").click()
+            expect(page.locator("#cut-corner-message")).to_contain_text("uncut sheet")
+            expect(page.locator("#cut-gauge")).to_contain_text("175 mm")
+            button("Use sheet layout").click()
+            for i, gauge in enumerate([176, 150, 256.5, 208, 100, 100]):
+                expect(page.locator("#cut-position")).to_have_text(f"Cut {i + 1} of 6")
+                expect(page.locator("#cut-gauge")).to_contain_text(f"Set {gauge} mm")
+                if i == 1:
+                    expect(page.get_by_label("Cutting face")).to_be_disabled()
+                    assert before != page.locator("#cut-art").evaluate("c => c.toDataURL()")
+                if i == 4:
+                    expect(page.locator("#cut-outcome")).to_contain_text("Set pile A aside")
+                button("Mark cut done").click()
+            expect(page.locator("#cut-piles")).to_contain_text("Pile A · Market Oranges")
+            expect(page.locator("#cut-piles")).to_contain_text("Pile B · Bay Leaves")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            button("Previous cut").click()
+            expect(page.locator("#cut-outcome")).to_contain_text("8 mm gutter")
+            button("Mark cut done").click()
+            button("Start another stack").click()
+            expect(page.get_by_label("Cutting face")).to_be_enabled()
+            button("Return to press sheet").click()
+            page.locator("#sheet-turn").select_option("long")
+            button("Turn sheet over").click()
+            button("Make cut ticket").click()
+            expect(page.locator("#cut-gauge")).to_contain_text("184 mm")
+            expect(page.locator("#cut-pair li").first).to_contain_text("Pile A · Market Oranges")
+            button("Press run").click()
+            page.locator("#run-file").set_input_files(root / "examples/oranges-and-leaves.pullrun")
+            button("Make cut ticket").click()
+            # The run has its own centred sheet even though the bench has an off-centre layout.
+            expect(page.locator("#cut-gauge")).to_contain_text("180 mm")
+            button("Return to press run").click()
+            expect(page.locator("#run-cards")).to_contain_text("18 / 20 accepted")
+            assert not errors

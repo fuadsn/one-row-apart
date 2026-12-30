@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **2026-12-30** · Trim a two-card stack from either face with six illustrated gauge settings, a measured front trim corner and a printable cut ticket. (steered by: codex)
 - **2026-12-30** · Align scans of both faces of a postcard sheet, check the back crosses against the front cuts and preview the back-pass correction before trimming. (steered by: codex)
 ### Second Pull · 2026-12-29
 

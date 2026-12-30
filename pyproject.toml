@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "one-row-apart"
+version = "0.5.0.dev0"
+description = "Separate a picture into two spot inks, proof the overprint and make registered postcard masters with Second Pull."
+readme = "README.md"
+requires-python = ">=3.11"
+license = {file = "LICENSE"}
+authors = [{name = "Fuad Sanin"}]
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+browser-test = ["pytest>=7", "playwright>=1.40"]
+
+[project.scripts]
+one-row-apart = "one_row_apart.cli:main"
+
+[tool.setuptools]
+package-dir = {"one_row_apart" = "legacy/src/one_row_apart", "one_row_apart.cases" = "legacy/cases"}
+packages = ["one_row_apart", "one_row_apart.cases"]
+
+[tool.setuptools.package-data]
+"one_row_apart" = ["package.json", "second_pull_assets/*", "cueglass_assets/*", "third_plate_assets/*", "mendboard_assets/*", "atlas_assets/*", "crosscount_assets/*", "liftwater_assets/*", "pennyfold_assets/*", "stillturn_assets/*", "shuttleloom_assets/*", "roomtone_assets/*", "table_relay_assets/*", "studio_assets/*"]
+"one_row_apart.cases" = ["*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "legacy/tests"]
+pythonpath = ["legacy/src"]
