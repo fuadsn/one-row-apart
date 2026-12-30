@@ -1,0 +1,33 @@
+import {
+  trial, readTrace, parseTrace, validateTrace, isolate, forkTrace,
+  createReplay, compareTraces, toOtlp,
+  type Recording, type ToolResult,
+} from 'spool-mcp'
+import { releaseDecision, releaseScenarios } from 'spool-mcp/policy'
+
+async function consumer(path: string): Promise<void> {
+  const recording: Recording = readTrace(path)
+  const parsed = parseTrace(JSON.stringify(recording))
+  const checked = validateTrace(parsed)
+  const call = checked.calls[0]
+  if (!call) return
+  const result: ToolResult = { content: [{ type: 'text', text: 'ok' }] }
+  const fork = forkTrace(checked, call.id, { result })
+  const replay = createReplay(fork)
+  const outcome = replay.call(call.name, call.args)
+  if (outcome.error) console.log(outcome.error.message)
+  const diff = compareTraces(isolate(checked, call), fork)
+  console.log(diff.summary.changed, toOtlp(fork).resourceSpans, releaseScenarios(fork))
+  const run = await trial(path, releaseDecision)
+  const decision: 'hold' | 'ready' = run.decision.decision
+  const custom = await trial(path, async callTool => {
+    await callTool('lookup', { id: 1 })
+    return 42
+  })
+  const value: number = custom.decision
+  console.log(decision, value, replay.remaining())
+  // @ts-expect-error Replacement must contain exactly one outcome.
+  forkTrace(checked, call.id, { result, error: { code: 1, message: 'bad' } })
+}
+
+void consumer

@@ -1,0 +1,103 @@
+.bar.parallel { background: #74b6ed }
+.bar.attempt { background: #66cbac }
+.edited, .state > svg:first-child { color: var(--violet) }
+.tabs button[data-view="fork"] { gap: 5px }
+.tabs button svg:not(.mark), .foot-links svg:not(.mark) { width: 15px; height: 15px }
+.foot-links, .foot-links a, .state, .sim-controls, #experiment:not([hidden]), .diff-summary, .pair, .diff-meta {
+  display: flex; align-items: center
+}
+.foot-links { gap: 18px }
+.foot-links a { text-decoration: none; color: #bbb9c6; gap: 6px }
+.foot-links a:hover { color: var(--violet) }
+#experiment {
+  background: linear-gradient(105deg, #211e2c, #1b1a22 55%, #1f1d28);
+  border: 1px solid #3a344f; padding: 11px 15px 11px 19px; border-radius: 11px;
+  justify-content: space-between; gap: 14px; margin-bottom: 16px; font-size: 13px
+}
+.state { gap: 10px; min-width: 0 }
+.state strong { font-size: 14px; font-weight: 600; letter-spacing: -.25px; white-space: nowrap }
+.state .reason { color: #c0bece; margin-left: 3px }
+.coverage { color: #aea4cc; font: 500 11px var(--mono); white-space: nowrap }
+.verdict {
+  padding: 3px 7px; font: 500 11px/16px var(--mono); letter-spacing: .5px; border-radius: 5px
+}
+.hold { background: #463225; color: #ffc291 }
+.ready { background: #1a3830; color: var(--green) }
+.sim-controls { gap: 10px }
+.sim-controls .subtle { height: 32px; padding-inline: 6px }
+.sim-controls .scenario, button.small {
+  font-size: 13px; height: 32px; padding-inline: 12px; border-radius: 7px; gap: 7px
+}
+.sim-controls .scenario { background: #18171f; border: 1px solid #443f56; color: #dfdeea; cursor: pointer }
+button.simulate { background: #382e56; border-color: #574681; color: #d2c4ff }
+button.simulate:not(:disabled):hover { background: #483a70; border-color: #7760b6 }
+.small svg:not(.mark) { width: 14px; height: 14px }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px }
+.presets button { height: 28px; border-radius: 6px; font-size: 12px; padding-inline: 9px; font-weight: 500 }
+.probe [role="alert"] { font-size: 13px }
+dialog.comparison { width: min(94vw, 900px) }
+.comparison .modal-head { margin-bottom: 3px }
+.diff-target { color: var(--muted); font-size: 13px; overflow-wrap: anywhere }
+.diff-summary { margin-block: 18px 12px; gap: 16px; font-size: 13px; color: var(--muted); flex-wrap: wrap }
+.diff-summary strong { color: var(--ink); font-weight: 600 }
+.diff-summary button { margin-left: auto }
+.diff-cols { display: grid; grid-template-columns: minmax(190px, 30%) minmax(0, 1fr); gap: 14px }
+.diff-list, .diff-detail {
+  height: min(56svh, 540px); border-radius: 10px; border: 1px solid #35343d; overflow: auto;
+  background: #141417; overscroll-behavior: contain
+}
+button.diff-row {
+  display: block; width: 100%; height: auto; padding: 12px 14px; text-align: left;
+  border: 0; border-radius: 0; box-shadow: inset 0 -1px var(--line); background: transparent
+}
+button.diff-row:focus-visible { outline-offset: -3px }
+.diff-row[aria-current] { background: #272337; box-shadow: inset 3px 0 var(--violet) }
+.diff-name { display: block; font: 500 12px var(--mono); text-overflow: ellipsis; overflow: hidden }
+.diff-meta { margin-top: 6px; gap: 12px; font: 500 11px var(--mono); color: var(--muted) }
+.diff-kind { text-transform: capitalize; font-family: Space, sans-serif; font-size: 12px }
+.diff-meta .fixed, .diff-meta .added { color: var(--green) }
+.diff-meta .removed, .diff-meta .regressed { color: var(--red) }
+.diff-meta .changed { color: #ffc291 }
+.diff-detail { padding: 16px }
+.diff-detail h3 { font: 500 17px var(--mono); overflow-wrap: anywhere }
+.pair { margin: 10px 0 20px; gap: 9px; color: var(--muted); font: 500 11px var(--mono); overflow-wrap: anywhere }
+.change { font: 500 12px/1.6 var(--mono); margin-bottom: 12px; overflow-wrap: anywhere }
+.change-path { display: block; margin-bottom: 4px; color: #b2a6de; font: inherit }
+.change pre { padding: 5px 9px; white-space: pre-wrap; font: inherit; border-radius: 4px; margin-bottom: 2px }
+.change .removed { background: #341e24; color: #ffaaa6 }
+.change .added { background: #172e28; color: #89ddbe }
+.diff-raw { margin-top: 20px }
+.diff-raw summary { font-size: 13px; cursor: pointer; color: var(--muted) }
+@media (min-width: 841px) {
+  #experiment:not([hidden]) + .desk { --row: clamp(38px, calc((100svh - 498px) / 10), 62px) }
+}
+@media (min-width: 841px) and (max-height: 850px) {
+  #experiment { padding-block: 8px; margin-bottom: 12px }
+  #experiment:not([hidden]) + .desk { --row: clamp(35px, calc((100svh - 430px) / 10), 44px) }
+}
+@media (max-width: 1130px) {
+  #experiment { gap: 8px; padding-inline: 13px }
+  .state { gap: 8px }
+  .state .reason { font-size: 12px }
+}
+@media (max-width: 940px) {
+  .state .coverage { display: none }
+  .state .reason { margin-left: 0 }
+}
+@media (max-width: 840px) {
+  #experiment { padding: 11px 14px; margin-bottom: 12px }
+  .state { flex-wrap: wrap; row-gap: 4px }
+  .state .reason { width: 100% }
+}
+@media (max-width: 680px) {
+  #experiment:not([hidden]) { flex-direction: column; align-items: stretch; gap: 10px }
+  .state .coverage { display: initial }
+  .sim-controls { justify-content: space-between }
+  .sim-controls .scenario { flex: 1; min-width: 0 }
+  .diff-cols { grid-template-columns: minmax(0, 1fr); gap: 9px }
+  .diff-list { max-height: 145px; height: auto }
+  .diff-detail { height: auto; max-height: 44svh; padding: 12px }
+  dialog.comparison { padding: 15px }
+  .diff-summary { gap: 8px; font-size: 12px }
+  .diff-summary button { margin-left: 0 }
+}

@@ -11,3 +11,14 @@ counterexample/
 bench-results/
 *.sqlite
 *.sqlite-*
+node_modules/
+playwright-report/
+test-results/
+.DS_Store
+*.spool.json
+!examples/release.spool.json
+*.spool.html
+.spool/
+*.tgz
+*.spool.json.*.tmp
+*.spool.html.*.tmp

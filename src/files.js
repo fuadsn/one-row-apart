@@ -1,0 +1,69 @@
+import { closeSync, fstatSync, openSync, readFileSync, readSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { MAX_BYTES, MAX_REPORT_BYTES, parseTrace, renderReport, validateTrace } from './trace.js'
+
+function readText(path, limit) {
+  const fd = openSync(path, 'r')
+  try {
+    const stats = fstatSync(fd)
+    if (!stats.isFile()) throw new Error('Expected a regular file.')
+    const { size } = stats
+    if (size > limit) throw new Error('File is too large.')
+    const bytes = Buffer.alloc(size)
+    let offset = 0
+    while (offset < size) {
+      const n = readSync(fd, bytes, offset, size - offset, null)
+      if (!n) throw new Error('Incomplete trace file.')
+      offset += n
+    }
+    return bytes.toString('utf8')
+  } finally {
+    closeSync(fd)
+  }
+}
+
+export const readTrace = path => parseTrace(readText(path, MAX_REPORT_BYTES))
+
+export function readReplacement(path) {
+  const text = readText(path, MAX_BYTES)
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw new Error('Invalid replacement JSON. Supply an object containing result or error.')
+  }
+}
+
+function template() {
+  try {
+    return readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8')
+  } catch {
+    throw new Error('Report template missing. Run npm run build in the checkout first.')
+  }
+}
+
+// Reserve a new file before starting any upstream server. Each following
+// snapshot replaces it atomically, so a stopped session leaves valid JSON.
+export function createWriter(path) {
+  if (!/\.(json|html)$/i.test(path)) throw new Error('Use a .json or .html output path.')
+  const html = /\.html$/i.test(path) ? template() : null
+  const fd = openSync(path, 'wx', 0o600)
+  closeSync(fd)
+  let written = false
+  return {
+    save(trace) {
+      const content = html ? renderReport(html, trace) : JSON.stringify(validateTrace(trace)) + '\n'
+      const next = `${path}.${randomUUID()}.tmp`
+      writeFileSync(next, content, { flag: 'wx', mode: 0o600 })
+      try {
+        renameSync(next, path)
+        written = true
+      } catch (error) {
+        unlinkSync(next)
+        throw error
+      }
+    },
+    close() {
+      if (!written) unlinkSync(path)
+    },
+  }
+}

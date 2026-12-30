@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-APP_DIGEST'; style-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#111113">
+  <meta name="description" content="Inspect an MCP trace, change one tool response and replay the result offline. Includes a working release incident you can debug in your browser.">
+  <meta name="referrer" content="no-referrer">
+  <title>Spool · MCP trace inspector</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath stroke='%23b69aff' stroke-width='6' fill='none' d='M35 7H12a7 7 0 1 0 0 14h16a6 6 0 1 1 0 12H5'/%3E%3C/svg%3E">
+  <!-- STYLES -->
+</head>
+<body>
+  <script type="application/json" id="spool-trace"></script>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 18V5a1 1 0 0 1 1-1h6l2 3h7a1 1 0 0 1 1 1v3M3 19l3-8h16l-3 9H4a1 1 0 0 1-1-1Z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4v16l13-8z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14"/></symbol>
+    <symbol id="i-rewind" viewBox="0 0 24 24"><path d="M4 5v5h5M4.5 10a8 8 0 1 1 2 8"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3v.25"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10h2"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2C10 4 7 5 4 5v6q0 7 8 11 8-4 8-11V5q-5 0-8-3Z"/><path d="m9 12 2 2 4-5"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></symbol>
+    <symbol id="i-trace" viewBox="0 0 24 24"><path d="M3 5h9m-5 5h10m-7 5h4m1 5h6" stroke-width="2.5"/></symbol>
+    <symbol id="i-calls" viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-retry" viewBox="0 0 24 24"><path d="m16 2 3 3-3 3M4 11V9a4 4 0 0 1 4-4h11m-11 17-3-3 3-3m12-3v2a4 4 0 0 1-4 4H5"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h4"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M10 20l4-16"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.3"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.5"/><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><path d="M6 7.5v9M18 7.5c0 5-6 6-12 6"/></symbol>
+    <symbol id="i-compare" viewBox="0 0 24 24"><path d="M9 6H3v15h6M15 3h6v15h-6M12 2v20"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path d="M9 22v-4c-3 1-4.5-.5-5-2M15 22v-4c0-1-.3-2-1-2.5 4-.5 6-2 6-6 0-1.5-.5-2.5-1.5-3.5.3-.7.5-2 0-3.5-1.5 0-3 .8-4 1.5a11 11 0 0 0-5 0c-1-.7-2.5-1.5-4-1.5C5 4 5.2 5.3 5.5 6 4.5 7 4 8 4 9.5c0 4 2 5.5 6 6-.7.5-1 1.5-1 2.5"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap navbar">
+      <h1><svg class="mark" width="34" height="34" fill="none" viewBox="0 0 36 36" aria-hidden="true">
+        <path d="M33 5H11a7 7 0 0 0 0 14h14a2 2 0 0 1 0 4H5M3 31h22a7 7 0 1 0 0-14H11a2 2 0 0 1 0-4h20" stroke="currentColor" stroke-width="3.4"/>
+      </svg>Spool</h1>
+      <span class="brand-detail">MCP trace inspector</span>
+      <div class="actions">
+        <button id="connect" class="subtle"><svg><use href="#i-terminal"/></svg>Grok Bot</button>
+        <button id="compare" aria-label="Compare traces" title="Compare with another trace"><svg><use href="#i-compare"/></svg><span>Compare</span></button>
+        <input type="file" id="other" hidden accept=".html,.json">
+        <button id="open"><svg><use href="#i-open"/></svg>Open<span class="wide"> trace</span></button>
+        <input type="file" id="file" hidden accept=".html,.json">
+        <button class="accent" id="export"><svg><use href="#i-download"/></svg>Export<span class="wide"> report</span></button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="summary" aria-label="Session overview">
+      <div class="identity">
+        <div class="caption"><span id="kind">Recorded session</span><span id="date"></span></div>
+        <h2><span id="client"></span><svg><use href="#i-arrow"/></svg><span id="server"></span></h2>
+      </div>
+      <div class="metrics">
+        <span><svg><use href="#i-clock"/></svg><b id="duration"></b></span>
+        <span><svg><use href="#i-calls"/></svg><b id="count"></b></span>
+        <span id="failMetric"><svg><use href="#i-alert"/></svg><b id="failures"></b></span>
+        <button class="subtle" id="privacy" title="What is redacted?"><svg><use href="#i-shield"/></svg><span id="redactions"></span></button>
+      </div>
+    </section>
+    <section id="experiment" aria-label="Local simulation" aria-live="polite" hidden></section>
+    <div class="desk">
+      <section class="pane waterfall" aria-label="Tool call timeline">
+        <div class="toolbar">
+          <h3><svg class="violet"><use href="#i-trace"/></svg>Waterfall</h3>
+          <label class="search"><svg><use href="#i-search"/></svg>
+            <input id="filter" type="search" aria-label="Filter calls" placeholder="Filter calls" autocomplete="off" spellcheck="false"><kbd>/</kbd>
+          </label>
+          <button id="errors" aria-pressed="false"><svg><use href="#i-alert"/></svg>Errors</button>
+        </div>
+        <div class="columns ruler" aria-hidden="true">
+          <span>Tool call</span><div id="axis"></div><span>Duration</span>
+        </div>
+        <div id="rows"></div>
+        <div class="player">
+          <button class="icon" id="begin" aria-label="Rewind" title="Rewind"><svg><use href="#i-rewind"/></svg></button>
+          <button class="icon" id="play" title="Play timeline (Space)" aria-label="Play timeline"><svg><use href="#i-play"/></svg></button>
+          <div class="position"><span id="current"></span><span class="dim"> / </span><span id="total"></span></div>
+          <div class="scrub">
+            <div id="markers"></div>
+            <input aria-label="Timeline position" id="timeline" type="range" min="0" max="100" value="0">
+          </div>
+          <button id="speed" class="subtle" aria-description="Change playback speed" title="Change playback speed">1×</button>
+        </div>
+      </section>
+      <aside class="pane inspector" aria-label="Selected call">
+        <div class="toolbar">
+          <div class="tabs" aria-label="Call details">
+            <button data-view="details" aria-pressed="true">Details</button>
+            <button data-view="raw" aria-pressed="false">Raw JSON</button>
+            <button data-view="test" aria-pressed="false">Replay</button>
+            <button data-view="fork" aria-pressed="false"><svg><use href="#i-fork"/></svg>Fork</button>
+          </div>
+          <div class="pager">
+            <button class="icon" id="prev" aria-label="Previous call" title="Previous call (K)"><svg><use href="#i-prev"/></svg></button>
+            <button class="icon" id="next" aria-label="Next call" title="Next call (J)"><svg><use href="#i-next"/></svg></button>
+          </div>
+        </div>
+        <div id="detail"></div>
+      </aside>
+    </div>
+    <footer>
+      <button id="record" class="subtle"><svg><use href="#i-terminal"/></svg>Record your own trace</button>
+      <span class="shortcuts"><kbd>J</kbd><kbd>K</kbd> Navigate <kbd>Space</kbd> Play / pause</span>
+      <span class="foot-links">
+        <span class="offline"><i></i>Offline viewer</span>
+        <a href="https://github.com/fuadsn/spool-mcp" target="_blank" rel="noreferrer"><svg><use href="#i-github"/></svg>GitHub</a>
+      </span>
+    </footer>
+  </main>
+  <dialog id="modal" aria-labelledby="modal-title">
+    <div class="modal-head"><h2 id="modal-title"></h2>
+      <button class="icon" id="close" aria-label="Close"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div id="modal-body"></div>
+  </dialog>
+  <div id="notice" role="status" hidden></div>
+  <div id="drop" hidden>Open a Spool report or trace</div>
+  <noscript>Enable JavaScript to inspect this trace locally.</noscript>
+  <!-- APP -->
+</body>
+</html>

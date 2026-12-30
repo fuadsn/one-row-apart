@@ -1,0 +1,122 @@
+/** JSON data accepted by recordings and tool arguments. */
+export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
+export type JsonObject = { [key: string]: JsonValue }
+
+export interface Peer {
+  name: string
+  version: string
+  [key: string]: unknown
+}
+
+export interface ToolDefinition {
+  name: string
+  description?: string
+  inputSchema: { type: 'object'; [key: string]: unknown }
+  [key: string]: unknown
+}
+
+export type ContentBlock =
+  | { type: 'text'; text: string; [key: string]: unknown }
+  | { type: string; [key: string]: unknown }
+
+export interface ToolResult {
+  content: ContentBlock[]
+  structuredContent?: JsonObject
+  isError?: boolean
+  [key: string]: unknown
+}
+
+export interface ToolError {
+  code: number
+  message: string
+  [key: string]: unknown
+}
+
+export interface Correlation {
+  conversationId?: string
+  toolCallId?: string
+}
+
+export type Outcome =
+  | { result: ToolResult; error?: never }
+  | { error: ToolError; result?: never }
+
+export type RecordedCall = {
+  id: string
+  name: string
+  args: JsonObject
+  startMs: number
+  durationMs: number
+  edited?: boolean
+  correlation?: Correlation
+  [key: string]: unknown
+} & Outcome
+
+export interface Recording {
+  format: 'spool/1'
+  createdAt: string
+  client: Peer
+  server: Peer
+  tools: ToolDefinition[]
+  calls: RecordedCall[]
+  redactions: number
+  [key: string]: unknown
+}
+
+export type CallTool = (name: string, args?: JsonObject) => Promise<ToolResult>
+export interface TrialCall {
+  name: string
+  matched: boolean
+  failed: boolean
+}
+export interface TrialResult<T> {
+  decision: T
+  calls: TrialCall[]
+  remaining: number
+}
+
+/** Run a trusted callback using the recording's replay server. */
+export function trial<T>(path: string | URL, agent: (callTool: CallTool) => T | PromiseLike<T>): Promise<TrialResult<Awaited<T>>>
+export function readTrace(path: string | URL): Recording
+export function parseTrace(text: string): Recording
+/** Throws on invalid input and returns the validated value unchanged. */
+export function validateTrace(trace: unknown): Recording
+export function isolate(trace: Recording, call: RecordedCall): Recording
+export function forkTrace(trace: Recording, id: string, replacement: Outcome): Recording
+
+export interface Replay {
+  call(name: string, args?: JsonObject): Outcome
+  remaining(): number
+}
+export function createReplay(trace: Recording): Replay
+
+export type DiffKind = 'same' | 'changed' | 'fixed' | 'regressed' | 'added' | 'removed'
+export type DiffRow =
+  | { before: number; after: number; kind: Exclude<DiffKind, 'added' | 'removed'>; argsChanged: boolean; outputChanged: boolean; durationDeltaMs: number }
+  | { before: number; after: null; kind: 'removed'; argsChanged: false; outputChanged: false; durationDeltaMs: null }
+  | { before: null; after: number; kind: 'added'; argsChanged: false; outputChanged: false; durationDeltaMs: null }
+export interface TraceDiff {
+  rows: DiffRow[]
+  summary: Record<DiffKind, number> & { elapsedDeltaMs: number }
+}
+export function compareTraces(before: Recording, after: Recording): TraceDiff
+
+export type OtlpAttribute = { key: string; value: { stringValue: string } | { boolValue: boolean } }
+export interface OtlpSpan {
+  traceId: string
+  spanId: string
+  parentSpanId?: string
+  name: string
+  kind: 1 | 3
+  startTimeUnixNano: string
+  endTimeUnixNano: string
+  status: { code: 0 | 2 }
+  attributes?: OtlpAttribute[]
+}
+export interface OtlpTraceRequest {
+  resourceSpans: Array<{
+    resource: { attributes: OtlpAttribute[] }
+    scopeSpans: Array<{ scope: { name: string }; spans: OtlpSpan[] }>
+  }>
+}
+export function toOtlp(trace: Recording): OtlpTraceRequest
