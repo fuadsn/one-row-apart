@@ -1,8 +1,19 @@
 import { redact } from './redact.js';
-import { validateTrace } from './trace.js';
+import { countMarkers, validateTrace } from './trace.js';
 
-const MARK = '[REDACTED]';
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/** A new experiment invalidates findings saved against the old responses. */
+function forkBase(trace, calls) {
+  const { decisionEvidence, fieldEvidence, ...base } = trace;
+  return { ...base, calls };
+}
+
+export function editedTrace(trace, calls) {
+  const fork = forkBase(trace, calls);
+  fork.redactions = countMarkers(fork);
+  return validateTrace(fork);
+}
 
 export function forkTrace(trace, id, replacement) {
   validateTrace(trace);
@@ -21,15 +32,11 @@ export function forkTrace(trace, id, replacement) {
   delete edited.result;
   delete edited.error;
   edited[field] = replacement[field];
-  const staged = { ...trace, calls: trace.calls.map((entry, i) => (i === index ? edited : entry)) };
-  // Previous search results only describe the outcomes they were saved with.
-  delete staged.decisionEvidence;
+  const calls = trace.calls.map((entry, i) => (i === index ? edited : entry));
 
   // Validate the supplied structure before redaction can collapse deep or
   // sensitive subtrees, then validate the returned trace after masking.
-  validateTrace(staged);
+  validateTrace(forkBase(trace, calls));
   edited[field] = redact(replacement[field]).value;
-  const forked = { ...staged, redactions: 0 };
-  forked.redactions = JSON.stringify(forked).split(MARK).length - 1;
-  return validateTrace(forked);
+  return editedTrace(trace, calls);
 }

@@ -59,6 +59,20 @@ export interface DecisionEvidence {
   trials: Array<{ indices: number[]; calls: number; outcome: 'baseline' | 'target' | 'other' }>
 }
 
+/** A JSON Pointer relative to the call's { result } or { error } envelope. */
+export interface ResponseFieldEdit {
+  id: string
+  path: string
+  op: 'add' | 'remove' | 'replace'
+}
+
+export interface FieldEvidence {
+  version: 1
+  candidates: number
+  trials: number
+  edits: ResponseFieldEdit[]
+}
+
 export interface Recording {
   format: 'spool/1'
   createdAt: string
@@ -68,6 +82,7 @@ export interface Recording {
   calls: RecordedCall[]
   redactions: number
   decisionEvidence?: DecisionEvidence
+  fieldEvidence?: FieldEvidence
   [key: string]: unknown
 }
 
@@ -104,6 +119,25 @@ export function explainDecision<T extends DecisionLabel>(
   decide: (callTool: CallTool) => T | PromiseLike<T>,
   options?: { maxTrials?: number },
 ): Promise<Explanation<T>>
+export type FieldExplanation<T extends DecisionLabel> = {
+  before: T
+  after: T
+  candidates: ResponseFieldEdit[]
+  sufficient: ResponseFieldEdit[]
+  /** Each index points into candidates. */
+  trials: Array<{ indices: number[]; calls: number; decision: T }>
+  runs: number
+} & (
+  | { status: 'found'; proof: Recording & { fieldEvidence: FieldEvidence } }
+  | { status: 'unchanged' | 'limit'; proof: null }
+)
+/** Try field edits by increasing set size, then confirm the first match on a fresh replay. */
+export function pinpointDecision<T extends DecisionLabel>(
+  original: Recording,
+  reference: Recording,
+  decide: (callTool: CallTool) => T | PromiseLike<T>,
+  options?: { maxTrials?: number },
+): Promise<FieldExplanation<T>>
 export function readTrace(path: string | URL): Recording
 export function parseTrace(text: string): Recording
 /** Throws on invalid input and returns the validated value unchanged. */

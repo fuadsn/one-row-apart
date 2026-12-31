@@ -1,5 +1,5 @@
 import {
-  trial, explainDecision, readTrace, parseTrace, validateTrace, isolate, forkTrace,
+  trial, explainDecision, pinpointDecision, readTrace, parseTrace, validateTrace, isolate, forkTrace,
   createReplay, compareTraces, toOtlp,
   type Recording, type ToolResult,
 } from 'spool-mcp'
@@ -25,6 +25,12 @@ async function consumer(path: string): Promise<void> {
   if (evidence.status === 'found') {
     const saved: 'baseline' | 'target' | 'other' = evidence.proof.decisionEvidence.trials[0].outcome
     console.log(evidence.proof.calls, target, saved)
+  }
+  const fields = await pinpointDecision(checked, fork, async call => (await releaseDecision(call)).decision)
+  if (fields.status === 'found') {
+    const edit = fields.proof.fieldEvidence.edits[0]
+    const label: 'hold' | 'ready' = fields.trials[0].decision
+    console.log(edit.path, edit.op, label)
   }
   // @ts-expect-error A decision label must be a scalar.
   await explainDecision(checked, fork, releaseDecision)

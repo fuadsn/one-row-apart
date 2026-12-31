@@ -14,6 +14,36 @@ test.afterEach(async ({ page }) => {
   expect((await page.requests()).filter(r => /^https?:/.test(r.url()))).toEqual([])
 })
 
+test('pinpoint opens a partial response fork and its winning paths survive offline export', async ({ page }, info) => {
+  await page.getByText('Find blocker').click()
+  await page.getByRole('button', { name: 'Pinpoint fields' }).click()
+  await expect(page.locator('#modal-title')).toHaveText('Smallest sufficient field edits')
+  await expect(page.locator('dialog')).toContainText('3 of 7 field edits')
+  await expect(page.locator('.field-result .change-path')).toHaveCount(3)
+  await expect(page.locator('.field-result')).toContainText('2.7.4')
+  await expect(page.locator('.field-result')).toContainText('2.8.0')
+  await page.getByRole('button', { name: 'Open field fork' }).click()
+  await expect(page.locator('.state')).toContainText('READY')
+  await page.locator('#export').click()
+  const download = page.waitForEvent('download')
+  await page.getByText('Full report', { exact: true }).click()
+  const path = info.outputPath('fields.spool.html')
+  await (await download).saveAs(path)
+  const trace = readTrace(path)
+  expect(trace.fieldEvidence.trials).toBe(52)
+  expect(trace.calls.at(-1).result.content[0].text).toContain('2.7.4')
+
+  await page.goto(pathToFileURL(path).href)
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.getByRole('button', { name: 'View field edits' }).click()
+  await expect(page.locator('.field-result .change-path')).toHaveText([
+    'remove /result/isError', 'replace /result/structuredContent/pinned', 'add /result/structuredContent/valid',
+  ])
+  expect(await page.locator('dialog').evaluate(d => d.scrollWidth <= d.clientWidth)).toBe(true)
+  await page.getByRole('button', { name: 'Inspect #10' }).click()
+  await expect(page.locator('.event').nth(9)).toBeFocused()
+})
+
 test('the full minimal fork reopens offline with inspectable decision trials', async ({ page }, info) => {
   await page.getByText('Find blocker').click()
   await page.getByText('Open minimal fork').click()

@@ -1,9 +1,8 @@
 import { compareTraces } from './diff.js'
+import { editedTrace } from './fork.js'
 import { canonicalJson } from './match.js'
 import { redact } from './redact.js'
-import { validateTrace } from './trace.js'
 
-const MARK = '[REDACTED]'
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 
 /**
@@ -67,8 +66,5 @@ export function variantTrace(before, after, rows) {
     calls[i] = edited
   }
 
-  const result = { ...before, calls, redactions: 0 }
-  delete result.decisionEvidence
-  result.redactions = JSON.stringify(result).split(MARK).length - 1
-  return validateTrace(result)
+  return editedTrace(before, calls)
 }

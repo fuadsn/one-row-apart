@@ -22,7 +22,7 @@ export function verdict({ decision }) {
 export async function experiment(trace, original, profile, actions) {
   const scenarios = profile ? releaseScenarios(trace) : []
   const fork = trace !== original
-  const evidence = trace.decisionEvidence
+  const evidence = trace.decisionEvidence ?? trace.fieldEvidence
   const panel = $('experiment')
   panel.hidden = !fork && !evidence && scenarios.length === 0
   panel.replaceChildren()
@@ -33,7 +33,7 @@ export async function experiment(trace, original, profile, actions) {
   const controls = el('div', 'sim-controls')
   panel.append(state, controls)
   if (evidence) {
-    controls.append(button('View trials', 'small simulate', actions.evidence, 'search'))
+    controls.append(button(trace.fieldEvidence ? 'View field edits' : 'View trials', 'small simulate', actions.evidence, 'search'))
   }
   if (fork) {
     controls.append(button('View diff', 'small', actions.diff, 'compare'), button('Reset', 'subtle', actions.reset, 'rewind'))
@@ -62,6 +62,9 @@ export async function experiment(trace, original, profile, actions) {
       state.append(explain)
     }
     if (fork) state.append(el('span', 'coverage', `${current.count}/${trace.calls.length} calls used`))
+  } else if (trace.fieldEvidence) {
+    const { edits, trials } = trace.fieldEvidence
+    state.append(el('span', 'reason', `${quantity(trials, 'trial')} · Target reached with ${quantity(edits.length, 'field edit')}`))
   } else if (evidence) {
     const n = evidence.trials.at(-1).indices.length
     state.append(el('span', 'reason', `${quantity(evidence.trials.length, 'trial')} · Target reached with ${quantity(n, 'substitution')}`))

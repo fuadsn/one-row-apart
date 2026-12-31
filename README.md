@@ -18,6 +18,37 @@ The [release policy](examples/release-logic.js) runs in memory during the search
 
 To hand off the investigation, choose **Export report → Full report** on the minimal fork. The recipient can reopen it offline, select **View trials** and inspect the winning call. [Download the solved example](https://github.com/fuadsn/spool-mcp/releases/download/v1.0.0/proof.spool.html).
 
+## Which fields in call 10 mattered?
+
+The bundled release incident is ready for field-by-field replay after you run `npm ci` in this checkout.
+
+```sh
+node bin/spool.js pinpoint --demo -o fields.spool.html
+node bin/spool.js inspect fields.spool.html
+node bin/spool.js verify fields.spool.html
+```
+
+The simulated pin fix changes seven fields. Spool tests edits alone, then in combinations. The first combination that takes the release from **HOLD → READY** appears on trial 52 and changes three fields in `validate_target`.
+
+| Operation | JSON Pointer | Change |
+| --- | --- | --- |
+| Remove | `/result/isError` | Clear the tool failure flag |
+| Replace | `/result/structuredContent/pinned` | `"2.7.4"` → `"2.8.0"` |
+| Add | `/result/structuredContent/valid` | `true` |
+
+Open `fields.spool.html` and choose **View field edits**. The response still contains the original warning about `2.7.4`. Replaying this fork shows that the release policy can return READY while the human-readable warning still says to hold. You can run the same investigation in the built debugger at **Find blocker → Pinpoint fields → Open field fork**.
+
+To try a different policy, make a recording with the sample failing build result. Four fields change, and only the failure count makes this gate return `review`.
+
+```sh
+node bin/spool.js fork examples/release.spool.json --call 2 \
+  --with examples/build-regression.json -o build-after.json
+node bin/spool.js pinpoint examples/release.spool.json build-after.json \
+  --policy ./examples/build-gate.js -o build-proof.html
+```
+
+`pinpoint` accepts any two recordings with matching requests and a trusted local policy. Use a whole-response proof from `explain` as the second recording to focus on its winning calls. The SDK exports `pinpointDecision`. [Search rules, budgets and SDK example](docs/decisions.md#pinpoint-individual-field-edits)
+
 ## Try it in a terminal
 
 Use Node.js 22+ and npm. The package comes from this repository’s [GitHub Release](https://github.com/fuadsn/spool-mcp/releases/tag/v1.0.0). No model account or API key is needed.
@@ -149,7 +180,10 @@ For your own reviewed recording, install Spool on the bot’s computer and use `
 | --- | --- |
 | Any trace | `spool_timeline`, `spool_inspect`, `spool_replay` |
 | A saved proof from your own policy | `spool_evidence` reads the author's trials and identifies the sufficient calls. No policy runs on the bot. |
+| A saved field proof | `spool_evidence` returns the winning operations, JSON Pointers, call IDs and trial count. |
 | Full release example | `spool_simulate` tests presets. On the original incident, `spool_explain` runs the five-change investigation. |
+
+With the connector running from this checkout, call `spool_explain` with `{"fields":true}` on the original demo to pinpoint the target-pin edits.
 
 ### Grok API and tracing
 

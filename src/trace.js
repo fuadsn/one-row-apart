@@ -1,4 +1,4 @@
-import { validateEvidence } from './evidence.js'
+import { validateEvidence, validateFieldEvidence } from './evidence.js'
 
 // Shared by the CLI and offline viewer. Reports are data: never load code from
 // a supplied file to read it, even when the file is a complete HTML document.
@@ -64,6 +64,7 @@ export function validateTrace(trace) {
     }
   }
   validateEvidence(trace)
+  validateFieldEvidence(trace)
   check(new TextEncoder().encode(JSON.stringify(trace)).length <= MAX_BYTES, 'Trace exceeds 8 MiB.')
   return trace
 }
@@ -108,6 +109,10 @@ export function elapsed(trace) {
   return trace.calls.reduce((end, call) => Math.max(end, call.startMs + call.durationMs), 0)
 }
 
+export function countMarkers(trace) {
+  return JSON.stringify(trace).split('[REDACTED]').length - 1
+}
+
 export function isolate(trace, call) {
   const tools = trace.tools.filter(tool => tool.name === call.name)
   const { format, createdAt, client, server } = trace
@@ -117,6 +122,6 @@ export function isolate(trace, call) {
   const entry = { id, name, args, startMs: 0, durationMs, ...(edited && { edited }),
     ...(error ? { error } : { result }) }
   const scoped = { format, createdAt, client: peer(client), server: peer(server), tools, calls: [entry], redactions: 0 }
-  scoped.redactions = JSON.stringify(scoped).split('[REDACTED]').length - 1
+  scoped.redactions = countMarkers(scoped)
   return scoped
 }

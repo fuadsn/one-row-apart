@@ -4,6 +4,8 @@ dialog.evidence {
   padding: 24px;
 }
 .evidence #modal-body { min-width: 0 }
+.field-result { margin-top: 18px; overflow-wrap: anywhere }
+.field-result h3 { margin-bottom: 12px; font: 500 14px var(--mono) }
 .evidence-note, .evidence-minimal > p, .evidence-total {
   color: var(--muted);
   font-size: 13px;

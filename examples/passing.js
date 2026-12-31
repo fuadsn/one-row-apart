@@ -1,5 +1,6 @@
 import { forkTrace } from '../src/fork.js'
 import { explainDecision } from '../src/explain.js'
+import { pinpointDecision } from '../src/pinpoint.js'
 import { evaluateRelease, releaseScenarios } from './release-logic.js'
 
 const result = (text, structuredContent) => ({
@@ -47,4 +48,14 @@ export function passingReference(trace) {
 export async function explainRelease(trace, { reference = passingReference(trace), ...options } = {}) {
   const decide = async call => (await evaluateRelease(call, trace.calls)).decision
   return explainDecision(trace, reference, decide, options)
+}
+
+/** Compare the incident with the synthetic target-pin fix used in the debugger. */
+export async function pinpointRelease(trace, { reference, maxTrials } = {}) {
+  if (!reference) {
+    const pin = releaseScenarios(trace).find(scenario => scenario.key === 'pin')
+    reference = forkTrace(trace, pin.id, pin.replacement)
+  }
+  const decide = async call => (await evaluateRelease(call, trace.calls)).decision
+  return pinpointDecision(trace, reference, decide, { maxTrials })
 }

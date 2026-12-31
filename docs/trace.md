@@ -71,6 +71,27 @@ The history contains 1–128 trials in the same order as the search, with the fi
 
 The validator checks structure, ordering and bounds. A file author can invent outcomes. Reproduce the search before relying on a third party's finding.
 
+## Saved field findings
+
+A successful `pinpoint` fork carries `fieldEvidence`. In the release example it identifies the three edits that reached READY.
+
+```json
+{
+  "version": 1,
+  "candidates": 7,
+  "trials": 52,
+  "edits": [
+    { "id": "10", "op": "remove", "path": "/result/isError" },
+    { "id": "10", "op": "replace", "path": "/result/structuredContent/pinned" },
+    { "id": "10", "op": "add", "path": "/result/structuredContent/valid" }
+  ]
+}
+```
+
+Each `id` identifies an edited call in the saved fork. Paths are JSON Pointers into its outcome envelope. A path escapes `~` as `~0` and `/` as `~1`. The empty pointer represents an entire result/error switch. Added and replaced paths are present in the fork. A removed member is absent from its parent. The viewer renders the author's finding as data.
+
+The counts describe the number of distinct candidate edits and the number of subsets tested through the first match. Four control runs and one confirmation run are additional. The saved finding omits the reference payload, discarded field names, decisions and policy code. Review winning path names as well as the retained recording before sharing. A new edit or single-call export drops the finding. A proof contains one search's evidence, either `decisionEvidence` or `fieldEvidence`.
+
 ## Privacy and limits
 
 - The viewer reads JSON directly or extracts the text between `<script type="application/json" id="spool-trace">` and `</script>`. Writers escape `<` in JSON. Importing a report never executes its scripts. A report opened directly is an executable HTML document; use a trusted viewer for external files.

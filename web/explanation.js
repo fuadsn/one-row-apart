@@ -1,8 +1,9 @@
-import { explainRelease, passingReference } from '../examples/passing.js'
+import { explainRelease, passingReference, pinpointRelease } from '../examples/passing.js'
 import { compareDialog } from './compare.js'
+import { fieldDialog } from './evidence.js'
 import { verdict } from './experiment.js'
 import { modal } from './export.js'
-import { $, button, el, icon, quantity } from './ui.js'
+import { $, button, el, icon, notify, quantity } from './ui.js'
 
 function describeChange(original, replacement) {
   const before = original.result.structuredContent
@@ -50,12 +51,22 @@ export async function explainDialog(trace, apply) {
     $('modal').close()
     apply(report.proof, report.sufficientIds[0])
   }, 'fork')
+  const fields = button('Pinpoint fields', '', () => {
+    pinpointDialog(trace, apply, report.proof).catch(error => notify(error.message))
+  }, 'search')
   modal('What blocked the release?', summary,
     el('p', '', 'Spool compared this incident with a simulated passing run, then replayed the policy with each response changed in isolation.'),
     table,
     el('div', 'finding', icon('check'), el('div', '',
       el('strong', '', `Changing ${ids} alone was enough.`),
       el('p', '', 'A fresh replay confirmed the decision with every other response left intact.'))),
-    el('div', 'buttons', showAll, open))
+    el('div', 'buttons', showAll, fields, open))
   $('modal').classList.add('explanation')
+}
+
+export async function pinpointDialog(trace, apply, reference) {
+  const report = await pinpointRelease(trace, { reference })
+  if (!report.proof) throw new Error('The field search did not reach the target.')
+  fieldDialog(report.proof, index => apply(report.proof, report.proof.calls[index].id), trace, report)
+  $('close').focus()
 }

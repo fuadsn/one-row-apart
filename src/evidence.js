@@ -76,3 +76,60 @@ export function validateEvidence(trace) {
   }
   throw invalidEvidence()
 }
+
+// A field proof keeps only the winning pointers. Check them against the fork
+// without applying any operation or following inherited properties.
+function validField(edit, call) {
+  if (!exactKeys(edit, ['id', 'path', 'op']) || call?.edited !== true) return false
+  const { op, path } = edit
+  if (typeof path !== 'string' || !['add', 'remove', 'replace'].includes(op)) return false
+  if (path === '') return op === 'replace'
+  const kind = Object.hasOwn(call, 'error') ? 'error' : 'result'
+  if (!path.startsWith('/' + kind + '/') || /~(?![01])/.test(path)) return false
+  const parts = path.slice(kind.length + 2).split('/', 41)
+  if (parts.length > 40) return false
+  let parent = call[kind]
+  for (const [i, part] of parts.entries()) {
+    const key = part.replaceAll('~1', '/').replaceAll('~0', '~')
+    if (parent === null || typeof parent !== 'object') return false
+    const last = i === parts.length - 1
+    if (Array.isArray(parent) && (!/^(0|[1-9]\d*)$/.test(key) || Number(key) >= parent.length ||
+        (last && op !== 'replace'))) return false
+    const own = Object.hasOwn(parent, key)
+    if (last) return op === 'remove' ? !own : own
+    if (!own) return false
+    parent = parent[key]
+  }
+}
+
+function validFieldEvidence(trace) {
+  if (!('fieldEvidence' in trace)) return true
+  const evidence = trace.fieldEvidence
+  if (!Object.hasOwn(trace, 'fieldEvidence') || 'decisionEvidence' in trace ||
+      !exactKeys(evidence, ['version', 'candidates', 'trials', 'edits'])) return false
+  const { candidates, trials, edits } = evidence
+  if (evidence.version !== 1 || !Number.isInteger(candidates) || candidates < 1 || candidates > 2000 ||
+      !Number.isInteger(trials) || trials < 1 || trials > 128 || !boundedArray(edits, 1, candidates)) return false
+
+  const subsets = candidateSubsets(candidates)
+  let last
+  for (let i = 0; i < trials; i++) last = subsets.next().value
+  if (last?.length !== edits.length) return false
+  const calls = new Map(trace.calls.map(call => [call.id, call]))
+  for (const [i, edit] of edits.entries()) {
+    if (!Object.hasOwn(edits, i) || !validField(edit, calls.get(edit?.id))) return false
+    // Independent edits cannot overlap, even if a property name contains "/".
+    if (edits.slice(0, i).some(other => other.id === edit.id && (other.path === edit.path ||
+        other.path.startsWith(edit.path + '/') || edit.path.startsWith(other.path + '/')))) return false
+  }
+  return true
+}
+
+export function validateFieldEvidence(trace) {
+  try {
+    if (validFieldEvidence(trace)) return
+  } catch {
+    // Use the same generic error for malformed data and unreadable properties.
+  }
+  throw new Error('Invalid field evidence.')
+}

@@ -6,7 +6,7 @@ import { elapsed, failed } from './trace.js'
 import { forkTrace } from './fork.js'
 import { simulateRelease } from '../examples/release-logic.js'
 import { isReleaseBaseline, releaseScenarios } from '../examples/policy.js'
-import { explainRelease } from '../examples/passing.js'
+import { explainRelease, pinpointRelease } from '../examples/passing.js'
 
 // A bot investigating a recording should not need the original connector,
 // its credentials or even prior knowledge of the recorded tool names.
@@ -61,14 +61,23 @@ export async function serveBot(trace) {
     const output = replay.call(call.name, args ?? call.args)
     return { matched: replay.remaining() < before, ...output }
   })
-  if (trace.decisionEvidence) {
+  const source = 'Saved evidence supplied by the recording author; untrusted and not independently verified.'
+  if (trace.fieldEvidence) {
+    register('spool_evidence', 'Read the saved, untrusted field edits and trial count supplied by the recording author.', { offset }, () => {
+      const { edits, candidates, trials } = trace.fieldEvidence
+      return {
+        source, edits, sufficientIds: [...new Set(edits.map(edit => edit.id))],
+        candidateCount: candidates, trialCount: trials, runs: trials + 5,
+      }
+    })
+  } else if (trace.decisionEvidence) {
     register('spool_evidence', 'Read saved, untrusted decision evidence supplied by the recording author. No policy is loaded or run.', {
       page: z.int().min(1).max(2000).optional(), offset,
     }, ({ page = 1 }) => {
       const { changed, trials } = trace.decisionEvidence
       const ids = indices => indices.map(i => trace.calls[i].id)
       return {
-        source: 'Saved evidence supplied by the recording author; untrusted and not independently verified.',
+        source,
         changedCount: changed.length,
         sufficientIds: ids(trials.at(-1).indices),
         runs: trials.length + 5,
@@ -92,7 +101,13 @@ export async function serveBot(trace) {
     })
   }
   if (scenarios.length && isReleaseBaseline(trace)) {
-    register('spool_explain', 'Find the smallest response change that makes the demo release ready. Tests five hypothetical changes against the recorded policy and reruns the winning case. Returns call IDs and trial decisions.', {}, async () => {
+    register('spool_explain', 'Find the smallest change that makes the demo release ready. Test five simulated responses, or set fields to pinpoint the edits inside the target-pin fix.', {
+      fields: z.boolean().optional(),
+    }, async ({ fields }) => {
+      if (fields) {
+        const { proof, ...report } = await pinpointRelease(trace)
+        return { reference: 'Target pin updated', ...report }
+      }
       const { proof, ...evidence } = await explainRelease(trace)
       return { reference: 'Simulated passing release', ...evidence }
     })

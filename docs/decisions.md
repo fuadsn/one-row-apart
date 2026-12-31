@@ -89,3 +89,28 @@ These are results saved by the report author. The [format](trace.md#saved-decisi
 - **Budget:** `--max-trials` accepts 1–128, default 64. The four control runs and one confirmation run are additional. Spool checks that each repeated run returns the same decision and consumes the same sequence of calls. The winning run must use every response it credits. The caller remains responsible for determinism and the duration of each run.
 - **Output:** `found` returns `proof` and `sufficientIds`. `unchanged` and `limit` return `proof: null` and create no file. The CLI exits 2 when the budget runs out, 1 on error, and 0 on `found` or `unchanged`. With `--json`, stdout contains the summary and trial history, excluding the recording. Review decision labels and call IDs before sharing them.
 - **Privacy:** Proofs retain all original calls, unmodified outcomes and metadata, including any opt-in correlation IDs. “Minimal” refers to the number of substitutions. Review the [privacy limits](trace.md#privacy-and-limits) before exporting.
+
+## Pinpoint individual field edits
+
+`spool pinpoint BEFORE AFTER --policy ./decide.mjs` searches the response fields that differ across the two recordings. Use it directly on a pair, or supply a whole-response proof from `explain` as `AFTER` to narrow the question to those calls. With `--demo`, the reference is the simulated target-pin fix for the bundled incident.
+
+Every candidate is an add, remove or replace operation at a JSON Pointer within a recorded outcome. The search aligns requests in baseline order, including FIFO repeats. Within each response it walks object keys in sorted order and equal-length arrays by index. Missing subtrees, resized arrays, changes of JSON value type and changes of an MCP content block's type are each one edit. Switching between a result and an RPC error replaces the whole outcome at the empty pointer `""`. String values, including text that looks like JSON, are indivisible.
+
+Spool masks the reference outcome before taking values from it. Each trial applies a subset to a fresh copy of the baseline and replays the policy. A match uses the fewest edits among **these candidates**. A hybrid response can intentionally disagree with its own text or other fields. The result measures how your policy handles that combination. Use `spool verify` on the saved fork to check the SDK's protocol and tool output validation.
+
+```js
+import { pinpointDecision, readTrace } from 'spool-mcp'
+import decide from './decide.mjs'
+
+const report = await pinpointDecision(
+  readTrace('before.spool.html'), readTrace('after.spool.html'), decide,
+  { maxTrials: 128 },
+)
+if (report.status === 'found') {
+  for (const { id, op, path } of report.sufficient) console.log(id, op, path)
+}
+```
+
+The default budget is 64 candidate trials, adjustable to 1–128 with `--max-trials`. Four control runs check the two recordings and one final run confirms a winner. Up to 2,000 candidate edits are supported. A budget limit exits 2, an unchanged decision exits 0, and neither writes a file. A replay mismatch, unstable policy or unreproducible target after exhausting all substitutions fails the search.
+
+`--json` prints the local candidate list, the actual decision labels and trial histories. Each trial's `indices` refer to zero-based positions in `candidates`. A successful `-o` saves a replayable JSON or HTML fork. Its compact finding includes just the winning operations and paths, call IDs and aggregate counts. The offline viewer and read-only Bot connector can inspect it. [Saved field findings](trace.md#saved-field-findings)

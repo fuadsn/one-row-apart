@@ -1,0 +1,11 @@
+{
+  "result": {
+    "content": [{ "type": "text", "text": "ci-8842 finished with 3 failing tests out of 431." }],
+    "structuredContent": {
+      "build_id": "ci-8842",
+      "status": "failed",
+      "tests": 431,
+      "failures": 3
+    }
+  }
+}

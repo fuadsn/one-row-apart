@@ -4,8 +4,8 @@ import { $, button, duration, el, icon, notify, quantity, seconds } from './ui.j
 import { detail } from './detail.js'
 import { connectDialog, exportDialog, privacyDialog, recordDialog } from './export.js'
 import { experiment, releaseProfile } from './experiment.js'
-import { explainDialog } from './explanation.js'
-import { evidenceDialog } from './evidence.js'
+import { explainDialog, pinpointDialog } from './explanation.js'
+import { evidenceDialog, fieldDialog } from './evidence.js'
 import { compareDialog } from './compare.js'
 
 let trace, original, total, selected, visible, rows, groups
@@ -170,7 +170,8 @@ function applyFork(data, id) {
 
 function showEvidence() {
   pause()
-  evidenceDialog(trace, index => {
+  const show = trace.fieldEvidence ? fieldDialog : evidenceDialog
+  show(trace, index => {
     if (view !== 'details') switchView('details')
     select(index)
     rows[index].focus({ preventScroll: true })
@@ -220,7 +221,8 @@ function load(data, baseline = data, focusId) {
   $('total').textContent = seconds(elapsed(trace))
   selected = undefined
   view = 'details'
-  const winner = data.decisionEvidence?.trials.at(-1).indices[0]
+  const winner = data.fieldEvidence ? calls.findIndex(c => c.id === data.fieldEvidence.edits[0].id)
+    : data.decisionEvidence?.trials.at(-1).indices[0]
   let latest = focusId ? calls.findIndex(c => c.id === focusId) : winner ?? calls.findLastIndex(c => c.edited)
   if (latest < 0) latest = calls.findLastIndex(failed)
   if (latest < 0) latest = calls.length - 1
@@ -282,7 +284,7 @@ window.addEventListener('drop', e => {
 $('export').onclick = () => { pause(); exportDialog(trace, trace.calls[selected]) }
 $('connect').onclick = () => {
   pause()
-  connectDialog(profile === 'baseline' && original === trace, Boolean(trace.decisionEvidence))
+  connectDialog(profile === 'baseline' && original === trace, Boolean(trace.decisionEvidence || trace.fieldEvidence))
 }
 $('record').onclick = () => { pause(); recordDialog() }
 $('privacy').onclick = () => { pause(); privacyDialog() }
@@ -316,7 +318,8 @@ window.addEventListener('keydown', e => {
 })
 
 openTrace(parseTrace($('spool-trace').textContent), openSequence).then(() => {
-  if (openSequence || location.hash !== '#explain') return
-  if (trace.decisionEvidence) showEvidence()
+  if (openSequence || !['#explain', '#pinpoint'].includes(location.hash)) return
+  if (trace.decisionEvidence || trace.fieldEvidence) showEvidence()
+  else if (profile === 'baseline' && location.hash === '#pinpoint') return pinpointDialog(trace, applyFork)
   else if (profile === 'baseline') return explainDialog(trace, applyFork)
 }).catch(error => notify(error.message))

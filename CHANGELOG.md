@@ -1,0 +1,1 @@
+- 2026-12-31 — Added `spool pinpoint` to find the fewest JSON field edits that flip a replayed decision and share the finding in an offline MCP fixture. (steered by: codex)

@@ -41,6 +41,7 @@ export function exportDialog(trace, call) {
   const metadata = []
   if (trace.calls.some(c => c.correlation)) metadata.push('tracing IDs')
   if (trace.decisionEvidence) metadata.push('saved trial results')
+  if (trace.fieldEvidence) metadata.push('sufficient field paths and trial counts')
   const extra = metadata.length ? ` Full exports include ${metadata.join(' and ')}. Single-call exports omit them.` : ''
   modal('Export report', choices, el('p', 'description', 'Check arguments, tool descriptions and results for private data before sharing. Automatic redaction can miss sensitive values.' + extra))
 }

@@ -10,8 +10,9 @@ const report = 'dist/index.html'
 const required = [
   'package.json', 'LICENSE', 'bin/spool.js', fixture, report,
   ...['bot', 'decision', 'diff', 'evidence', 'explain', 'files', 'fork', 'grok', 'index', 'match', 'otel', 'record',
-    'redact', 'replay', 'search', 'trace', 'trial', 'variant', 'verify'].map(name => `src/${name}.js`),
-  ...['passing', 'policy', 'release-logic', 'release-server', 'session'].map(name => `examples/${name}.js`),
+    'pinpoint', 'redact', 'replay', 'search', 'trace', 'trial', 'variant', 'verify'].map(name => `src/${name}.js`),
+  'examples/build-regression.json',
+  ...['build-gate', 'passing', 'policy', 'release-logic', 'release-server', 'session'].map(name => `examples/${name}.js`),
 ]
 const optional = [
   'README.md', 'CHANGELOG.md', 'NOTICE', 'NOTICE.md', 'THIRD_PARTY_NOTICES.md',

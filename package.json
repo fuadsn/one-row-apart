@@ -30,7 +30,8 @@
     "dist/index.html",
     "examples/*.js",
     "examples/policy.d.ts",
-    "examples/release.spool.json"
+    "examples/release.spool.json",
+    "examples/build-regression.json"
   ],
   "scripts": {
     "prestart": "npm run build",

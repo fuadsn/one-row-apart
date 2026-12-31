@@ -1,5 +1,6 @@
 export { trial } from './trial.js'
 export { explainDecision } from './explain.js'
+export { pinpointDecision } from './pinpoint.js'
 export { readTrace } from './files.js'
 export { compareTraces } from './diff.js'
 export { forkTrace } from './fork.js'

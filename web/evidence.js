@@ -52,3 +52,37 @@ export function evidenceDialog(trace, select) {
     el('p', 'evidence-total', `${quantity(evidence.trials.length, 'saved trial')} · ${evidence.trials.length + 5} total runs`))
   $('modal').classList.add('evidence')
 }
+
+function fieldValue(call, path) {
+  let value = call.error ? { error: call.error } : { result: call.result }
+  if (path) {
+    for (const part of path.slice(1).split('/')) value = value[part.replaceAll('~1', '/').replaceAll('~0', '~')]
+  }
+  const text = JSON.stringify(value)
+  return text.length > 300 ? text.slice(0, 300) + '…' : text
+}
+
+/** The original is available during a live investigation. Reopened proofs only contain the fork. */
+export function fieldDialog(trace, select, original, decision) {
+  const { edits, candidates, trials } = trace.fieldEvidence
+  const body = [el('p', 'evidence-note', original
+    ? `${decision.before.toUpperCase()} → ${decision.after.toUpperCase()} on replay with ${edits.length} of ${quantity(candidates, 'field edit')}. Spool tested ${quantity(trials, 'combination')}.`
+    : `The author reached the target with ${edits.length} of ${quantity(candidates, 'field edit')} in ${quantity(trials, 'trial')}.`)]
+  for (const id of new Set(edits.map(edit => edit.id))) {
+    const index = trace.calls.findIndex(call => call.id === id)
+    const section = el('section', 'field-result', el('h3', '', `#${id} · ${trace.calls[index].name}`))
+    for (const { path, op } of edits.filter(edit => edit.id === id)) {
+      const row = el('div', 'change', el('code', 'change-path', `${op}  ${path || '(whole outcome)'}`))
+      if (original && op !== 'add') row.append(el('pre', 'removed', '− ' + fieldValue(original.calls[index], path)))
+      if (op !== 'remove') row.append(el('pre', 'added', '+ ' + fieldValue(trace.calls[index], path)))
+      section.append(row)
+    }
+    section.append(button(original ? 'Open field fork' : `Inspect #${id}`, 'small', () => {
+      $('modal').close()
+      select(index)
+    }, 'fork'))
+    body.push(section)
+  }
+  modal('Smallest sufficient field edits', ...body)
+  $('modal').classList.add('evidence')
+}
