@@ -1,5 +1,10 @@
 import { createReplay } from "./match.js";
 
+export function isDecisionLabel(value) {
+  return (typeof value === "string" && value.length <= 128 && value.trim().length > 0) ||
+    typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value));
+}
+
 /** Run a decision against an independent in-memory replay. Tool calls must be awaited. */
 export async function runDecision(trace, decide, onMatch) {
   const replay = createReplay(trace, onMatch);
@@ -28,13 +33,7 @@ export async function runDecision(trace, decide, onMatch) {
     throw new Error("Decision failed");
   }
   if (unrecorded) throw new Error("Decision used an unrecorded tool call");
-  if (
-    !(
-      (typeof decision === "string" && decision.length <= 128 && decision.trim().length > 0) ||
-      typeof decision === "boolean" ||
-      (typeof decision === "number" && Number.isFinite(decision))
-    )
-  ) {
+  if (!isDecisionLabel(decision)) {
     throw new Error("Invalid decision label");
   }
   return { decision, calls };

@@ -1,0 +1,7 @@
+{
+  "format": "spool-suite/1",
+  "cases": [
+    { "name": "Clean build", "trace": "../release.spool.json", "expect": "pass" },
+    { "name": "Three failing tests", "trace": "failing-build.json", "expect": "review" }
+  ]
+}

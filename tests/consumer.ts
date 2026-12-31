@@ -1,5 +1,5 @@
 import {
-  trial, explainDecision, pinpointDecision, readTrace, parseTrace, validateTrace, isolate, forkTrace,
+  trial, explainDecision, pinpointDecision, runDecisionSuite, readTrace, parseTrace, validateTrace, isolate, forkTrace,
   createReplay, compareTraces, toOtlp,
   type Recording, type ToolResult,
 } from 'spool-mcp'
@@ -32,6 +32,12 @@ async function consumer(path: string): Promise<void> {
     const label: 'hold' | 'ready' = fields.trials[0].decision
     console.log(edit.path, edit.op, label)
   }
+  const suite = await runDecisionSuite('cases.json', async call => (await releaseDecision(call)).decision)
+  for (const row of suite.cases) {
+    if (row.status === 'regressed') console.log(row.expect, row.baseline.decision, row.candidate.decision, row.candidate.callIds)
+  }
+  // @ts-expect-error Suite expectations and decisions are scalar labels.
+  await runDecisionSuite('cases.json', releaseDecision)
   // @ts-expect-error A decision label must be a scalar.
   await explainDecision(checked, fork, releaseDecision)
   const custom = await trial(path, async callTool => {

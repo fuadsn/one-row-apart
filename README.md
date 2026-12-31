@@ -18,6 +18,52 @@ The [release policy](examples/release-logic.js) runs in memory during the search
 
 To hand off the investigation, choose **Export report → Full report** on the minimal fork. The recipient can reopen it offline, select **View trials** and inspect the winning call. [Download the solved example](https://github.com/fuadsn/spool-mcp/releases/download/v1.0.0/proof.spool.html).
 
+## Run recorded decisions in CI
+
+`spool suite` replays a candidate policy against a collection of recordings. Give each fixture an expected decision and add a baseline policy to see which cases the change breaks or fixes.
+
+Try the bundled comparison from this checkout. The candidate checks only the MCP tool’s `isError` flag. Both policies pass a clean build. Call `#2` in the second fixture returns a successful tool response reporting three failing tests.
+
+```sh
+node bin/spool.js suite --demo
+```
+
+```text
+PASSED    Clean build · expected "pass" · baseline "pass" · candidate "pass"
+          ../release.spool.json · baseline calls #2 · candidate calls #2
+REGRESSED Three failing tests · expected "review" · baseline "review" · candidate "pass"
+          failing-build.json · baseline calls #2 · candidate calls #2
+2 cases · 1 passed · 1 regressed · 0 fixed · 0 failed · 0 errors
+```
+
+The demo exits **1** for that regression. Each case pairs a recording with the decision the agent should make. [Example manifest](examples/build-suite/suite.json)
+
+```json
+{
+  "format": "spool-suite/1",
+  "cases": [
+    { "name": "Clean build", "trace": "../release.spool.json", "expect": "pass" },
+    { "name": "Three failing tests", "trace": "failing-build.json", "expect": "review" }
+  ]
+}
+```
+
+Run the original gate to see both cases pass. Run the comparison with `--junit` to produce an XML artifact for your CI test results, or use `--json` for the decisions and full sequence of matched call IDs. Both formats go to stdout. Send any logging from your policy to stderr.
+
+```sh
+node bin/spool.js suite examples/build-suite/suite.json --policy ./examples/build-gate.js
+
+node bin/spool.js suite examples/build-suite/suite.json \
+  --policy ./examples/build-suite/error-flag-only.js \
+  --baseline ./examples/build-gate.js --junit > decisions.xml
+```
+
+- **Fixtures.** Use a unique name and a JSON recording or standalone Spool HTML file for each case. Relative trace paths start at the manifest directory. A saved fork from `pinpoint` or `explain` works here too.
+- **Policies.** Policy paths start at the working directory. Supply trusted, deterministic modules that default-export `decide(callTool)`. Each policy gets fresh in-memory replay queues per case. Expectations compare by value and type and accept booleans, finite numbers and nonblank strings up to 128 characters.
+- **CI results.** A baseline match followed by a candidate miss is `regressed`. The reverse is `fixed`. A candidate miss without a baseline, or a miss by both, is `failed`. A missing recording, policy exception, invalid decision or unrecorded call marks the case `error` and the other cases still run. Exit **0** means every case passed or was fixed.
+
+In a Node test, `await runDecisionSuite(manifestPath, candidate, { baseline })` returns the same report as `--json`. Assert `report.ok` to use it as the gate.
+
 ## Which fields in call 10 mattered?
 
 The bundled release incident is ready for field-by-field replay after you run `npm ci` in this checkout.

@@ -1,9 +1,10 @@
-import { closeSync, fstatSync, openSync, readFileSync, readSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { closeSync, constants, fstatSync, openSync, readFileSync, readSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { MAX_BYTES, MAX_REPORT_BYTES, parseTrace, renderReport, validateTrace } from './trace.js'
 
-function readText(path, limit) {
-  const fd = openSync(path, 'r')
+export function readText(path, limit) {
+  // Reach the regular-file check even for a FIFO with no writer.
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK)
   try {
     const stats = fstatSync(fd)
     if (!stats.isFile()) throw new Error('Expected a regular file.')
@@ -13,7 +14,7 @@ function readText(path, limit) {
     let offset = 0
     while (offset < size) {
       const n = readSync(fd, bytes, offset, size - offset, null)
-      if (!n) throw new Error('Incomplete trace file.')
+      if (!n) throw new Error('Incomplete input file.')
       offset += n
     }
     return bytes.toString('utf8')

@@ -6,6 +6,7 @@ import { createWriter, readReplacement, readTrace } from '../src/files.js'
 import { elapsed, failed, isolate } from '../src/trace.js'
 
 const cli = fileURLToPath(import.meta.url)
+const examplePath = name => fileURLToPath(new URL(`../examples/${name}`, import.meta.url))
 const help = `Spool  /  Record and replay MCP tool calls
 
   spool demo    [-o demo.spool.html]
@@ -20,6 +21,9 @@ const help = `Spool  /  Record and replay MCP tool calls
   spool pinpoint --demo [TRACE] [-o fields.spool.html] [--max-trials N] [--json]
   spool pinpoint BEFORE AFTER --policy ./decide.mjs [-o fields.spool.html]
                  [--max-trials N] [--json]
+  spool suite   MANIFEST --policy ./candidate.mjs [--baseline ./previous.mjs]
+                [--json | --junit]
+  spool suite   --demo [--json | --junit]
   spool inspect TRACE
   spool replay  TRACE
   spool bot     TRACE | --demo
@@ -35,6 +39,8 @@ Explain tests whole responses. Pinpoint tests JSON field edits in size order.
 Both run the selected --policy file as trusted local code. Supply a
 deterministic, side-effect-free default export.
 The default search budget is 64 trials (1–128). Exit 2 means the limit was hit.
+Suite replays each fixture against its expected decision. A failed expectation
+or replay error exits 1. --demo shows a policy regression on a recorded build.
 Otel writes OTLP JSON to stdout. --trace-ids retains Grok Bot correlation IDs.
 Capture only trusted servers. Review recordings before sharing.
 Grok prints a request preview unless --live is supplied with XAI_API_KEY.`
@@ -58,9 +64,17 @@ const options = {
   demo: { out }, record: { out, 'trace-ids': flag }, pack: { out, call: text },
   fork: { out, call: text, with: text }, diff: { json: flag, check: flag },
   explain: searchOptions, pinpoint: searchOptions,
+  suite: { policy: text, baseline: text, demo: flag, json: flag, junit: flag },
   scenario: { out, case: text }, otel: {},
   replay: {}, bot: { demo: flag }, inspect: {}, verify: {},
   grok: { prompt: text, model: text, live: flag, 'last-error': flag },
+}
+
+async function loadPolicy(path, option = '--policy') {
+  if (!/\.[cm]?js$/i.test(path ?? '')) throw new Error(`Supply a trusted local ${option} ./decide.mjs or use --demo.`)
+  const { default: decide } = await import(pathToFileURL(path).href)
+  if (typeof decide !== 'function') throw new Error(`The ${option} module must default-export a decision function.`)
+  return decide
 }
 
 function printEdits(edits, trace) {
@@ -81,7 +95,10 @@ async function main([command, ...args]) {
   if (flags.includes('--help') || flags.includes('-h')) return console.log(help)
   const { values, positionals } = parseArgs({ args: flags, options: options[command], allowPositionals: true })
   const search = command === 'explain' || command === 'pinpoint'
-  const count = { demo: 0, record: 0, diff: 2, bot: values.demo ? 0 : 1, explain: 2, pinpoint: 2 }[command] ?? 1
+  const count = {
+    demo: 0, record: 0, diff: 2, explain: 2, pinpoint: 2,
+    bot: values.demo ? 0 : 1, suite: values.demo ? 0 : 1,
+  }[command] ?? 1
   if (search && values.demo ? positionals.length > 1 : positionals.length !== count) {
     throw new Error('Invalid arguments. Run spool --help.')
   }
@@ -97,7 +114,7 @@ async function main([command, ...args]) {
   if (command === 'demo') {
     const path = values.out ?? 'demo.spool.html'
     const { runSession } = await import('../examples/session.js')
-    const server = fileURLToPath(new URL('../examples/release-server.js', import.meta.url))
+    const server = examplePath('release-server.js')
     const results = await runSession(process.execPath, [cli, 'record', '-o', path, '--', process.execPath, server])
     const captured = readTrace(path)
     if (!results.length || captured.calls.length !== results.length) throw new Error('Incomplete demo capture.')
@@ -105,7 +122,29 @@ async function main([command, ...args]) {
     return
   }
 
-  const [path = fileURLToPath(new URL('../examples/release.spool.json', import.meta.url))] = positionals
+  if (command === 'suite') {
+    if (values.json && values.junit) throw new Error('Choose either --json or --junit.')
+    if (values.demo && (values.policy !== undefined || values.baseline !== undefined)) {
+      throw new Error('Use --demo without --policy or --baseline.')
+    }
+    const { runDecisionSuite } = await import('../src/suite.js')
+    const { suiteText, suiteJUnit } = await import('../src/suite-report.js')
+    const path = values.demo ? examplePath('build-suite/suite.json') : positionals[0]
+    const policy = values.demo ? examplePath('build-suite/error-flag-only.js') : values.policy
+    const previous = values.demo ? examplePath('build-gate.js') : values.baseline
+    if (!values.demo) console.error('spool: running the selected local policies with your permissions.')
+    // Node can exit with a pending policy promise if there are no active handles.
+    process.exitCode = 1
+    const decide = await loadPolicy(policy)
+    const baseline = previous === undefined ? undefined : await loadPolicy(previous, '--baseline')
+    const report = await runDecisionSuite(path, decide, { baseline })
+    if (values.json) console.log(JSON.stringify(report, null, 2))
+    else console.log(values.junit ? suiteJUnit(report) : suiteText(report))
+    process.exitCode = report.ok ? 0 : 1
+    return
+  }
+
+  const [path = examplePath('release.spool.json')] = positionals
   const trace = readTrace(path)
   switch (command) {
     case 'explain':
@@ -124,13 +163,12 @@ async function main([command, ...args]) {
         const investigate = fields ? pinpointRelease : explainRelease
         explanation = await investigate(trace, { maxTrials })
       } else {
-        if (!/\.[cm]?js$/i.test(values.policy ?? '')) throw new Error('Supply a trusted local --policy ./decide.mjs or use --demo.')
         const other = readTrace(positionals[1])
         const investigate = fields ? (await import('../src/pinpoint.js')).pinpointDecision
           : (await import('../src/explain.js')).explainDecision
         // An explicit command-line path is the only source of user code.
         console.error('spool: running the selected local policy repeatedly with your permissions.')
-        const { default: decide } = await import(pathToFileURL(values.policy).href)
+        const decide = await loadPolicy(values.policy)
         explanation = await investigate(trace, other, decide, { maxTrials })
       }
       const { proof, ...report } = explanation

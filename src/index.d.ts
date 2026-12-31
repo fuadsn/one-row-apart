@@ -101,6 +101,34 @@ export interface TrialResult<T> {
 /** Run a trusted callback using the recording's replay server. */
 export function trial<T>(path: string | URL, agent: (callTool: CallTool) => T | PromiseLike<T>): Promise<TrialResult<Awaited<T>>>
 export type DecisionLabel = string | number | boolean
+export type DecisionPolicy = (callTool: CallTool) => DecisionLabel | PromiseLike<DecisionLabel>
+
+export interface SuiteDecision {
+  decision: DecisionLabel
+  callIds: string[]
+}
+export type SuiteRun = SuiteDecision | { error: string; callIds: string[] }
+export type SuiteCase = {
+  name: string
+  /** Fixture path as written in the manifest. */
+  trace: string
+  expect: DecisionLabel
+} & (
+  | { status: 'passed' | 'failed'; candidate: SuiteDecision; baseline?: SuiteDecision }
+  | { status: 'regressed' | 'fixed'; candidate: SuiteDecision; baseline: SuiteDecision }
+  | { status: 'error'; error?: string; candidate?: SuiteRun; baseline?: SuiteRun }
+)
+export interface DecisionSuiteReport {
+  format: 'spool-suite-report/1'
+  ok: boolean
+  summary: Record<SuiteCase['status'] | 'total', number>
+  cases: SuiteCase[]
+}
+/** Compare each policy with the manifest's expectations using fresh, in-memory replays. */
+export function runDecisionSuite(
+  manifest: string | URL, policy: DecisionPolicy, options?: { baseline?: DecisionPolicy },
+): Promise<DecisionSuiteReport>
+
 export type Explanation<T extends DecisionLabel> = {
   before: T
   after: T

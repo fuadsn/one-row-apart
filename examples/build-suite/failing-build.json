@@ -1,0 +1,60 @@
+{
+  "format": "spool/1",
+  "createdAt": "2026-12-30T07:32:30.742Z",
+  "client": {
+    "name": "release-bot",
+    "version": "1.0-demo"
+  },
+  "server": {
+    "name": "release-tools",
+    "version": "1.0"
+  },
+  "tools": [
+    {
+      "name": "build_check",
+      "description": "Read the latest CI build summary.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "build_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "build_id"
+        ]
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    }
+  ],
+  "calls": [
+    {
+      "id": "2",
+      "name": "build_check",
+      "args": {
+        "build_id": "ci-8842"
+      },
+      "startMs": 0,
+      "durationMs": 611,
+      "edited": true,
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "ci-8842 finished with 3 failing tests out of 431."
+          }
+        ],
+        "structuredContent": {
+          "build_id": "ci-8842",
+          "status": "failed",
+          "tests": 431,
+          "failures": 3
+        }
+      }
+    }
+  ],
+  "redactions": 0
+}

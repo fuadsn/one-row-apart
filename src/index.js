@@ -1,4 +1,5 @@
 export { trial } from './trial.js'
+export { runDecisionSuite } from './suite.js'
 export { explainDecision } from './explain.js'
 export { pinpointDecision } from './pinpoint.js'
 export { readTrace } from './files.js'
