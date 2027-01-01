@@ -31,6 +31,7 @@
     "examples/*.js",
     "examples/policy.d.ts",
     "examples/release.spool.json",
+    "examples/retry-requests.json",
     "examples/build-regression.json",
     "examples/build-suite/suite.json",
     "examples/build-suite/failing-build.json",

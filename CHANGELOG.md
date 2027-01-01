@@ -1,2 +1,3 @@
+- 2027-01-01 — Added `spool diagnose` to locate the first missed request, compare its arguments and see which recorded retries remain in the CLI and offline debugger. (steered by: codex)
 - 2026-12-31 — Added `spool suite` to check policy changes against recorded decisions in CI, with per-fixture expectations, matched call IDs and JSON or JUnit regression reports. (steered by: codex)
 - 2026-12-31 — Added `spool pinpoint` to find the fewest JSON field edits that flip a replayed decision and share the finding in an offline MCP fixture. (steered by: codex)

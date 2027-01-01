@@ -25,6 +25,18 @@ export function readText(path, limit) {
 
 export const readTrace = path => parseTrace(readText(path, MAX_REPORT_BYTES))
 
+export function readReplayRequests(path) {
+  const text = readText(path, MAX_REPORT_BYTES)
+  const raw = text.trimStart()
+  if (!raw.startsWith('[')) return parseTrace(text)
+  if (Buffer.byteLength(text) > MAX_BYTES) throw new Error('Request list exceeds 8 MiB.')
+  try {
+    return JSON.parse(raw)
+  } catch {
+    throw new Error('Could not read request list JSON.')
+  }
+}
+
 export function readReplacement(path) {
   const text = readText(path, MAX_BYTES)
   try {

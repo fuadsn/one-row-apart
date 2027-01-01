@@ -254,6 +254,7 @@ kbd {
 .repeats { display: flex; align-items: center; margin-top: 12px; flex-wrap: wrap; color: var(--muted); gap: 9px; font-size: 12px }
 .repeats button { padding-inline: 7px; font: 500 12px var(--mono); height: 26px }
 .probe-result p { margin-top: 18px }
+.probe-miss .change { margin-top: 10px }
 .empty { padding: 38px 10px; text-align: center; font-size: 14px; color: var(--muted) }
 footer { justify-content: space-between; padding: 10px 0 12px; gap: 16px; font-size: 12px; color: #9796a3 }
 .shortcuts { gap: 7px }

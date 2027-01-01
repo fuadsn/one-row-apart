@@ -52,6 +52,28 @@ Each call has an `args` object and exactly one outcome:
 
 `fixed` means a failed response became successful. `regressed` is the reverse. `changed` means the input or response changed without flipping success. `same` ignores IDs, timestamps, metadata outside the outcome, and ordering across independent queues. Comparisons cover calls, not changes to unused schemas. `--json` returns zero-based indices, change flags, duration deltas and counts without argument or response values. The browser shows the actual changed fields using JSON Pointer paths.
 
+### Diagnosing a replay mismatch
+
+`spool diagnose FIXTURE REQUESTS` starts a fresh replay. It tries the requests in their supplied order and stops at the first miss. REQUESTS can be another Spool recording or a JSON array of up to 2,000 `{"name":"tool","arguments":{}}` entries within 8 MiB. Each replay key uses only the tool name and arguments. Omitting `arguments` supplies `{}`. A recording also supplies the attempted call ID for the report.
+
+A diagnosis distinguishes a tool without recorded calls, different arguments and an exhausted queue of exact matches. A matching tool failure or recorded RPC error counts as a consumed attempt, including a recorded error with code `-32004`.
+
+For different arguments, Spool compares the masked request with each distinct set of masked recorded arguments for the same tool. Each changed value or JSON type contributes one difference. An extra or absent member or subtree also counts once. Arrays compare by index. Ties prefer a queue with an unused attempt, then the earliest representative call in fixture order. A queue's representative is its next unused call, or its last call when exhausted.
+
+`--json` returns `matchedIds` in consumption order, the number of unused fixture calls and `firstMismatch` (or `null`). A mismatch includes the one-based request number, its source call ID when available, masked arguments, and all remaining fixture IDs and tool names in recording order. The closest queue includes its full arguments, up to eight differing JSON Pointers with values, the total difference count and its used and remaining IDs. If a hand-authored fixture still contains an unmasked credential, the preview masks it and disables retry with those displayed arguments. Review private identifiers and free text before sharing diagnostics.
+
+```js
+import { diagnoseReplay, readTrace } from 'spool-mcp'
+
+const report = diagnoseReplay(readTrace('fixture.spool.html'), readTrace('agent-run.spool.json'))
+if (report.firstMismatch) {
+  const { requestNumber, name, reason, closest } = report.firstMismatch
+  console.log(requestNumber, name, reason, closest?.differences, closest?.remainingIds)
+}
+```
+
+`createReplay(trace).call(name, args, onMismatch)` delivers the same masked snapshot to a local observer on each miss for which it is supplied. The observer can inspect it and a later call can use an available attempt. With `spool replay TRACE --diagnose`, the first miss is printed to the server's stderr. The MCP client receives the usual replay error.
+
 ## Saved decision trials
 
 A successful [decision search](decisions.md) adds an optional `decisionEvidence` object to the proof. `changed` lists zero-based positions in `calls` where the reference had a different outcome. Each trial identifies the positions substituted together, how many calls the policy consumed, and whether its decision matched the first recording (`baseline`), the second (`target`) or neither (`other`). For example, with two changed responses:

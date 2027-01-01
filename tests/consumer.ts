@@ -1,6 +1,6 @@
 import {
   trial, explainDecision, pinpointDecision, runDecisionSuite, readTrace, parseTrace, validateTrace, isolate, forkTrace,
-  createReplay, compareTraces, toOtlp,
+  createReplay, diagnoseReplay, compareTraces, toOtlp,
   type Recording, type ToolResult,
 } from 'spool-mcp'
 import { releaseDecision, releaseScenarios } from 'spool-mcp/policy'
@@ -14,8 +14,11 @@ async function consumer(path: string): Promise<void> {
   const result: ToolResult = { content: [{ type: 'text', text: 'ok' }] }
   const fork = forkTrace(checked, call.id, { result })
   const replay = createReplay(fork)
-  const outcome = replay.call(call.name, call.args)
+  const outcome = replay.call(call.name, call.args, miss => console.log(miss.requestNumber, miss.closest?.remainingIds))
   if (outcome.error) console.log(outcome.error.message)
+  const diagnosis = diagnoseReplay(checked, [{ name: call.name, arguments: call.args }])
+  if (diagnosis.firstMismatch) console.log(diagnosis.firstMismatch.reason, diagnosis.firstMismatch.closest?.differences)
+  console.log(diagnoseReplay(checked, fork).matchedIds)
   const diff = compareTraces(isolate(checked, call), fork)
   console.log(diff.summary.changed, toOtlp(fork).resourceSpans, releaseScenarios(fork))
   const run = await trial(path, releaseDecision)

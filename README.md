@@ -18,6 +18,34 @@ The [release policy](examples/release-logic.js) runs in memory during the search
 
 To hand off the investigation, choose **Export report → Full report** on the minimal fork. The recipient can reopen it offline, select **View trials** and inspect the winning call. [Download the solved example](https://github.com/fuadsn/spool-mcp/releases/download/v1.0.0/proof.spool.html).
 
+## Why did my retry miss the fixture?
+
+The release fixture has two attempts for `@acme/queue-kit@4.3.1`. The first times out. In this example the agent changes the version to `4.3.2` on its retry. Run the diagnosis from this checkout.
+
+```sh
+node bin/spool.js diagnose --demo
+```
+
+The report stops at the first request the fixture cannot answer. These lines identify the field to correct and the attempt the agent can still consume.
+
+```text
+First mismatch at request 3 · check_dependency
+…
+  /version  requested "4.3.2" → recorded "4.3.1"
+Attempts for these arguments · used #4 · remaining #5
+```
+
+To try the correction in the offline debugger, select call **#4 → Replay → Run locally**. After the timeout, change `version` to `"4.3.2"` and run again. Choose **Use recorded arguments**, then **Run locally** to get the successful reply from **#5**.
+
+For your own agent, supply the fixture first and the attempted run second. Both can be Spool JSON or HTML. You can also supply a JSON array of MCP `tools/call` parameters if you only have the requests. [Demo request list](examples/retry-requests.json)
+
+```sh
+node bin/spool.js diagnose fixture.spool.html agent-run.spool.json
+node bin/spool.js diagnose examples/release.spool.json examples/retry-requests.json --json
+```
+
+Exit **1** signals a mismatch or an input error. Exit **0** means every supplied request matched, even if some fixture calls were unused. The JSON report includes the matched call IDs, the closest arguments and the remaining fixture calls at the first miss. To see that diagnosis while an MCP client is connected, start its server with `spool replay fixture.spool.html --diagnose`. The first miss goes to stderr and the client can keep retrying. [Matching rules and SDK](docs/trace.md#diagnosing-a-replay-mismatch)
+
 ## Run recorded decisions in CI
 
 `spool suite` replays a candidate policy against a collection of recordings. Give each fixture an expected decision and add a baseline policy to see which cases the change breaks or fixes.

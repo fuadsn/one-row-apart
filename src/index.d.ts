@@ -173,12 +173,53 @@ export function validateTrace(trace: unknown): Recording
 export function isolate(trace: Recording, call: RecordedCall): Recording
 export function forkTrace(trace: Recording, id: string, replacement: Outcome): Recording
 
+export interface ReplayMismatch {
+  /** One-based position among requests issued to this replay. */
+  requestNumber: number
+  /** Present when diagnosing a second recording. */
+  requestId?: string
+  name: string
+  arguments: JsonObject | null
+  reason: 'unrecorded-tool' | 'invalid-arguments' | 'arguments' | 'exhausted'
+  closest: {
+    id: string
+    arguments: JsonObject
+    distance: number
+    /** Up to eight differing JSON Pointers. An absent side has no value property. */
+    differences: Array<{ path: string; requested?: JsonValue; recorded?: JsonValue }>
+    usedIds: string[]
+    remainingIds: string[]
+    canRetry: boolean
+  } | null
+  /** All unconsumed fixture calls at the miss, in recording order. */
+  remaining: Array<{ id: string; name: string }>
+}
 export interface Replay {
-  call(name: string, args?: JsonObject): Outcome
+  /** An optional observer receives masked mismatch details locally. */
+  call(name: string, args?: JsonObject, onMismatch?: (miss: ReplayMismatch) => void): Outcome
   remaining(): number
 }
 /** onMatch observes consumed recording IDs, including recorded RPC errors. */
 export function createReplay(trace: Recording, onMatch?: (id: string) => void): Replay
+
+export interface ReplayDiagnosis {
+  format: 'spool-diagnosis/1'
+  ok: boolean
+  requestCount: number
+  matchedIds: string[]
+  firstMismatch: ReplayMismatch | null
+  remaining: number
+}
+export interface ReplayRequest {
+  name: string
+  arguments?: JsonObject
+  _meta?: JsonObject
+  task?: JsonObject
+}
+/** Stop at the first request that cannot consume an exact recorded attempt. */
+export function diagnoseReplay(
+  fixture: Recording, attempted: Recording | ReadonlyArray<ReplayRequest>,
+): ReplayDiagnosis
 
 export type DiffKind = 'same' | 'changed' | 'fixed' | 'regressed' | 'added' | 'removed'
 export type DiffRow =

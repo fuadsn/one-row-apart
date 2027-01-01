@@ -1,10 +1,35 @@
 import { createReplay } from '../src/match.js'
+import { argumentPreview, attemptIds } from '../src/diagnose.js'
+import { mismatchReasons } from '../src/mismatch.js'
 import { failed } from '../src/trace.js'
-import { el, button, codeBlock, copy, duration, icon, seconds } from './ui.js'
+import { el, button, codeBlock, copy, duration, icon, quantity, seconds } from './ui.js'
 import { forkEditor } from './experiment.js'
 
 function response(call) {
   return call.error || call.result
+}
+
+function mismatchPanel(miss, useArgs) {
+  const panel = el('div', 'probe-miss',
+    el('p', 'message error', icon('alert'), `No match · Request ${miss.requestNumber}`),
+    el('p', 'description', mismatchReasons[miss.reason]))
+  const closest = miss.closest
+  if (miss.remaining.length !== closest?.remainingIds.length) {
+    panel.append(el('p', 'description', `Remaining in this replay · ${attemptIds(miss.remaining.map(c => c.id))}`))
+  }
+  if (!closest) return panel
+  panel.append(codeBlock(`Closest recorded arguments · #${closest.id}`, closest.arguments))
+  for (const diff of closest.differences) {
+    panel.append(el('div', 'change', el('code', 'change-path', diff.path),
+      el('pre', 'removed', `Requested  ${argumentPreview(diff.requested)}`),
+      el('pre', 'added', `Recorded   ${argumentPreview(diff.recorded)}`)))
+  }
+  const more = closest.distance - closest.differences.length
+  if (more) panel.append(el('p', 'description', `${quantity(more, 'additional difference')}.`))
+  panel.append(el('p', 'description', `Attempts for these arguments · Used ${attemptIds(closest.usedIds)} · Remaining ${attemptIds(closest.remainingIds)}`))
+  if (closest.canRetry) panel.append(button('Use recorded arguments', 'small', () => useArgs(closest.arguments)))
+  else if (closest.remainingIds.length) panel.append(el('p', 'description', 'These recorded arguments change under masking. Recapture this call to replay it.'))
+  return panel
 }
 
 function probe(trace, index) {
@@ -26,10 +51,16 @@ function probe(trace, index) {
       result.replaceChildren(el('p', 'failure', 'Enter valid JSON to replay this call.'))
       return
     }
-    const before = replay.remaining()
-    const reply = replay.call(call.name, args)
-    const hit = replay.remaining() < before
-    const title = hit ? `Match ${scope.calls.length - replay.remaining()} · ${failed(reply) ? 'Recorded error' : 'Success'}` : 'No match'
+    let miss
+    const reply = replay.call(call.name, args, diagnosis => { miss = diagnosis })
+    if (miss) {
+      result.replaceChildren(mismatchPanel(miss, recorded => {
+        input.value = JSON.stringify(recorded, null, 2)
+        input.focus()
+      }))
+      return
+    }
+    const title = `Match ${scope.calls.length - replay.remaining()} · ${failed(reply) ? 'Recorded error' : 'Success'}`
     result.replaceChildren(codeBlock(title, response(reply)))
   }
   const reset = () => {

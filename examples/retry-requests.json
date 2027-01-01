@@ -1,0 +1,6 @@
+[
+  { "name": "build_check", "arguments": { "build_id": "ci-8842" } },
+  { "name": "check_dependency", "arguments": { "package": "@acme/queue-kit", "version": "4.3.1" } },
+  { "name": "check_dependency", "arguments": { "package": "@acme/queue-kit", "version": "4.3.2" } },
+  { "name": "get_logs", "arguments": { "build_id": "ci-8842", "limit": 6 } }
+]

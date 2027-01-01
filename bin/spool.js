@@ -2,7 +2,7 @@
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import manifest from '../package.json' with { type: 'json' }
-import { createWriter, readReplacement, readTrace } from '../src/files.js'
+import { createWriter, readReplacement, readReplayRequests, readTrace } from '../src/files.js'
 import { elapsed, failed, isolate } from '../src/trace.js'
 
 const cli = fileURLToPath(import.meta.url)
@@ -24,8 +24,10 @@ const help = `Spool  /  Record and replay MCP tool calls
   spool suite   MANIFEST --policy ./candidate.mjs [--baseline ./previous.mjs]
                 [--json | --junit]
   spool suite   --demo [--json | --junit]
+  spool diagnose FIXTURE REQUESTS [--json]
+  spool diagnose --demo [--json]
   spool inspect TRACE
-  spool replay  TRACE
+  spool replay  TRACE [--diagnose]
   spool bot     TRACE | --demo
   spool verify  TRACE
   spool otel    TRACE
@@ -41,6 +43,9 @@ deterministic, side-effect-free default export.
 The default search budget is 64 trials (1–128). Exit 2 means the limit was hit.
 Suite replays each fixture against its expected decision. A failed expectation
 or replay error exits 1. --demo shows a policy regression on a recorded build.
+Diagnose stops at the first unmatched request and exits 1. REQUESTS can be a
+second recording or a JSON array of MCP tools/call params. Replay --diagnose
+writes the first mismatch to stderr while serving the fixture.
 Otel writes OTLP JSON to stdout. --trace-ids retains Grok Bot correlation IDs.
 Capture only trusted servers. Review recordings before sharing.
 Grok prints a request preview unless --live is supplied with XAI_API_KEY.`
@@ -65,8 +70,9 @@ const options = {
   fork: { out, call: text, with: text }, diff: { json: flag, check: flag },
   explain: searchOptions, pinpoint: searchOptions,
   suite: { policy: text, baseline: text, demo: flag, json: flag, junit: flag },
+  diagnose: { demo: flag, json: flag },
   scenario: { out, case: text }, otel: {},
-  replay: {}, bot: { demo: flag }, inspect: {}, verify: {},
+  replay: { diagnose: flag }, bot: { demo: flag }, inspect: {}, verify: {},
   grok: { prompt: text, model: text, live: flag, 'last-error': flag },
 }
 
@@ -97,7 +103,7 @@ async function main([command, ...args]) {
   const search = command === 'explain' || command === 'pinpoint'
   const count = {
     demo: 0, record: 0, diff: 2, explain: 2, pinpoint: 2,
-    bot: values.demo ? 0 : 1, suite: values.demo ? 0 : 1,
+    bot: values.demo ? 0 : 1, suite: values.demo ? 0 : 1, diagnose: values.demo ? 0 : 2,
   }[command] ?? 1
   if (search && values.demo ? positionals.length > 1 : positionals.length !== count) {
     throw new Error('Invalid arguments. Run spool --help.')
@@ -147,6 +153,14 @@ async function main([command, ...args]) {
   const [path = examplePath('release.spool.json')] = positionals
   const trace = readTrace(path)
   switch (command) {
+    case 'diagnose': {
+      const { diagnoseReplay, diagnosisText } = await import('../src/diagnose.js')
+      const requests = readReplayRequests(values.demo ? examplePath('retry-requests.json') : positionals[1])
+      const report = diagnoseReplay(trace, requests)
+      console.log(values.json ? JSON.stringify(report, null, 2) : diagnosisText(report))
+      process.exitCode = report.ok ? 0 : 1
+      return
+    }
     case 'explain':
     case 'pinpoint': {
       const fields = command === 'pinpoint'
@@ -258,7 +272,8 @@ async function main([command, ...args]) {
     }
     case 'replay': {
       const { serveReplay } = await import('../src/replay.js')
-      await serveReplay(trace)
+      const { mismatchText } = await import('../src/diagnose.js')
+      await serveReplay(trace, values.diagnose ? miss => console.error(mismatchText(miss)) : undefined)
       return
     }
     case 'bot': {

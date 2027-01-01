@@ -14,13 +14,17 @@ const ReplayCallRequestSchema = CallToolRequestSchema.extend({
   }),
 })
 
-export async function serveReplay(trace) {
+export async function serveReplay(trace, onFirstMismatch) {
   const replay = createReplay(trace)
+  let diagnose = onFirstMismatch && (miss => {
+    diagnose = undefined
+    onFirstMismatch(miss)
+  })
   const tools = structuredClone(trace.tools)
   const server = new Server(trace.server, { capabilities: { tools: {} } })
   server.setRequestHandler(ListToolsRequestSchema, () => ({ tools }))
   server.setRequestHandler(ReplayCallRequestSchema, ({ params }) => {
-    const { result, error } = replay.call(params.name, params.arguments)
+    const { result, error } = replay.call(params.name, params.arguments, diagnose)
     if (error) {
       // McpError would add a prefix to the message the client SDK already adds.
       throw Object.assign(new Error(error.message), { code: error.code, data: error.data })
