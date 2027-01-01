@@ -88,6 +88,9 @@ export function detail(trace, index, view, repeats, select, onFork, profile) {
       el('span', '', icon('clock'), duration(call.durationMs))),
   )
   if (call.edited) heading.lastChild.append(el('span', 'edited', icon('fork'), 'Edited'))
+  if (call.sourceStartMs !== undefined) {
+    heading.append(el('p', 'description', `Added from another recording · original offset ${call.sourceStartMs} ms`))
+  }
   if (view === 'raw') return [heading, codeBlock('Tool call', call)]
   if (view === 'test') return [heading, probe(trace, index)]
   if (view === 'fork') return [heading, forkEditor(trace, call, onFork, profile)]

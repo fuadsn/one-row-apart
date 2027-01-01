@@ -188,7 +188,9 @@ function load(data, baseline = data, focusId) {
   $('client').textContent = client.name
   $('server').textContent = server.name
   const edited = calls.some(c => c.edited)
-  $('kind').textContent = edited ? 'Edited trace' : profile ? 'Demo session' : 'Recorded session'
+  const imported = calls.findLastIndex(c => c.sourceStartMs !== undefined)
+  const sessionKind = profile ? 'Demo session' : 'Recorded session'
+  $('kind').textContent = imported >= 0 ? 'Combined fixture' : edited ? 'Edited trace' : sessionKind
   $('date').textContent = clock.format(new Date(createdAt))
   $('duration').textContent = duration(elapsed(trace))
   $('count').textContent = quantity(calls.length, 'call')
@@ -224,6 +226,7 @@ function load(data, baseline = data, focusId) {
   const winner = data.fieldEvidence ? calls.findIndex(c => c.id === data.fieldEvidence.edits[0].id)
     : data.decisionEvidence?.trials.at(-1).indices[0]
   let latest = focusId ? calls.findIndex(c => c.id === focusId) : winner ?? calls.findLastIndex(c => c.edited)
+  if (latest < 0) latest = imported
   if (latest < 0) latest = calls.findLastIndex(failed)
   if (latest < 0) latest = calls.length - 1
   experiment(trace, original, profile, {
@@ -257,7 +260,7 @@ async function openFile(file, compare = false) {
     if (file.size > MAX_REPORT_BYTES) throw new Error('Report is too large.')
     const data = parseTrace(await file.text())
     if (sequence !== openSequence) return
-    if (compare) return compareDialog(trace, data, file.name)
+    if (compare) return compareDialog(trace, data, file.name, true)
     await openTrace(data, sequence)
     if (sequence === openSequence) notify(`Opened ${quantity(trace.calls.length, 'call')}`)
   } catch (error) {

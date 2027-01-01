@@ -15,11 +15,11 @@ export function modal(title, ...body) {
   if (!$('modal').open) $('modal').showModal()
 }
 
-function download(trace, html) {
+export function download(trace, html, filename) {
   const contents = html ? renderReport(template, trace) : JSON.stringify(trace)
   const blob = new Blob([contents], { type: html ? 'text/html' : 'application/json' })
   const link = el('a', '')
-  const name = trace.calls.some(c => c.edited) ? 'fork' : 'trace'
+  const name = filename ?? (trace.calls.some(c => c.edited) ? 'fork' : 'trace')
   link.download = `${name}.spool.${html ? 'html' : 'json'}`
   link.href = URL.createObjectURL(blob)
   link.click()

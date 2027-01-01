@@ -1,7 +1,8 @@
 import { compareTraces } from '../src/diff.js'
+import { extendFixture } from '../src/extend.js'
 import { failed } from '../src/trace.js'
 import { $, button, codeBlock, duration, el, icon, quantity } from './ui.js'
-import { modal } from './export.js'
+import { download, modal } from './export.js'
 
 const delta = ms => `${ms > 0 ? '+' : ''}${ms} ms`
 const outcome = call => call.error ? { error: call.error } : { result: call.result }
@@ -37,7 +38,46 @@ function changes(before, after) {
   return list
 }
 
-export function compareDialog(before, after, target) {
+function extensionDialog(base, incoming, target) {
+  const back = button('Back to comparison', 'subtle', () => compareDialog(base, incoming, target, true))
+  let report
+  try {
+    report = extendFixture(base, incoming)
+  } catch (error) {
+    modal('Extend fixture', el('p', '', error.message), el('div', 'buttons', back))
+    back.focus()
+    return
+  }
+  const { reused, added, addedTools, conflicts, fixture } = report
+  const body = el('div', 'extension-preview')
+  const mapping = row => `Run #${row.sourceId} → fixture #${row.fixtureId}`
+  const item = (title, detail) => el('li', '', el('strong', '', title), el('span', '', detail))
+  const changes = el('ul', 'extension-list')
+  for (const row of added) changes.append(item(`Add ${row.name}`, mapping(row)))
+  for (const name of addedTools) changes.append(item(`List ${name}`, 'Add recorded tool definition'))
+  for (const row of conflicts) {
+    const where = row.kind === 'outcome' ? mapping(row) : 'Tool definition'
+    changes.append(item(`Conflict in ${row.name}`, `${where} · ${row.path || '(root)'}`))
+  }
+  body.append(el('p', 'description', `Incoming recording · ${target}`))
+  if (changes.childElementCount) body.append(changes)
+  if (reused.length) {
+    const list = el('ul', 'extension-list')
+    for (const row of reused) list.append(item(row.name, mapping(row)))
+    body.append(el('details', '', el('summary', '', `Reused calls (${reused.length})`), list))
+  }
+  const actions = el('div', 'buttons', back)
+  if (fixture) {
+    body.append(el('p', '', `Replayed both paths from fresh queues. The fixture contains ${quantity(fixture.calls.length, 'call')}.`))
+    actions.append(button('Save fixture HTML', 'accent', () => download(fixture, true, 'extended'), 'download'))
+  } else {
+    body.append(el('p', '', 'A single fixture cannot reproduce both recordings. Review the conflicting calls or tool definitions.'))
+  }
+  modal('Extend fixture', body, actions)
+  actions.lastChild.focus()
+}
+
+export function compareDialog(before, after, target, allowExtension = false) {
   const { rows, summary } = compareTraces(before, after)
   const bulk = rows.length - summary.same
   const intro = el('div', 'diff-summary',
@@ -93,6 +133,9 @@ export function compareDialog(before, after, target) {
     else detail.replaceChildren(el('p', 'empty', 'Both traces are empty.'))
   }
   intro.append(toggle)
+  if (allowExtension) {
+    intro.append(button('Extend fixture', 'small', () => extensionDialog(before, after, target), 'calls'))
+  }
   columns.append(list, detail)
   render()
   modal('Compare traces', el('div', 'diff-target', `Current recording → ${target}`), intro, columns)

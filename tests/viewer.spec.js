@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { readTrace } from '../src/files.js'
 import { renderReport } from '../src/trace.js'
@@ -186,6 +186,38 @@ test('negative scenarios stop the release policy early', async ({ page }) => {
     await expect(page.locator('#detail')).toContainText('Edited')
     await panel.getByText('Reset').click()
   }
+})
+
+test('comparison previews and exports a replayable extension, and blocks conflicting answers', async ({ page }, info) => {
+  const branch = new URL('../examples/retry-branch.json', import.meta.url)
+  await page.locator('#other').setInputFiles(fileURLToPath(branch))
+  await page.getByRole('button', { name: 'Extend fixture' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('Run #3 → fixture #ext-1')
+  await expect(dialog).toContainText('Reused calls (3)')
+  await expect(dialog).toContainText('11 calls')
+  const pending = page.waitForEvent('download')
+  await dialog.getByRole('button', { name: 'Save fixture HTML' }).click()
+  const path = info.outputPath('extended.html')
+  await (await pending).saveAs(path)
+  expect(readTrace(path).calls.at(-1).args.version).toBe('4.3.2')
+  await expect(page.locator('.event')).toHaveCount(10)
+  const conflict = readTrace(branch)
+  conflict.calls[1].result.structuredContent.retryable = false
+  await page.locator('#other').setInputFiles({
+    name: 'conflict.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(conflict)),
+  })
+  await page.getByRole('button', { name: 'Extend fixture' }).click()
+  await expect(dialog).toContainText('Conflict in check_dependency')
+  await expect(dialog).toContainText('Run #2 → fixture #4 · /result/structuredContent/retryable')
+  await expect(dialog.getByRole('button', { name: 'Save fixture HTML' })).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Back to comparison' }).click()
+  await expect(dialog.getByRole('heading', { name: 'Compare traces' })).toBeVisible()
+  await page.goto(pathToFileURL(path).href)
+  await expect(page.locator('.event')).toHaveCount(11)
+  await expect(page.locator('#kind')).toHaveText('Combined fixture')
+  await expect(page.locator('#detail')).toContainText('Added from another recording')
+  await expect(page.locator('#detail')).toContainText('4.3.2')
 })
 
 test('explain reruns the five alternatives, opens the minimal fork and exports its sole edited call', async ({ page }, info) => {

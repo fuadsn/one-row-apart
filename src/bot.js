@@ -35,7 +35,7 @@ export async function serveBot(trace) {
       return { content: [{ type: 'text', text }] }
     })
   }
-  register('spool_timeline', 'List recorded calls in request order with timing and status. Use errorsOnly to find failures.', {
+  register('spool_timeline', 'List fixture calls with timing and status. Added calls include their original offset in sourceStartMs. Use errorsOnly to find failures.', {
     errorsOnly: z.boolean().optional(), page: z.int().min(1).max(2000).optional(), offset,
   }, ({ errorsOnly, page = 1 }) => {
     const calls = errorsOnly ? trace.calls.filter(failed) : trace.calls
@@ -44,6 +44,7 @@ export async function serveBot(trace) {
       nextPage: page * 25 < calls.length ? page + 1 : null,
       calls: calls.slice((page - 1) * 25, page * 25).map(c => ({
         id: c.id, name: c.name, startMs: c.startMs, durationMs: c.durationMs, failed: failed(c),
+        ...(c.sourceStartMs !== undefined && { sourceStartMs: c.sourceStartMs }),
         ...(c.edited && { edited: true }),
       })),
     }

@@ -46,6 +46,27 @@ node bin/spool.js diagnose examples/release.spool.json examples/retry-requests.j
 
 Exit **1** signals a mismatch or an input error. Exit **0** means every supplied request matched, even if some fixture calls were unused. The JSON report includes the matched call IDs, the closest arguments and the remaining fixture calls at the first miss. To see that diagnosis while an MCP client is connected, start its server with `spool replay fixture.spool.html --diagnose`. The first miss goes to stderr and the client can keep retrying. [Matching rules and SDK](docs/trace.md#diagnosing-a-replay-mismatch)
 
+## Replay both retry paths from one fixture
+
+What if retrying with version `4.3.2` was intentional? The second recording captures that retry succeeding against the local demo server. Extend the release fixture with its reply, then check each path from a fresh replay. [Second recording](examples/retry-branch.json)
+
+```sh
+node bin/spool.js extend --demo -o both.spool.html
+node bin/spool.js diagnose both.spool.html examples/retry-branch.json
+node bin/spool.js diagnose both.spool.html examples/release.spool.json
+```
+
+Spool reuses three calls and adds one. The original retry for `4.3.1` still consumes **#5**. The retry for `4.3.2` consumes **#ext-1**. Point your MCP client at `spool replay both.spool.html` to try either path.
+
+```text
+ADD    run #3 → fixture #ext-1  check_dependency
+Confirmed both recorded paths · 11 calls in fixture
+```
+
+For your own sessions, run `spool extend FIXTURE RECORDING --json` to preview which calls Spool can reuse or add. Supply `-o combined.spool.html` or `-o combined.json` to save the fixture. If two runs need different replies for the same arguments at the same attempt, the preview identifies both call IDs and the first differing field. The command exits **1** and writes no fixture.
+
+In the offline debugger, open the base fixture, choose **Compare**, and select the second recording. Choose **Extend fixture** to review the calls, then **Save fixture HTML**. The SDK exposes the same operation as `extendFixture(base, incoming)`. [Extension rules and SDK example](docs/trace.md#extending-a-fixture)
+
 ## Run recorded decisions in CI
 
 `spool suite` replays a candidate policy against a collection of recordings. Give each fixture an expected decision and add a baseline policy to see which cases the change breaks or fixes.

@@ -74,6 +74,29 @@ if (report.firstMismatch) {
 
 `createReplay(trace).call(name, args, onMismatch)` delivers the same masked snapshot to a local observer on each miss for which it is supplied. The observer can inspect it and a later call can use an available attempt. With `spool replay TRACE --diagnose`, the first miss is printed to the server's stderr. The MCP client receives the usual replay error.
 
+### Extending a fixture
+
+`spool extend FIXTURE RECORDING` previews a combined fixture. Both inputs must contain recorded outcomes and may be Spool JSON or standalone HTML. Each recording starts at the first attempt for each distinct tool name and masked argument object. Spool pairs those attempts in order, even when independent calls occur in a different order. A longer queue contributes its extra attempts. An equal attempt reuses the base call, including a recorded tool failure or RPC error.
+
+If overlapping attempts require different outcomes, the preview shows their IDs and the first differing JSON Pointer. Spool also checks the recorded tool definitions for names used by the incoming path. A difference in a shared definition is a conflict because the server advertises one definition per name. The preview includes proposed additions alongside all conflicts. A conflict exits **1** and leaves the output path untouched.
+
+A compatible extension keeps the base calls, IDs, peers and catalog. It appends missing exchanges in incoming request order and imports any missing definitions used by that path. New calls receive the next free `ext-N` ID. Their timeline starts at the end of the base recording and retains their observed durations and relative offsets. Each added call also keeps its original recording offset in `sourceStartMs`, shown by `spool inspect`, the debugger and the read-only Bot timeline. This combined timeline represents separate sessions. Start a fresh replay for each path.
+
+Incoming arguments, outcomes and imported definitions go through the recorder's masking. Added calls carry their edited flag and omit incoming correlation IDs and extra call metadata. An extension drops saved decision and field evidence. An already covered path yields the original fixture. Review the base recording and retained payloads before sharing.
+
+Before returning a fixture, Spool replays both request sequences in memory and checks every response. An unreplayable base, malformed recording or combined trace over the format limits exits **1**. Use `spool verify combined.spool.html` for the additional SDK protocol checks. With `--json`, stdout contains the status (`extended`, `covered`, or `conflict`), call ID mappings, added tool names and conflict locations. Use `-o` for the fixture itself.
+
+```js
+import { extendFixture, readTrace } from 'spool-mcp'
+
+const result = extendFixture(readTrace('base.spool.html'), readTrace('retry.spool.json'))
+if (result.status === 'conflict') {
+  for (const conflict of result.conflicts) console.log(conflict.name, conflict.path)
+} else {
+  console.log(result.fixture.calls.length, result.added)
+}
+```
+
 ## Saved decision trials
 
 A successful [decision search](decisions.md) adds an optional `decisionEvidence` object to the proof. `changed` lists zero-based positions in `calls` where the reference had a different outcome. Each trial identifies the positions substituted together, how many calls the policy consumed, and whether its decision matched the first recording (`baseline`), the second (`target`) or neither (`other`). For example, with two changed responses:

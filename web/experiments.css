@@ -41,7 +41,20 @@ dialog.comparison { width: min(94vw, 900px) }
 .diff-target { color: var(--muted); font-size: 13px; overflow-wrap: anywhere }
 .diff-summary { margin-block: 18px 12px; gap: 16px; font-size: 13px; color: var(--muted); flex-wrap: wrap }
 .diff-summary strong { color: var(--ink); font-weight: 600 }
-.diff-summary button { margin-left: auto }
+.diff-summary button:first-of-type { margin-left: auto }
+.extension-preview { font-size: 14px; overflow-wrap: anywhere }
+.extension-preview details { color: var(--muted); margin-block: 14px }
+.extension-preview summary { cursor: pointer }
+.extension-preview p { line-height: 1.5 }
+.extension-list {
+  list-style: none; padding: 0; margin-block: 12px; max-height: 34svh; overflow-y: auto;
+  background: #141417; border: 1px solid var(--line); border-radius: 8px
+}
+.extension-list li { display: grid; gap: 4px; padding: 10px 12px }
+.extension-list li + li { border-top: 1px solid var(--line) }
+.extension-list li strong { color: var(--ink); font-weight: 600 }
+.extension-list li span { color: var(--muted); font: 12px/1.5 var(--mono) }
+.extension-preview + .buttons { flex-wrap: wrap; justify-content: end; gap: 8px }
 .diff-cols { display: grid; grid-template-columns: minmax(190px, 30%) minmax(0, 1fr); gap: 14px }
 .diff-list, .diff-detail {
   height: min(56svh, 540px); border-radius: 10px; border: 1px solid #35343d; overflow: auto;
@@ -126,7 +139,7 @@ dialog.explanation { width: min(94vw, 666px); padding: 26px }
   .diff-detail { height: auto; max-height: 44svh; padding: 12px }
   dialog.comparison { padding: 15px }
   .diff-summary { gap: 8px; font-size: 12px }
-  .diff-summary button { margin-left: 0 }
+  .diff-summary button:first-of-type { margin-left: 0 }
   .state .explain { font-size: 12px; padding-inline: 0; margin-left: auto }
   .explanation .modal-head h2 { font-size: 19px }
   dialog.explanation { padding: 16px }

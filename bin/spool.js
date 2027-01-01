@@ -26,6 +26,8 @@ const help = `Spool  /  Record and replay MCP tool calls
   spool suite   --demo [--json | --junit]
   spool diagnose FIXTURE REQUESTS [--json]
   spool diagnose --demo [--json]
+  spool extend  FIXTURE RECORDING [-o extended.spool.html] [--json]
+  spool extend  --demo [-o extended.spool.html] [--json]
   spool inspect TRACE
   spool replay  TRACE [--diagnose]
   spool bot     TRACE | --demo
@@ -46,6 +48,8 @@ or replay error exits 1. --demo shows a policy regression on a recorded build.
 Diagnose stops at the first unmatched request and exits 1. REQUESTS can be a
 second recording or a JSON array of MCP tools/call params. Replay --diagnose
 writes the first mismatch to stderr while serving the fixture.
+Extend previews the attempts needed to replay both recordings. Use -o to save
+the combined fixture. Conflicting replies or tool definitions exit 1.
 Otel writes OTLP JSON to stdout. --trace-ids retains Grok Bot correlation IDs.
 Capture only trusted servers. Review recordings before sharing.
 Grok prints a request preview unless --live is supplied with XAI_API_KEY.`
@@ -71,6 +75,7 @@ const options = {
   explain: searchOptions, pinpoint: searchOptions,
   suite: { policy: text, baseline: text, demo: flag, json: flag, junit: flag },
   diagnose: { demo: flag, json: flag },
+  extend: { demo: flag, json: flag, out },
   scenario: { out, case: text }, otel: {},
   replay: { diagnose: flag }, bot: { demo: flag }, inspect: {}, verify: {},
   grok: { prompt: text, model: text, live: flag, 'last-error': flag },
@@ -104,6 +109,7 @@ async function main([command, ...args]) {
   const count = {
     demo: 0, record: 0, diff: 2, explain: 2, pinpoint: 2,
     bot: values.demo ? 0 : 1, suite: values.demo ? 0 : 1, diagnose: values.demo ? 0 : 2,
+    extend: values.demo ? 0 : 2,
   }[command] ?? 1
   if (search && values.demo ? positionals.length > 1 : positionals.length !== count) {
     throw new Error('Invalid arguments. Run spool --help.')
@@ -153,6 +159,17 @@ async function main([command, ...args]) {
   const [path = examplePath('release.spool.json')] = positionals
   const trace = readTrace(path)
   switch (command) {
+    case 'extend': {
+      const { extendFixture, extensionText } = await import('../src/extend.js')
+      const incoming = readTrace(values.demo ? examplePath('retry-branch.json') : positionals[1])
+      const { fixture, ...report } = extendFixture(trace, incoming)
+      if (fixture && values.out !== undefined) await withWriter(values.out, save => save(fixture))
+      if (!fixture) process.exitCode = 1
+      if (values.json) return console.log(JSON.stringify(report, null, 2))
+      console.log(extensionText(report))
+      if (fixture && values.out) console.log(`Saved ${clean(values.out)}`)
+      return
+    }
     case 'diagnose': {
       const { diagnoseReplay, diagnosisText } = await import('../src/diagnose.js')
       const requests = readReplayRequests(values.demo ? examplePath('retry-requests.json') : positionals[1])
@@ -299,7 +316,10 @@ async function main([command, ...args]) {
         console.log(`Saved field search · ${trials} trials · target reached with ${edits.length} of ${candidates} edits`)
         printEdits(edits, trace)
       }
-      for (const call of trace.calls) console.log(`${clean(call.id)}\t${failed(call) ? 'ERR' : ' OK'}\t${call.durationMs} ms\t${clean(call.name)}${call.edited ? ' [edited]' : ''}`)
+      for (const call of trace.calls) {
+        const source = call.sourceStartMs === undefined ? '' : ` [added from ${call.sourceStartMs} ms]`
+        console.log(`${clean(call.id)}\t${failed(call) ? 'ERR' : ' OK'}\t${call.durationMs} ms\t${clean(call.name)}${call.edited ? ' [edited]' : ''}${source}`)
+      }
       return
     }
     case 'grok': {

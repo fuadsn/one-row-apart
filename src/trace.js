@@ -48,6 +48,7 @@ export function validateTrace(trace) {
       object(call.args) && time(call.startMs) && time(call.durationMs), message)
     ids.add(call.id)
     if (call.edited !== undefined) check(typeof call.edited === 'boolean', message)
+    if (call.sourceStartMs !== undefined) check(time(call.sourceStartMs), message)
     if (call.correlation !== undefined) {
       check(object(call.correlation) && Object.entries(call.correlation).every(([field, id]) =>
         ['conversationId', 'toolCallId'].includes(field) && validCorrelationId(id)), message)

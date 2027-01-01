@@ -47,6 +47,8 @@ export type RecordedCall = {
   args: JsonObject
   startMs: number
   durationMs: number
+  /** Original recording offset for an attempt appended by extendFixture. */
+  sourceStartMs?: number
   edited?: boolean
   correlation?: Correlation
   [key: string]: unknown
@@ -220,6 +222,29 @@ export interface ReplayRequest {
 export function diagnoseReplay(
   fixture: Recording, attempted: Recording | ReadonlyArray<ReplayRequest>,
 ): ReplayDiagnosis
+
+export interface ExtensionCall {
+  sourceId: string
+  fixtureId: string
+  name: string
+}
+/** The first differing JSON Pointer in a shared attempt or advertised definition. */
+export type ExtensionConflict =
+  | ({ kind: 'outcome'; path: string } & ExtensionCall)
+  | { kind: 'tool-definition'; name: string; path: string }
+export type FixtureExtension = {
+  format: 'spool-extension/1'
+  baseCalls: number
+  reused: ExtensionCall[]
+  added: ExtensionCall[]
+  addedTools: string[]
+  conflicts: ExtensionConflict[]
+} & (
+  | { status: 'extended' | 'covered'; fixture: Recording }
+  | { status: 'conflict'; fixture: null }
+)
+/** Extend FIFO queues and confirm both paths on fresh replays. Conflicts yield a preview only. */
+export function extendFixture(base: Recording, incoming: Recording): FixtureExtension
 
 export type DiffKind = 'same' | 'changed' | 'fixed' | 'regressed' | 'added' | 'removed'
 export type DiffRow =
