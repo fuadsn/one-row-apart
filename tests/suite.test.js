@@ -127,7 +127,8 @@ test('validates every expectation before replay and rejects an empty or malforme
   write('data.json', recording())
   for (const invalid of [null, { ...valid }, { ...valid, name: ' ' }, { name: 'bad', expect: 0 },
     { ...valid, name: 'bad', trace: '' }, { ...valid, name: 'bad', expect: [] },
-    { ...valid, name: 'bad', expect: 'x'.repeat(129) }, { name: 'bad', trace: 'data.json' }]) {
+    { ...valid, name: 'bad', expect: 'x'.repeat(129) }, { ...valid, name: 'bad', baselineExpect: null },
+    { name: 'bad', trace: 'data.json' }]) {
     await assert.rejects(runDecisionSuite(manifest([valid, invalid]), policy), /Suite case 2/)
   }
   await assert.rejects(runDecisionSuite(manifest([]), policy), /nonempty/)

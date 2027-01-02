@@ -28,6 +28,9 @@ function readCases(file) {
     if (!isDecisionLabel(entry.expect)) {
       throw new Error(`${at} needs an expect label (a nonblank string up to 128 characters, finite number or boolean).`)
     }
+    if (Object.hasOwn(entry, 'baselineExpect') && !isDecisionLabel(entry.baselineExpect)) {
+      throw new Error(`${at} has an invalid baselineExpect decision label.`)
+    }
     names.add(entry.name)
   }
   return suite.cases
@@ -39,12 +42,12 @@ async function evaluate(trace, policy) {
   return run
 }
 
-function verdict(expected, candidate, baseline) {
+function verdict({ expect, baselineExpect = expect, candidate, baseline }) {
   if (candidate.error || baseline?.error) return 'error'
-  if (candidate.decision === expected) {
-    return baseline && baseline.decision !== expected ? 'fixed' : 'passed'
+  if (candidate.decision === expect) {
+    return baseline && baseline.decision !== baselineExpect ? 'fixed' : 'passed'
   }
-  return baseline && baseline.decision === expected ? 'regressed' : 'failed'
+  return baseline && baseline.decision === baselineExpect ? 'regressed' : 'failed'
 }
 
 /** Run each selected policy on the same fixture with independent replay queues. */
@@ -57,8 +60,9 @@ export async function runDecisionSuite(path, policy, { baseline } = {}) {
   const entries = readCases(file)
   const cases = []
   const summary = { total: entries.length, passed: 0, regressed: 0, fixed: 0, failed: 0, error: 0 }
-  for (const { name, trace: fixture, expect } of entries) {
+  for (const { name, trace: fixture, expect, baselineExpect } of entries) {
     const row = { name, trace: fixture, expect }
+    if (baselineExpect !== undefined) row.baselineExpect = baselineExpect
     let trace
     try {
       trace = readTrace(resolve(directory, fixture))
@@ -69,7 +73,7 @@ export async function runDecisionSuite(path, policy, { baseline } = {}) {
     if (trace) {
       if (baseline) row.baseline = await evaluate(trace, baseline)
       row.candidate = await evaluate(trace, policy)
-      row.status = verdict(expect, row.candidate, row.baseline)
+      row.status = verdict(row)
     }
     cases.push(row)
     summary[row.status]++

@@ -16,12 +16,18 @@ export function* injectionJson({ trials, ...report }, savedCase) {
   yield '\n  ]\n}\n'
 }
 
+function describeRun(run) {
+  return `${run.error ?? JSON.stringify(run.decision)} · calls ${callPath(run.callIds)}`
+}
+
+function describeCall(trial) {
+  return `#${trial.id} ${trial.name}${trial.originallyFailed ? ' (recorded failure)' : ''}`
+}
+
 export function injectionText({ failureKind, baseline, trials, summary, firstFailureId }, savedCase) {
-  const lines = [printable(`Baseline ${JSON.stringify(baseline.decision)} · calls ${callPath(baseline.callIds)}`)]
+  const lines = [printable(`Baseline ${describeRun(baseline)}`)]
   for (const trial of trials) {
-    const original = trial.originallyFailed ? ' (recorded failure)' : ''
-    const label = trial.error ?? JSON.stringify(trial.decision)
-    lines.push(printable(`${trial.status.toUpperCase().padEnd(10)} #${trial.id} ${trial.name}${original} · ${label} · calls ${callPath(trial.callIds)}`))
+    lines.push(printable(`${trial.status.toUpperCase().padEnd(10)} ${describeCall(trial)} · ${describeRun(trial)}`))
   }
   const { total, recovered, changed, error, incomplete } = summary
   lines.push(`${total} ${failureKind === 'rpc' ? 'RPC' : 'tool'} failure injection${total === 1 ? '' : 's'} · ${recovered} recovered · ${changed} changed · ${error} error${error === 1 ? '' : 's'} · ${incomplete} incomplete`)
@@ -29,11 +35,33 @@ export function injectionText({ failureKind, baseline, trials, summary, firstFai
   return lines.join('\n')
 }
 
+export function recoveryComparisonText({ controlChanged, baseline, candidate, failureKind, trials, summary, firstRegressionId }, savedCase) {
+  const lines = [
+    printable(`Baseline control  ${describeRun(baseline)}`),
+    printable(`Candidate control ${describeRun(candidate)}`),
+  ]
+  if (controlChanged) lines.push('Control decisions differ. Recovery is measured against each policy’s own control.')
+  for (const trial of trials) {
+    lines.push(printable(`${trial.status.toUpperCase().padEnd(10)} ${describeCall(trial)}`))
+    for (const side of ['baseline', 'candidate']) {
+      const run = trial[side]
+      lines.push(printable(`           ${side} ${run.status} ${describeRun(run)}`))
+    }
+  }
+  const { total, preserved, regressed, improved, persistent, incomplete } = summary
+  lines.push(`${total} ${failureKind === 'rpc' ? 'RPC' : 'tool'} failure injection${total === 1 ? '' : 's'} · ${preserved} preserved · ${regressed} regressed · ${improved} improved · ${persistent} persistent · ${incomplete} incomplete`)
+  if (savedCase) lines.push(printable(`Saved CI case for regression at #${firstRegressionId} → ${savedCase}`))
+  return lines.join('\n')
+}
+
 /** Publish the suite manifest last, after its portable replay fixture is complete. */
-export function saveFailureCase(directory, { fixture, firstFailureId, baseline }) {
+export function saveFailureCase(directory, { fixture, firstFailureId, firstRegressionId, baseline, candidate }) {
+  const callId = firstRegressionId ?? firstFailureId
   const trace = 'fixture.html'
-  const name = `Injected failure at #${firstFailureId} ${fixture.calls.find(call => call.id === firstFailureId).name}`
-  const suite = { format: 'spool-suite/1', cases: [{ name, trace, expect: baseline.decision }] }
+  const name = `Injected failure at #${callId} ${fixture.calls.find(call => call.id === callId).name}`
+  const entry = { name, trace, expect: candidate?.decision ?? baseline.decision }
+  if (baseline.decision !== entry.expect) entry.baselineExpect = baseline.decision
+  const suite = { format: 'spool-suite/1', cases: [entry] }
   const manifest = join(directory, 'suite.json')
   const pending = join(directory, '.suite.tmp')
   mkdirSync(directory, { mode: 0o700 })

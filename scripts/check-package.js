@@ -13,7 +13,7 @@ const required = [
     'pinpoint', 'redact', 'replay', 'search', 'suite', 'suite-report', 'trace', 'trial', 'variant', 'verify'].map(name => `src/${name}.js`),
   'examples/build-regression.json', 'examples/retry-requests.json', 'examples/retry-branch.json', 'examples/rpc-timeout.json',
   'examples/build-suite/suite.json', 'examples/build-suite/failing-build.json', 'examples/build-suite/error-flag-only.js',
-  ...['build-gate', 'passing', 'policy', 'release-logic', 'release-review', 'release-review-fixed', 'release-server', 'session'].map(name => `examples/${name}.js`),
+  ...['build-gate', 'passing', 'policy', 'release-logic', 'release-review', 'release-review-fallback', 'release-review-fixed', 'release-server', 'session'].map(name => `examples/${name}.js`),
 ]
 const optional = [
   'README.md', 'CHANGELOG.md', 'NOTICE', 'NOTICE.md', 'THIRD_PARTY_NOTICES.md',

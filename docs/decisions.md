@@ -41,7 +41,7 @@ spool diff before.spool.html minimal.spool.html
 
 The policy can return a nonblank string of up to 128 characters, a finite number, or a boolean. Choose a stable label like `hold` or `ready`. Including a timestamp or a detailed reason can turn a harmless variation into a decision change.
 
-**Run only trusted, deterministic code.** The callback runs repeatedly in your Node process with its normal permissions. It must await its calls and avoid real services, randomness, persistent state and side effects. Only `callTool` is backed by replay. The CLI loads a module solely from the explicit `--policy` argument. The browser and Bot connector run only the built-in release example. They never load code from a recording.
+**Run only trusted, deterministic code.** The callback runs repeatedly in your Node process with its normal permissions. It must await its calls and avoid real services, randomness, persistent state and side effects. Only `callTool` is backed by replay. Custom policy modules come from explicit `--policy` and `--baseline` paths. The browser and Bot connector run only the built-in release example. They never load code from a recording.
 
 ## Use the SDK
 
@@ -143,3 +143,35 @@ for (const trial of report.trials) {
 ```
 
 Omitting `failure` injects a tool result with `isError: true`. A custom failure uses the same result/error envelope as `spool fork` and receives the same masking. The SDK returns the first confirmed failing `fixture` and its `firstFailureId`, or `null` for both. The CLI JSON report includes decision labels, tool names and matched IDs. Payloads stay in the fixture. Send any logging from the policy to stderr when consuming `--json`.
+
+## Compare recovery across policy versions
+
+`spool inject TRACE --baseline ./previous.mjs --policy ./candidate.mjs` first replays each policy twice on the original recording. Each version must reproduce its decision and matched call IDs. Their clean paths and decisions may differ. Each policy recovers when it returns its own clean decision, including the label’s type. The report sets `controlChanged` when the two clean labels differ.
+
+Spool takes every call ID used by either control in recording order, including individual FIFO retries. For each ID it edits one response, then replays both policies on that fork with fresh queues. Each side reports its outcome and matched IDs, including fallback calls. A side marked `unaffected` followed its full clean path around the selected attempt and kept its decision.
+
+| Comparison | What happened on the fork |
+| --- | --- |
+| `preserved` | Both policies kept their clean decisions. |
+| `regressed` | The baseline kept its decision. The candidate changed its decision or failed to return a valid label. |
+| `improved` | The baseline changed its decision or errored. The candidate kept its decision. |
+| `persistent` | Both policies changed their decisions or errored. Each side shows its own outcome. |
+| `incomplete` | Either policy requested an unavailable attempt, including a mismatch it caught. Extend the recording to test that path. |
+
+The comparison exits **1** for any regression, incomplete row or execution error. Preserved, improved and persistent rows alone exit **0**. Use `--call ID` to focus the gate on one attempt. With `--demo --baseline ./previous.mjs`, the candidate is the bundled release review policy.
+
+`--save-case DIR` reuses the single-policy export format. Spool confirms the first regression in recording order by repeating both policies on the fork and checking their outcomes and paths. It saves the edited fixture and a suite expecting the candidate’s clean decision. When the clean labels differ, the manifest also records the previous policy’s label in `baselineExpect`. Running the suite with both versions checks each against its own expectation. A candidate exception is a suite case error.
+
+```js
+import { compareFailureRecovery, readTrace } from 'spool-mcp'
+import previous from './previous.mjs'
+import candidate from './candidate.mjs'
+
+const report = await compareFailureRecovery(readTrace('session.spool.html'), previous, candidate)
+for (const row of report.trials) {
+  console.log(row.id, row.status, row.baseline.callIds, row.candidate.callIds)
+}
+if (report.firstRegressionId !== null) {
+  console.log('Confirmed regression', report.firstRegressionId, report.fixture.calls.length)
+}
+```

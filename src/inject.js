@@ -23,14 +23,35 @@ function confirm(first, repeat) {
   }
 }
 
+async function controlReplay(trace, policy, label) {
+  const run = await observeDecision(trace, policy)
+  if (run.error) throw new Error(`${label} replay failed. ${run.error}.`)
+  confirm(run, await observeDecision(trace, policy))
+  return run
+}
+
+async function replayFailure(fork, id, policy, control) {
+  const run = await observeDecision(fork, policy)
+  const target = control.callIds.indexOf(id)
+  if (target < 0) {
+    // Only the other policy consumed this attempt. This one must follow its clean path.
+    confirm(control, run)
+    return { ...run, status: 'unaffected' }
+  }
+  for (let i = 0; i <= target; i++) {
+    if (control.callIds[i] !== run.callIds[i]) {
+      throw new Error('The policy changed its path before the injected failure. Supply a deterministic policy.')
+    }
+  }
+  return { ...run, status: run.status ?? (run.decision === control.decision ? 'recovered' : 'changed') }
+}
+
 /** Replace one baseline-consumed FIFO attempt per trial and confirm the first failing case. */
 export async function injectFailures(trace, policy, { failure = defaultFailure, callId } = {}) {
   validateTrace(trace)
   if (typeof policy !== 'function') throw new TypeError('Supply a decision function.')
   const kind = failureKind(failure)
-  const baseline = await observeDecision(trace, policy)
-  if (baseline.error) throw new Error(`Baseline replay failed. ${baseline.error}.`)
-  confirm(baseline, await observeDecision(trace, policy))
+  const baseline = await controlReplay(trace, policy, 'Baseline')
   if (callId !== undefined && !baseline.callIds.includes(callId)) {
     throw new Error('The baseline policy did not consume the selected call ID.')
   }
@@ -40,20 +61,15 @@ export async function injectFailures(trace, policy, { failure = defaultFailure, 
   const summary = { total: 0, recovered: 0, changed: 0, error: 0, incomplete: 0 }
   let fixture = null
   let firstFailureId = null
-  for (const [i, id] of baseline.callIds.entries()) {
+  for (const id of baseline.callIds) {
     if (callId !== undefined && callId !== id) continue
     const fork = forkTrace(trace, id, failure)
-    const run = await observeDecision(fork, policy)
-    // The policy cannot react to a response before consuming it.
-    if (baseline.callIds.slice(0, i + 1).some((expected, j) => run.callIds[j] !== expected)) {
-      throw new Error('The policy changed its path before the injected failure. Supply a deterministic policy.')
-    }
-    const status = run.status ?? (run.decision === baseline.decision ? 'recovered' : 'changed')
+    const run = await replayFailure(fork, id, policy, baseline)
     const call = calls.get(id)
-    trials.push({ id, name: call.name, originallyFailed: failed(call), ...run, status })
+    trials.push({ id, name: call.name, originallyFailed: failed(call), ...run })
     summary.total++
-    summary[status]++
-    if (!fixture && (status === 'changed' || status === 'error')) {
+    summary[run.status]++
+    if (!fixture && (run.status === 'changed' || run.status === 'error')) {
       confirm(run, await observeDecision(fork, policy))
       fixture = fork
       firstFailureId = id
@@ -62,5 +78,54 @@ export async function injectFailures(trace, policy, { failure = defaultFailure, 
   return {
     format: 'spool-injection/1', failureKind: kind, ok: summary.total === summary.recovered,
     baseline, summary, trials, firstFailureId, fixture,
+  }
+}
+
+function compareRecovery(before, after) {
+  if (before === 'incomplete' || after === 'incomplete') return 'incomplete'
+  const keptBefore = before === 'recovered' || before === 'unaffected'
+  const keptAfter = after === 'recovered' || after === 'unaffected'
+  if (keptBefore) return keptAfter ? 'preserved' : 'regressed'
+  return keptAfter ? 'improved' : 'persistent'
+}
+
+/** Replay both policies on each identical faulted fixture, in recorded attempt order. */
+export async function compareFailureRecovery(trace, baselinePolicy, candidatePolicy, { failure = defaultFailure, callId } = {}) {
+  validateTrace(trace)
+  if (typeof baselinePolicy !== 'function' || typeof candidatePolicy !== 'function') {
+    throw new TypeError('Supply a decision function for each policy.')
+  }
+  const kind = failureKind(failure)
+  const baseline = await controlReplay(trace, baselinePolicy, 'Baseline')
+  const candidate = await controlReplay(trace, candidatePolicy, 'Candidate')
+  const consumed = new Set([...baseline.callIds, ...candidate.callIds])
+  if (callId !== undefined && !consumed.has(callId)) {
+    throw new Error('Neither policy consumed the selected call ID.')
+  }
+
+  const trials = []
+  const summary = { total: 0, preserved: 0, regressed: 0, improved: 0, persistent: 0, incomplete: 0 }
+  let firstRegressionId = null
+  let fixture = null
+  for (const call of trace.calls) {
+    const { id, name } = call
+    if (!consumed.has(id) || (callId !== undefined && callId !== id)) continue
+    const fork = forkTrace(trace, id, failure)
+    const before = await replayFailure(fork, id, baselinePolicy, baseline)
+    const after = await replayFailure(fork, id, candidatePolicy, candidate)
+    const status = compareRecovery(before.status, after.status)
+    trials.push({ id, name, originallyFailed: failed(call), status, baseline: before, candidate: after })
+    summary.total++
+    summary[status]++
+    if (status === 'regressed' && !fixture) {
+      confirm(before, await observeDecision(fork, baselinePolicy))
+      confirm(after, await observeDecision(fork, candidatePolicy))
+      firstRegressionId = id
+      fixture = fork
+    }
+  }
+  return {
+    format: 'spool-recovery-comparison/1', failureKind: kind, ok: summary.regressed === 0 && summary.incomplete === 0,
+    controlChanged: baseline.decision !== candidate.decision, baseline, candidate, summary, trials, firstRegressionId, fixture,
   }
 }

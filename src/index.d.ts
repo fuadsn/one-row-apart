@@ -115,6 +115,8 @@ export type SuiteCase = {
   /** Fixture path as written in the manifest. */
   trace: string
   expect: DecisionLabel
+  /** The baseline policy's expected label when its clean decision differs from the candidate's. */
+  baselineExpect?: DecisionLabel
 } & (
   | { status: 'passed' | 'failed'; candidate: SuiteDecision; baseline?: SuiteDecision }
   | { status: 'regressed' | 'fixed'; candidate: SuiteDecision; baseline: SuiteDecision }
@@ -134,16 +136,22 @@ export function runDecisionSuite(
 export type InjectedFailure =
   | { result: ToolResult & { isError: true }; error?: never }
   | { error: ToolError; result?: never }
-export type InjectionTrial = {
-  id: string
-  name: string
-  originallyFailed: boolean
+export interface FailureInjectionOptions {
+  failure?: InjectedFailure
+  callId?: string
+}
+type InjectionRun = {
   /** Matched IDs in consumption order during this trial, including any fallback. */
   callIds: string[]
 } & (
   | { status: 'recovered' | 'changed'; decision: DecisionLabel }
   | { status: 'error' | 'incomplete'; error: string }
 )
+export type InjectionTrial = {
+  id: string
+  name: string
+  originallyFailed: boolean
+} & InjectionRun
 export type FailureInjectionReport = {
   format: 'spool-injection/1'
   failureKind: 'tool' | 'rpc'
@@ -157,8 +165,37 @@ export type FailureInjectionReport = {
 )
 /** Fail each baseline-consumed attempt on its own replay. callId selects one such attempt. */
 export function injectFailures(
-  trace: Recording, policy: DecisionPolicy, options?: { failure?: InjectedFailure; callId?: string },
+  trace: Recording, policy: DecisionPolicy, options?: FailureInjectionOptions,
 ): Promise<FailureInjectionReport>
+
+/** Unaffected means this policy took its clean path around the faulted attempt. */
+export type RecoveryRun = InjectionRun | (SuiteDecision & { status: 'unaffected' })
+export interface RecoveryComparisonTrial {
+  id: string
+  name: string
+  originallyFailed: boolean
+  status: 'preserved' | 'regressed' | 'improved' | 'persistent' | 'incomplete'
+  baseline: RecoveryRun
+  candidate: RecoveryRun
+}
+export type RecoveryComparisonReport = {
+  format: 'spool-recovery-comparison/1'
+  failureKind: 'tool' | 'rpc'
+  /** Whether the two policies' clean decisions differ in value or type. */
+  controlChanged: boolean
+  ok: boolean
+  baseline: SuiteDecision
+  candidate: SuiteDecision
+  trials: RecoveryComparisonTrial[]
+  summary: Record<RecoveryComparisonTrial['status'] | 'total', number>
+} & (
+  | { firstRegressionId: string; fixture: Recording }
+  | { firstRegressionId: null; fixture: null }
+)
+/** Fault the union of both control paths in recording order and confirm the first regression. */
+export function compareFailureRecovery(
+  trace: Recording, baselinePolicy: DecisionPolicy, candidatePolicy: DecisionPolicy, options?: FailureInjectionOptions,
+): Promise<RecoveryComparisonReport>
 
 export type Explanation<T extends DecisionLabel> = {
   before: T

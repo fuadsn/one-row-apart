@@ -25,9 +25,10 @@ const help = `Spool  /  Record and replay MCP tool calls
   spool suite   MANIFEST --policy ./candidate.mjs [--baseline ./previous.mjs]
                 [--json | --junit]
   spool suite   --demo [--json | --junit]
-  spool inject  TRACE --policy ./decide.mjs [--with failure.json] [--call ID]
-                [--save-case DIR] [--json]
-  spool inject  --demo [--with failure.json] [--call ID] [--save-case DIR] [--json]
+  spool inject  TRACE --policy ./candidate.mjs [--baseline ./previous.mjs]
+                [--with failure.json] [--call ID] [--save-case DIR] [--json]
+  spool inject  --demo [--baseline ./previous.mjs] [--with failure.json]
+                [--call ID] [--save-case DIR] [--json]
   spool diagnose FIXTURE REQUESTS [--json]
   spool diagnose --demo [--json]
   spool extend  FIXTURE RECORDING [-o extended.spool.html] [--json]
@@ -52,6 +53,9 @@ or replay error exits 1. --demo shows a policy regression on a recorded build.
 Inject fails each consumed attempt separately. A changed decision, policy error
 or incomplete replay exits 1. --save-case writes a fixture and suite.json in a
 new directory for the first changed decision or policy error.
+Inject --baseline runs both policies on each injected failure. A regression or
+incomplete comparison exits 1. --save-case exports the first confirmed
+regression in recording order.
 Diagnose stops at the first unmatched request and exits 1. REQUESTS can be a
 second recording or a JSON array of MCP tools/call params. Replay --diagnose
 writes the first mismatch to stderr while serving the fixture.
@@ -81,7 +85,7 @@ const options = {
   fork: { out, call: text, with: text }, diff: { json: flag, check: flag },
   explain: searchOptions, pinpoint: searchOptions,
   suite: { policy: text, baseline: text, demo: flag, json: flag, junit: flag },
-  inject: { demo: flag, policy: text, with: text, call: text, 'save-case': text, json: flag },
+  inject: { demo: flag, policy: text, baseline: text, with: text, call: text, 'save-case': text, json: flag },
   diagnose: { demo: flag, json: flag },
   extend: { demo: flag, json: flag, out },
   scenario: { out, case: text }, otel: {},
@@ -170,18 +174,24 @@ async function main([command, ...args]) {
     case 'inject': {
       if (values.demo && values.policy !== undefined) throw new Error('Use --demo without --policy.')
       if (values['save-case'] === '') throw new Error('Supply a new directory for --save-case.')
-      const { injectFailures } = await import('../src/inject.js')
-      const { injectionJson, injectionText, saveFailureCase } = await import('../src/inject-report.js')
+      const { injectFailures, compareFailureRecovery } = await import('../src/inject.js')
+      const { injectionJson, injectionText, recoveryComparisonText, saveFailureCase } = await import('../src/inject-report.js')
       const failure = values.with === undefined ? undefined : readReplacement(values.with)
       const policy = values.demo ? examplePath('release-review.js') : values.policy
-      if (!values.demo) console.error('spool: running the selected local policy repeatedly with your permissions.')
+      const comparing = values.baseline !== undefined
+      if (!values.demo || comparing) console.error('spool: running selected local policy code repeatedly with your permissions.')
       process.exitCode = 1
-      const result = await injectFailures(trace, await loadPolicy(policy), { failure, callId: values.call })
+      const decide = await loadPolicy(policy)
+      const injection = { failure, callId: values.call }
+      const result = comparing
+        ? await compareFailureRecovery(trace, await loadPolicy(values.baseline, '--baseline'), decide, injection)
+        : await injectFailures(trace, decide, injection)
       const { fixture, ...report } = result
       const savedCase = fixture && values['save-case'] ? saveFailureCase(values['save-case'], result) : null
       process.exitCode = report.ok ? 0 : 1
       if (values.json) return pipeline(injectionJson(report, savedCase), process.stdout, { end: false })
-      return console.log(injectionText(report, savedCase))
+      const render = comparing ? recoveryComparisonText : injectionText
+      return console.log(render(report, savedCase))
     }
     case 'extend': {
       const { extendFixture, extensionText } = await import('../src/extend.js')

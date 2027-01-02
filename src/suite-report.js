@@ -10,6 +10,7 @@ export function callPath(ids) {
 
 function describe(row) {
   const decisions = [`expected ${JSON.stringify(row.expect)}`]
+  if (row.baseline && row.baselineExpect !== undefined) decisions.push(`baseline expected ${JSON.stringify(row.baselineExpect)}`)
   const replay = [row.trace]
   if (row.error) decisions.push(row.error)
   for (const side of ['baseline', 'candidate']) {

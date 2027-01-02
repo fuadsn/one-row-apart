@@ -18,6 +18,35 @@ The [release policy](examples/release-logic.js) runs in memory during the search
 
 To hand off the investigation, choose **Export report → Full report** on the minimal fork. The recipient can reopen it offline, select **View trials** and inspect the winning call. [Download the solved example](https://github.com/fuadsn/spool-mcp/releases/download/v1.0.0/proof.spool.html).
 
+## Did the new policy break a recovery?
+
+`spool inject --baseline` runs two versions of your decision code on the same tool failures. In the release example, both versions send the recorded build for review. The candidate handles an unreadable log, but also adds a fallback to a green build when the dependency retry fails. Try both changes from this checkout. [Candidate policy](examples/release-review-fallback.js)
+
+```sh
+node bin/spool.js inject examples/release.spool.json \
+  --baseline ./examples/release-review.js --policy ./examples/release-review-fallback.js \
+  --save-case retry-regression
+```
+
+```text
+REGRESSED  #5 check_dependency
+           baseline recovered "review" · calls #4 #5
+           candidate changed "pass" · calls #4 #5 #2
+IMPROVED   #6 get_logs
+           baseline changed "pass" · calls #4 #5 #6
+           candidate recovered "review" · calls #4 #5 #6
+```
+
+The command exits **1**. Open `retry-regression/fixture.html` offline to inspect the failed retry at **#5** and the build result at **#2**. The saved CI case expects `"review"`. Run it against the candidate to reproduce the regression, then against the corrected policy to see it pass.
+
+```sh
+node bin/spool.js suite retry-regression/suite.json --baseline ./examples/release-review.js \
+  --policy ./examples/release-review-fallback.js
+node bin/spool.js suite retry-regression/suite.json --policy ./examples/release-review-fixed.js
+```
+
+For your own JSON or HTML recording, supply the two policy paths and add `--json` for both decisions and matched call IDs per failure. `--call ID` targets an attempt used by either policy. `--with failure.json` applies the same custom tool or RPC failure to both. [Comparison rules and SDK](docs/decisions.md#compare-recovery-across-policy-versions)
+
 ## Which tool failure lets a release slip through?
 
 `spool inject` runs your policy on a recording, then fails one consumed tool call per replay. In the demo, the dependency mirror times out on **#4** and recovers on **#5**. Two warnings in the build log send the release for review. What happens if the agent cannot read that log?
@@ -141,7 +170,7 @@ node bin/spool.js suite examples/build-suite/suite.json \
   --baseline ./examples/build-gate.js --junit > decisions.xml
 ```
 
-- **Fixtures.** Use a unique name and a JSON recording or standalone Spool HTML file for each case. Relative trace paths start at the manifest directory. A saved fork from `pinpoint` or `explain` works here too.
+- **Fixtures.** Use a unique name and a JSON recording or standalone Spool HTML file for each case. Relative trace paths start at the manifest directory. A saved fork from `pinpoint` or `explain` works here too. Both policies use `expect` by default. A recovery case can supply `baselineExpect` when the previous version used a different decision label.
 - **Policies.** Policy paths start at the working directory. Supply trusted, deterministic modules that default-export `decide(callTool)`. Each policy gets fresh in-memory replay queues per case. Expectations compare by value and type and accept booleans, finite numbers and nonblank strings up to 128 characters.
 - **CI results.** A baseline match followed by a candidate miss is `regressed`. The reverse is `fixed`. A candidate miss without a baseline, or a miss by both, is `failed`. A missing recording, policy exception, invalid decision or unrecorded call marks the case `error` and the other cases still run. Exit **0** means every case passed or was fixed.
 

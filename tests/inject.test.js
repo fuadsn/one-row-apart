@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { injectFailures } from 'spool-mcp'
+import { compareFailureRecovery, injectFailures } from 'spool-mcp'
 
 function recording(...names) {
   return {
@@ -143,5 +143,137 @@ test('checks the repeated control, the path to injection and reproduction of the
   await assert.rejects(injectFailures(trace, async call => {
     if ((await call('a')).isError) return ++failed
     return 0
+  }), /replays disagreed/)
+})
+
+test('compares the union of exact FIFO attempts across different policy paths in recording order', async () => {
+  const trace = recording('lookup', 'new-cache', 'old-cache', 'lookup', 'fallback', 'unused')
+  const original = structuredClone(trace)
+  async function previous(call) {
+    const cache = await call('old-cache')
+    const first = await call('lookup')
+    const second = await call('lookup')
+    if (cache.isError || second.isError) return '0'
+    if (first.isError) await call('fallback')
+    return 0
+  }
+  async function candidate(call) {
+    const first = await call('lookup')
+    const cache = await call('new-cache')
+    const second = await call('lookup')
+    if (cache.isError) throw new Error('private policy details')
+    return first.isError || second.isError ? '0' : 0
+  }
+  const report = await compareFailureRecovery(trace, previous, candidate)
+  assert.equal(report.controlChanged, false)
+  assert.equal(report.ok, false)
+  assert.deepEqual(report.baseline, { decision: 0, callIds: ['3', '1', '4'] })
+  assert.deepEqual(report.candidate, { decision: 0, callIds: ['1', '2', '4'] })
+  assert.deepEqual(report.trials.map(r => [r.id, r.status, r.baseline.status, r.candidate.status]), [
+    ['1', 'regressed', 'recovered', 'changed'],
+    ['2', 'regressed', 'unaffected', 'error'],
+    ['3', 'improved', 'changed', 'unaffected'],
+    ['4', 'persistent', 'changed', 'changed'],
+  ])
+  assert.deepEqual(report.trials[0].baseline, { status: 'recovered', decision: 0, callIds: ['3', '1', '4', '5'] })
+  assert.deepEqual(report.trials[0].candidate, { status: 'changed', decision: '0', callIds: ['1', '2', '4'] })
+  assert.equal(report.trials[1].candidate.error, 'Decision failed')
+  assert.deepEqual(report.summary, { total: 4, preserved: 0, regressed: 2, improved: 1, persistent: 1, incomplete: 0 })
+  assert.equal(report.firstRegressionId, '1')
+  assert.deepEqual(report.fixture.calls.filter(call => call.edited).map(call => call.id), ['1'])
+  const added = await compareFailureRecovery(trace, previous, candidate, { callId: '2' })
+  assert.equal(added.firstRegressionId, '2')
+  assert.deepEqual(added.trials.map(row => row.id), ['2'])
+  const existing = await compareFailureRecovery(trace, previous, candidate, { callId: '4' })
+  assert.equal(existing.ok, true)
+  assert.equal(existing.fixture, null)
+  await assert.rejects(compareFailureRecovery(trace, previous, candidate, { callId: '5' }), /Neither policy consumed/)
+  assert.deepEqual(trace, original)
+})
+
+test('distinguishes a missing fallback from a matched injected RPC error and confirms the next regression', async () => {
+  const trace = recording('retry', 'gate')
+  const failure = { error: { code: -32004, message: 'unavailable', data: { token: 'demo-only' } } }
+  async function previous(call) {
+    await call('retry').catch(() => call('retry').catch(() => {}))
+    try {
+      await call('gate')
+    } catch (error) {
+      if (error.code !== -32004 || error.data.token !== '[REDACTED]') return true
+    }
+    return false
+  }
+  async function candidate(call) {
+    await call('retry').catch(() => {})
+    await call('gate')
+    return false
+  }
+  const report = await compareFailureRecovery(trace, previous, candidate, { failure })
+  assert.equal(report.failureKind, 'rpc')
+  assert.deepEqual(report.trials.map(row => [row.status, row.baseline.status, row.candidate.status]), [
+    ['incomplete', 'incomplete', 'recovered'], ['regressed', 'recovered', 'error'],
+  ])
+  assert.equal(report.firstRegressionId, '2')
+  assert.equal(report.fixture.calls[1].error.data.token, '[REDACTED]')
+  assert.equal(failure.error.data.token, 'demo-only')
+  const missing = await compareFailureRecovery(trace, candidate, previous, { failure, callId: '1' })
+  assert.equal(missing.ok, false)
+  assert.equal(missing.trials[0].candidate.error, 'Decision used an unrecorded tool call')
+  assert.equal(missing.fixture, null)
+  assert.equal(missing.firstRegressionId, null)
+})
+
+test('judges recovery against each version’s own clean decision and requires reproducible controls and a valid fault', async () => {
+  const trace = recording('read', 'other')
+  const read = async call => { await call('read'); return false }
+  const drift = await compareFailureRecovery(trace, read, () => 'false')
+  assert.equal(drift.controlChanged, true)
+  assert.equal(drift.ok, true)
+  assert.deepEqual(drift.baseline, { decision: false, callIds: ['1'] })
+  assert.deepEqual(drift.candidate, { decision: 'false', callIds: [] })
+  assert.equal(drift.summary.total, 1)
+  assert.equal(drift.trials[0].status, 'preserved')
+  assert.equal(drift.trials[0].candidate.status, 'unaffected')
+  assert.equal(drift.firstRegressionId, null)
+  assert.equal(drift.fixture, null)
+  const empty = await compareFailureRecovery(trace, () => 0, () => 0)
+  assert.equal(empty.ok, true)
+  assert.deepEqual(empty.trials, [])
+  await assert.rejects(compareFailureRecovery(trace, read, null), /decision function/)
+  await assert.rejects(compareFailureRecovery(trace, read, () => ({})), /Candidate replay failed.*Invalid decision label/)
+  await assert.rejects(compareFailureRecovery(trace, call => call('missing'), read), /Baseline replay failed.*unrecorded/)
+  await assert.rejects(compareFailureRecovery(trace, read, read, { failure: { result: { content: [] } } }), /isError: true/)
+  let runs = 0
+  await assert.rejects(compareFailureRecovery(trace, read, async call => {
+    await call(++runs % 2 ? 'read' : 'other')
+    return false
+  }), /replays disagreed/)
+})
+
+test('checks divergent paths before an injection and repeats both sides of the first regression', async () => {
+  const trace = recording('gate', 'extra')
+  const recover = async call => { await call('gate'); return true }
+  const change = async call => !(await call('gate')).isError
+  let runs = 0
+  await assert.rejects(compareFailureRecovery(trace, recover, async call => {
+    if (++runs > 2) await call('extra')
+    return change(call)
+  }), /changed its path/)
+  runs = 0
+  await assert.rejects(compareFailureRecovery(trace, recover, async call => {
+    if (++runs > 2) await call('gate')
+    return true
+  }), /replays disagreed/)
+
+  let failures = 0
+  async function unstable(call) {
+    if ((await call('gate')).isError && ++failures > 1) await call('extra')
+    return true
+  }
+  await assert.rejects(compareFailureRecovery(trace, unstable, change), /replays disagreed/)
+  failures = 0
+  await assert.rejects(compareFailureRecovery(trace, recover, async call => {
+    if ((await call('gate')).isError) return ++failures
+    return true
   }), /replays disagreed/)
 })

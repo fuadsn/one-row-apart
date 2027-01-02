@@ -5,4 +5,5 @@
 3. [x] Diagnose a replay mismatch by showing the first divergent request, the closest recorded arguments, and the remaining attempts.
 4. [x] Extend an offline fixture with a second recorded path, preview new attempts and conflicts, and export one fixture that can replay either session.
 5. [x] Inject a tool failure into each consumed attempt in turn, show which failures a local policy recovers from, and save a failing case for CI.
-6. [ ] Compare two policy versions under the same injected failures, identify which recoveries regressed or improved, and export a CI case for the first regression.
+6. [x] Compare two policy versions under the same injected failures, identify which recoveries regressed or improved, and export a CI case for the first regression.
+7. [ ] Share the full recovery comparison in one offline HTML report. Select a faulted attempt to inspect the injected reply and both policies’ replay paths.

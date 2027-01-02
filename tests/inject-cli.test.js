@@ -141,3 +141,101 @@ test('respects new output directories and writes no case for recovery, an incomp
   writeFileSync(file('pending.mjs'), 'export default () => new Promise(() => {})')
   assert.equal(run('inject', original, '--policy', './pending.mjs').status, 1)
 })
+
+test('compares both release policies on the same faults and exports the first regression as a portable CI case', t => {
+  const { file, run } = terminal(t)
+  const paths = ['--baseline', policy, '--policy', project('examples/release-review-fallback.js')]
+  const preview = run('inject', original, ...paths)
+  assert.equal(preview.status, 1, preview.err)
+  assert.match(preview.out, /REGRESSED +#5 check_dependency\n +baseline recovered "review" · calls #4 #5\n +candidate changed "pass" · calls #4 #5 #2/)
+  assert.match(preview.out, /IMPROVED +#6 get_logs/)
+  assert.match(preview.out, /1 preserved · 1 regressed · 1 improved · 0 persistent · 0 incomplete/)
+  assert.equal(run('pack', original, '-o', 'release.html').status, 0)
+  const result = run('inject', 'release.html', ...paths, '--save-case', 'regression', '--json')
+  assert.equal(result.status, 1, result.err)
+  const report = JSON.parse(result.out)
+  assert.equal(report.format, 'spool-recovery-comparison/1')
+  assert.equal(report.controlChanged, false)
+  assert.equal(report.firstRegressionId, '5')
+  assert.deepEqual(report.trials.map(row => [row.id, row.status, row.originallyFailed]), [
+    ['4', 'preserved', true], ['5', 'regressed', false], ['6', 'improved', false],
+  ])
+  assert.doesNotMatch(result.out, /"fixture"|spool\/1|structuredContent|ci-8842/)
+  assert.equal(report.savedCase, join('regression', 'suite.json'))
+  assert.deepEqual(readdirSync(file('regression')).sort(), ['fixture.html', 'suite.json'])
+  const collision = run('inject', original, ...paths, '--save-case', 'regression')
+  assert.equal(collision.status, 1)
+  assert.match(collision.err, /already exists/)
+  renameSync(file('regression'), file('moved'))
+  const manifest = JSON.parse(readFileSync(file('moved/suite.json')))
+  assert.deepEqual(manifest.cases, [{ name: 'Injected failure at #5 check_dependency', trace: 'fixture.html', expect: 'review' }])
+  const fork = readTrace(file('moved/fixture.html'))
+  const rows = compareTraces(readTrace(original), fork).rows
+  assert.deepEqual(rows.filter(row => row.outputChanged).map(row => fork.calls[row.after].id), ['5'])
+  const red = run('suite', 'moved/suite.json', ...paths, '--json')
+  assert.equal(red.status, 1, red.err)
+  const [regression] = JSON.parse(red.out).cases
+  assert.equal(regression.status, 'regressed')
+  assert.deepEqual(regression.baseline, { decision: 'review', callIds: ['4', '5'] })
+  assert.deepEqual(regression.candidate, { decision: 'pass', callIds: ['4', '5', '2'] })
+  const green = run('suite', 'moved/suite.json', '--policy', project('examples/release-review-fixed.js'), '--json')
+  assert.equal(green.status, 0, green.err)
+  assert.equal(JSON.parse(green.out).cases[0].status, 'passed')
+})
+
+test('the comparison gate accepts improvements and persistent faults and rejects unusable inputs', t => {
+  const { file, run } = terminal(t)
+  const baseline = project('examples/release-review-fallback.js')
+  const args = ['inject', '--demo', '--baseline', baseline, '--save-case', 'case', '--json']
+  const improvement = run(...args, '--call', '5')
+  assert.equal(improvement.status, 0, improvement.err)
+  const fixed = JSON.parse(improvement.out)
+  assert.equal(fixed.trials[0].status, 'improved')
+  assert.equal(fixed.firstRegressionId, null)
+  assert.equal(fixed.savedCase, null)
+  const rpc = run(...args, '--call', '6', '--with', project('examples/rpc-timeout.json'))
+  assert.equal(rpc.status, 0, rpc.err)
+  const existing = JSON.parse(rpc.out)
+  assert.equal(existing.failureKind, 'rpc')
+  assert.deepEqual(existing.trials.map(r => [r.status, r.baseline.status, r.candidate.status]), [
+    ['persistent', 'error', 'error'],
+  ])
+  assert.equal(existing.savedCase, null)
+  const unknown = run(...args, '--call', '7')
+  assert.equal(unknown.status, 1)
+  assert.match(unknown.err, /Neither policy consumed/)
+  writeFileSync(file('invalid.mjs'), 'export const previous = true')
+  const invalid = run('inject', original, '--policy', policy, '--baseline', './invalid.mjs')
+  assert.equal(invalid.status, 1)
+  assert.match(invalid.err, /--baseline.*default-export/)
+  assert.equal(existsSync(file('case')), false)
+})
+
+test('exports a red CI assertion even when both policies return the same label on the faulted fixture', t => {
+  const { file, run } = terminal(t)
+  writeFileSync(file('previous.cjs'), 'module.exports = () => "0"')
+  writeFileSync(file('candidate.mjs'), [
+    'export default async call => {',
+    '  const build = await call("build_check", { build_id: "ci-8842" })',
+    '  return build.isError ? "0" : 0',
+    '}',
+  ].join('\n'))
+  const policies = ['--baseline', './previous.cjs', '--policy', './candidate.mjs']
+  const result = run('inject', original, ...policies, '--save-case', 'case', '--json')
+  assert.equal(result.status, 1, result.err)
+  const report = JSON.parse(result.out)
+  assert.equal(report.controlChanged, true)
+  assert.deepEqual([report.baseline.decision, report.candidate.decision], ['0', 0])
+  assert.equal(report.firstRegressionId, '2')
+  assert.deepEqual([report.trials[0].baseline.decision, report.trials[0].candidate.decision], ['0', '0'])
+  const [entry] = JSON.parse(readFileSync(file('case/suite.json'))).cases
+  assert.equal(entry.expect, 0)
+  assert.equal(entry.baselineExpect, '0')
+  const red = run('suite', 'case/suite.json', ...policies)
+  assert.equal(red.status, 1, red.err)
+  assert.match(red.out, /REGRESSED .*expected 0 · baseline expected "0" · baseline "0" · candidate "0"/)
+  writeFileSync(file('candidate.mjs'), 'export default () => 0')
+  const green = run('suite', 'case/suite.json', ...policies, '--json')
+  assert.equal(green.status, 0, green.err)
+  assert.equal(JSON.parse(green.out).cases[0].status, 'passed')
+})
