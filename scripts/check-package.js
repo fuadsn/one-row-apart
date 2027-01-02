@@ -9,11 +9,11 @@ const fixture = 'examples/release.spool.json'
 const report = 'dist/index.html'
 const required = [
   'package.json', 'LICENSE', 'bin/spool.js', fixture, report,
-  ...['bot', 'decision', 'diagnose', 'diff', 'evidence', 'explain', 'extend', 'files', 'fork', 'grok', 'index', 'match', 'mismatch', 'otel', 'record',
+  ...['bot', 'decision', 'diagnose', 'diff', 'evidence', 'explain', 'extend', 'files', 'fork', 'grok', 'index', 'inject', 'inject-report', 'match', 'mismatch', 'otel', 'record',
     'pinpoint', 'redact', 'replay', 'search', 'suite', 'suite-report', 'trace', 'trial', 'variant', 'verify'].map(name => `src/${name}.js`),
-  'examples/build-regression.json', 'examples/retry-requests.json', 'examples/retry-branch.json',
+  'examples/build-regression.json', 'examples/retry-requests.json', 'examples/retry-branch.json', 'examples/rpc-timeout.json',
   'examples/build-suite/suite.json', 'examples/build-suite/failing-build.json', 'examples/build-suite/error-flag-only.js',
-  ...['build-gate', 'passing', 'policy', 'release-logic', 'release-server', 'session'].map(name => `examples/${name}.js`),
+  ...['build-gate', 'passing', 'policy', 'release-logic', 'release-review', 'release-review-fixed', 'release-server', 'session'].map(name => `examples/${name}.js`),
 ]
 const optional = [
   'README.md', 'CHANGELOG.md', 'NOTICE', 'NOTICE.md', 'THIRD_PARTY_NOTICES.md',

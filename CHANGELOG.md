@@ -1,3 +1,4 @@
+- 2027-01-02 — Added `spool inject` to test each consumed attempt against a tool or RPC failure and save a changed decision or policy error as a replayable CI case. (steered by: codex)
 - 2027-01-01 — Added `spool extend` and offline fixture export to replay two recorded paths together, with FIFO retry matching and field-level conflict reports. (steered by: codex)
 - 2027-01-01 — Added `spool diagnose` to locate the first missed request, compare its arguments and see which recorded retries remain in the CLI and offline debugger. (steered by: codex)
 - 2026-12-31 — Added `spool suite` to check policy changes against recorded decisions in CI, with per-fixture expectations, matched call IDs and JSON or JUnit regression reports. (steered by: codex)

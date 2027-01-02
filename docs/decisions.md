@@ -114,3 +114,32 @@ if (report.status === 'found') {
 The default budget is 64 candidate trials, adjustable to 1–128 with `--max-trials`. Four control runs check the two recordings and one final run confirms a winner. Up to 2,000 candidate edits are supported. A budget limit exits 2, an unchanged decision exits 0, and neither writes a file. A replay mismatch, unstable policy or unreproducible target after exhausting all substitutions fails the search.
 
 `--json` prints the local candidate list, the actual decision labels and trial histories. Each trial's `indices` refer to zero-based positions in `candidates`. A successful `-o` saves a replayable JSON or HTML fork. Its compact finding includes just the winning operations and paths, call IDs and aggregate counts. The offline viewer and read-only Bot connector can inspect it. [Saved field findings](trace.md#saved-field-findings)
+
+## Inject one failure per attempt
+
+`spool inject TRACE --policy ./decide.mjs` runs the policy twice to establish its baseline label and sequence of matched call IDs. Each consumed attempt then gets its own trial in that order, including attempts that originally failed. With `--call ID`, only the selected baseline attempt gets a trial. A policy that uses no tools yields zero trials.
+
+Each trial replaces one response and replays from the start. Identical requests still consume separate FIFO entries. A retry or fallback triggered by the injected failure can consume any available recording. The report includes the matched IDs on that path. One injected failure can therefore have a different effect on an initial request and on its retry.
+
+| Trial result | What the policy did |
+| --- | --- |
+| `recovered` | Returned the same label and type as the baseline. It may have retried, taken a fallback or stopped early. |
+| `changed` | Returned a different decision. Your policy determines whether that change is desirable. |
+| `error` | Threw an exception or returned an invalid decision label. |
+| `incomplete` | Requested an unrecorded or exhausted attempt, even if it caught the mismatch. Extend the fixture to evaluate this path. |
+
+The CLI exits **0** when every tested decision is recovered. A changed decision, error, incomplete path or invalid input exits **1**. The first changed decision or policy error is replayed again to confirm its label or error and matched IDs. `--save-case DIR` writes its full edited recording as `fixture.html` and a portable `suite.json` expecting the baseline label. A fully recovered sweep or one with only incomplete paths has no confirmed failing case to export. The suite can run against any later policy. If losing a tool should change the decision, set the manifest’s `expect` to the label that policy should return. Review the retained recording and decision label before sharing.
+
+```js
+import { injectFailures, readTrace } from 'spool-mcp'
+import decide from './decide.mjs'
+
+const report = await injectFailures(readTrace('session.spool.html'), decide, {
+  failure: { error: { code: -32001, message: 'Upstream timeout' } },
+})
+for (const trial of report.trials) {
+  console.log(trial.id, trial.status, trial.decision ?? trial.error, trial.callIds)
+}
+```
+
+Omitting `failure` injects a tool result with `isError: true`. A custom failure uses the same result/error envelope as `spool fork` and receives the same masking. The SDK returns the first confirmed failing `fixture` and its `firstFailureId`, or `null` for both. The CLI JSON report includes decision labels, tool names and matched IDs. Payloads stay in the fixture. Send any logging from the policy to stderr when consuming `--json`.

@@ -1,8 +1,8 @@
 // Keep a case on one terminal line even when a label or recorded ID contains controls.
-const printable = value => value.replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/g,
+export const printable = value => value.replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/g,
   char => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'))
 
-function callPath(ids) {
+export function callPath(ids) {
   if (!ids.length) return '(none)'
   const display = ids.length <= 8 ? ids : [...ids.slice(0, 4), null, ...ids.slice(-3)]
   return display.map(id => id === null ? `…(${ids.length - 7} more)…` : `#${id}`).join(' ')

@@ -18,6 +18,40 @@ The [release policy](examples/release-logic.js) runs in memory during the search
 
 To hand off the investigation, choose **Export report → Full report** on the minimal fork. The recipient can reopen it offline, select **View trials** and inspect the winning call. [Download the solved example](https://github.com/fuadsn/spool-mcp/releases/download/v1.0.0/proof.spool.html).
 
+## Which tool failure lets a release slip through?
+
+`spool inject` runs your policy on a recording, then fails one consumed tool call per replay. In the demo, the dependency mirror times out on **#4** and recovers on **#5**. Two warnings in the build log send the release for review. What happens if the agent cannot read that log?
+
+```sh
+node bin/spool.js inject --demo --save-case log-outage
+```
+
+```text
+Baseline "review" · calls #4 #5 #6
+RECOVERED  #4 check_dependency (recorded failure) · "review" · calls #4 #5 #6
+RECOVERED  #5 check_dependency · "review" · calls #4 #5
+CHANGED    #6 get_logs · "pass" · calls #4 #5 #6
+```
+
+The policy treats a missing log as an empty list of warnings. The demo exits **1** and saves the case. Open `log-outage/fixture.html` offline to inspect the injected reply at **#6**. The accompanying suite expects the original decision, `"review"`. [Demo policy](examples/release-review.js)
+
+Replay the case against the corrected policy, which requires a readable log before passing. The suite reports **FIXED** and exits **0**. [Corrected policy](examples/release-review-fixed.js)
+
+```sh
+node bin/spool.js suite log-outage/suite.json --baseline ./examples/release-review.js \
+  --policy ./examples/release-review-fixed.js
+```
+
+For your own agent, supply a recording and a trusted, deterministic policy. The default injection returns an MCP result with `isError: true`. Supply `--with` to model a specific tool failure or a thrown RPC error. Add `--call ID` to target one consumed attempt. [Example RPC timeout](examples/rpc-timeout.json)
+
+```sh
+node bin/spool.js inject session.spool.html --policy ./decide.mjs --json
+node bin/spool.js inject session.spool.html --policy ./decide.mjs --call 2 \
+  --with examples/rpc-timeout.json --save-case timeout-case
+```
+
+Each row shows the decision and the calls used to reach it. A missing fallback recording is marked **incomplete**. `--save-case` writes the first confirmed decision change or policy error into a new directory. [Replay rules and SDK](docs/decisions.md#inject-one-failure-per-attempt)
+
 ## Why did my retry miss the fixture?
 
 The release fixture has two attempts for `@acme/queue-kit@4.3.1`. The first times out. In this example the agent changes the version to `4.3.2` on its retry. Run the diagnosis from this checkout.

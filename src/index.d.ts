@@ -131,6 +131,35 @@ export function runDecisionSuite(
   manifest: string | URL, policy: DecisionPolicy, options?: { baseline?: DecisionPolicy },
 ): Promise<DecisionSuiteReport>
 
+export type InjectedFailure =
+  | { result: ToolResult & { isError: true }; error?: never }
+  | { error: ToolError; result?: never }
+export type InjectionTrial = {
+  id: string
+  name: string
+  originallyFailed: boolean
+  /** Matched IDs in consumption order during this trial, including any fallback. */
+  callIds: string[]
+} & (
+  | { status: 'recovered' | 'changed'; decision: DecisionLabel }
+  | { status: 'error' | 'incomplete'; error: string }
+)
+export type FailureInjectionReport = {
+  format: 'spool-injection/1'
+  failureKind: 'tool' | 'rpc'
+  ok: boolean
+  baseline: SuiteDecision
+  summary: Record<InjectionTrial['status'] | 'total', number>
+  trials: InjectionTrial[]
+} & (
+  | { firstFailureId: string; fixture: Recording }
+  | { firstFailureId: null; fixture: null }
+)
+/** Fail each baseline-consumed attempt on its own replay. callId selects one such attempt. */
+export function injectFailures(
+  trace: Recording, policy: DecisionPolicy, options?: { failure?: InjectedFailure; callId?: string },
+): Promise<FailureInjectionReport>
+
 export type Explanation<T extends DecisionLabel> = {
   before: T
   after: T

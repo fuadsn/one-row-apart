@@ -1,6 +1,6 @@
 import {
   trial, explainDecision, pinpointDecision, runDecisionSuite, readTrace, parseTrace, validateTrace, isolate, forkTrace,
-  createReplay, diagnoseReplay, extendFixture, compareTraces, toOtlp,
+  createReplay, diagnoseReplay, extendFixture, injectFailures, compareTraces, toOtlp,
   type Recording, type ToolResult,
 } from 'spool-mcp'
 import { releaseDecision, releaseScenarios } from 'spool-mcp/policy'
@@ -42,6 +42,15 @@ async function consumer(path: string): Promise<void> {
   for (const row of suite.cases) {
     if (row.status === 'regressed') console.log(row.expect, row.baseline.decision, row.candidate.decision, row.candidate.callIds)
   }
+  const injection = await injectFailures(checked, async call => (await releaseDecision(call)).decision, {
+    failure: { error: { code: -32001, message: 'Timeout' } }, callId: '2',
+  })
+  for (const row of injection.trials) {
+    if (row.status === 'changed') console.log(injection.baseline.decision, row.decision, row.callIds)
+  }
+  if (injection.firstFailureId !== null) console.log(injection.fixture.calls)
+  // @ts-expect-error The injected result must carry the tool failure flag.
+  await injectFailures(checked, () => 0, { failure: { result: { content: [] } } })
   // @ts-expect-error Suite expectations and decisions are scalar labels.
   await runDecisionSuite('cases.json', releaseDecision)
   // @ts-expect-error A decision label must be a scalar.

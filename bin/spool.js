@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { pipeline } from 'node:stream/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import manifest from '../package.json' with { type: 'json' }
@@ -24,6 +25,9 @@ const help = `Spool  /  Record and replay MCP tool calls
   spool suite   MANIFEST --policy ./candidate.mjs [--baseline ./previous.mjs]
                 [--json | --junit]
   spool suite   --demo [--json | --junit]
+  spool inject  TRACE --policy ./decide.mjs [--with failure.json] [--call ID]
+                [--save-case DIR] [--json]
+  spool inject  --demo [--with failure.json] [--call ID] [--save-case DIR] [--json]
   spool diagnose FIXTURE REQUESTS [--json]
   spool diagnose --demo [--json]
   spool extend  FIXTURE RECORDING [-o extended.spool.html] [--json]
@@ -45,6 +49,9 @@ deterministic, side-effect-free default export.
 The default search budget is 64 trials (1–128). Exit 2 means the limit was hit.
 Suite replays each fixture against its expected decision. A failed expectation
 or replay error exits 1. --demo shows a policy regression on a recorded build.
+Inject fails each consumed attempt separately. A changed decision, policy error
+or incomplete replay exits 1. --save-case writes a fixture and suite.json in a
+new directory for the first changed decision or policy error.
 Diagnose stops at the first unmatched request and exits 1. REQUESTS can be a
 second recording or a JSON array of MCP tools/call params. Replay --diagnose
 writes the first mismatch to stderr while serving the fixture.
@@ -74,6 +81,7 @@ const options = {
   fork: { out, call: text, with: text }, diff: { json: flag, check: flag },
   explain: searchOptions, pinpoint: searchOptions,
   suite: { policy: text, baseline: text, demo: flag, json: flag, junit: flag },
+  inject: { demo: flag, policy: text, with: text, call: text, 'save-case': text, json: flag },
   diagnose: { demo: flag, json: flag },
   extend: { demo: flag, json: flag, out },
   scenario: { out, case: text }, otel: {},
@@ -109,7 +117,7 @@ async function main([command, ...args]) {
   const count = {
     demo: 0, record: 0, diff: 2, explain: 2, pinpoint: 2,
     bot: values.demo ? 0 : 1, suite: values.demo ? 0 : 1, diagnose: values.demo ? 0 : 2,
-    extend: values.demo ? 0 : 2,
+    extend: values.demo ? 0 : 2, inject: values.demo ? 0 : 1,
   }[command] ?? 1
   if (search && values.demo ? positionals.length > 1 : positionals.length !== count) {
     throw new Error('Invalid arguments. Run spool --help.')
@@ -159,6 +167,22 @@ async function main([command, ...args]) {
   const [path = examplePath('release.spool.json')] = positionals
   const trace = readTrace(path)
   switch (command) {
+    case 'inject': {
+      if (values.demo && values.policy !== undefined) throw new Error('Use --demo without --policy.')
+      if (values['save-case'] === '') throw new Error('Supply a new directory for --save-case.')
+      const { injectFailures } = await import('../src/inject.js')
+      const { injectionJson, injectionText, saveFailureCase } = await import('../src/inject-report.js')
+      const failure = values.with === undefined ? undefined : readReplacement(values.with)
+      const policy = values.demo ? examplePath('release-review.js') : values.policy
+      if (!values.demo) console.error('spool: running the selected local policy repeatedly with your permissions.')
+      process.exitCode = 1
+      const result = await injectFailures(trace, await loadPolicy(policy), { failure, callId: values.call })
+      const { fixture, ...report } = result
+      const savedCase = fixture && values['save-case'] ? saveFailureCase(values['save-case'], result) : null
+      process.exitCode = report.ok ? 0 : 1
+      if (values.json) return pipeline(injectionJson(report, savedCase), process.stdout, { end: false })
+      return console.log(injectionText(report, savedCase))
+    }
     case 'extend': {
       const { extendFixture, extensionText } = await import('../src/extend.js')
       const incoming = readTrace(values.demo ? examplePath('retry-branch.json') : positionals[1])
@@ -352,6 +376,6 @@ async function main([command, ...args]) {
 }
 
 main(process.argv.slice(2)).catch(error => {
-  console.error(`spool: ${error.code === 'EEXIST' ? 'Output already exists. Choose a new file.' : error.message}`)
+  console.error(`spool: ${error.code === 'EEXIST' ? 'Output already exists. Choose a new path.' : error.message}`)
   process.exitCode = 1
 })

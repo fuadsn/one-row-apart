@@ -1,6 +1,6 @@
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { isDecisionLabel, runDecision } from './decision.js'
+import { isDecisionLabel, observeDecision } from './decision.js'
 import { readText, readTrace } from './files.js'
 import { MAX_BYTES } from './trace.js'
 
@@ -34,14 +34,9 @@ function readCases(file) {
 }
 
 async function evaluate(trace, policy) {
-  const callIds = []
-  try {
-    const { decision } = await runDecision(trace, policy, id => callIds.push(id))
-    return { decision, callIds }
-  } catch (error) {
-    // runDecision masks callback exceptions, including recorded RPC payloads.
-    return { error: error.message, callIds }
-  }
+  // Suite reports carry the verdict on the case and only the outcome and IDs on each policy.
+  const { status, ...run } = await observeDecision(trace, policy)
+  return run
 }
 
 function verdict(expected, candidate, baseline) {

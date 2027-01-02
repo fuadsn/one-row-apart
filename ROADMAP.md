@@ -4,4 +4,5 @@
 2. [x] Run a suite of recorded decisions against a policy change in CI, with per-fixture expectations and a report of regressions.
 3. [x] Diagnose a replay mismatch by showing the first divergent request, the closest recorded arguments, and the remaining attempts.
 4. [x] Extend an offline fixture with a second recorded path, preview new attempts and conflicts, and export one fixture that can replay either session.
-5. [ ] Inject a tool failure into each consumed attempt in turn, show which failures a local policy recovers from, and save a failing case for CI.
+5. [x] Inject a tool failure into each consumed attempt in turn, show which failures a local policy recovers from, and save a failing case for CI.
+6. [ ] Compare two policy versions under the same injected failures, identify which recoveries regressed or improved, and export a CI case for the first regression.

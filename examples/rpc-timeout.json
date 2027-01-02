@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": -32001,
+    "message": "The recorded service timed out.",
+    "data": { "retryable": true }
+  }
+}

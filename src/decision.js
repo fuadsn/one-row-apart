@@ -1,5 +1,11 @@
 import { createReplay } from "./match.js";
 
+class UnrecordedCallError extends Error {
+  constructor() {
+    super("Decision used an unrecorded tool call");
+  }
+}
+
 export function isDecisionLabel(value) {
   return (typeof value === "string" && value.length <= 128 && value.trim().length > 0) ||
     typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value));
@@ -29,12 +35,23 @@ export async function runDecision(trace, decide, onMatch) {
   try {
     decision = await decide(callTool);
   } catch {
-    if (unrecorded) throw new Error("Decision used an unrecorded tool call");
-    throw new Error("Decision failed");
+    if (!unrecorded) throw new Error("Decision failed");
   }
-  if (unrecorded) throw new Error("Decision used an unrecorded tool call");
+  if (unrecorded) throw new UnrecordedCallError();
   if (!isDecisionLabel(decision)) {
     throw new Error("Invalid decision label");
   }
   return { decision, calls };
+}
+
+/** Keep the consumed path even when a policy fails or requests an unavailable attempt. */
+export async function observeDecision(trace, policy) {
+  const callIds = [];
+  try {
+    const { decision } = await runDecision(trace, policy, id => callIds.push(id));
+    return { decision, callIds };
+  } catch (error) {
+    const status = error instanceof UnrecordedCallError ? "incomplete" : "error";
+    return { status, error: error.message, callIds };
+  }
 }

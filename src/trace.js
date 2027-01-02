@@ -24,6 +24,19 @@ function checkDepth(value, depth = 0) {
   }
 }
 
+export function validateOutcome(call, message) {
+  if (Object.hasOwn(call, 'error')) {
+    check(!Object.hasOwn(call, 'result') && object(call.error) &&
+      Number.isSafeInteger(call.error.code) && typeof call.error.message === 'string', message)
+  } else {
+    check(object(call.result) && Array.isArray(call.result.content) &&
+      call.result.content.every(item => object(item) && typeof item.type === 'string' &&
+        (item.type !== 'text' || typeof item.text === 'string')) &&
+      (call.result.structuredContent === undefined || object(call.result.structuredContent)) &&
+      (call.result.isError === undefined || typeof call.result.isError === 'boolean'), message)
+  }
+}
+
 export function validateTrace(trace) {
   check(object(trace) && trace.format === TYPE, 'Expected a Spool v1 report or trace.')
   checkDepth(trace)
@@ -53,16 +66,7 @@ export function validateTrace(trace) {
       check(object(call.correlation) && Object.entries(call.correlation).every(([field, id]) =>
         ['conversationId', 'toolCallId'].includes(field) && validCorrelationId(id)), message)
     }
-    if (Object.hasOwn(call, 'error')) {
-      check(!Object.hasOwn(call, 'result') && object(call.error) &&
-        Number.isSafeInteger(call.error.code) && typeof call.error.message === 'string', message)
-    } else {
-      check(object(call.result) && Array.isArray(call.result.content) &&
-        call.result.content.every(item => object(item) && typeof item.type === 'string' &&
-          (item.type !== 'text' || typeof item.text === 'string')) &&
-        (call.result.structuredContent === undefined || object(call.result.structuredContent)) &&
-        (call.result.isError === undefined || typeof call.result.isError === 'boolean'), message)
-    }
+    validateOutcome(call, message)
   }
   validateEvidence(trace)
   validateFieldEvidence(trace)
